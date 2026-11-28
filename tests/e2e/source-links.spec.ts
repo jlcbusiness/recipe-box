@@ -574,7 +574,7 @@ test('recipe source links save atomically and remain recoverable through Trash @
       if (!initialNameBounds) {
         throw new Error('Expected the Recipe Name field to have layout bounds');
       }
-      expect(initialNameBounds.width).toBeGreaterThanOrEqual(3 * 96);
+      expect(initialNameBounds.width).toBeCloseTo(3 * 96, 0);
       await recipeName.fill('An extraordinarily long recipe name that should expand as it grows');
       const expandedNameBounds = await recipeName.boundingBox();
       if (!expandedNameBounds) {
@@ -582,6 +582,33 @@ test('recipe source links save atomically and remain recoverable through Trash @
       }
       expect(expandedNameBounds.width).toBeGreaterThan(initialNameBounds.width);
       expect(expandedNameBounds.width).toBeLessThanOrEqual((page.viewportSize()?.width ?? 0) - 40);
+      const nameGeometry = await recipeName.evaluate((input) => {
+        if (!(input instanceof HTMLInputElement)) {
+          throw new Error('Expected the Recipe Name field to be an input.');
+        }
+        const style = window.getComputedStyle(input);
+        const canvas = document.createElement('canvas');
+        const context = canvas.getContext('2d');
+        if (!context) {
+          throw new Error('Expected a 2D context to measure the Recipe Name text.');
+        }
+        context.font = style.font;
+        const horizontalPadding =
+          Number.parseFloat(style.paddingLeft) + Number.parseFloat(style.paddingRight);
+        const horizontalBorder =
+          Number.parseFloat(style.borderLeftWidth) + Number.parseFloat(style.borderRightWidth);
+        const textWidth = context.measureText(input.value).width;
+        return {
+          trailingSpace:
+            input.getBoundingClientRect().width - horizontalPadding - horizontalBorder - textWidth,
+          size: input.size,
+          width: input.getBoundingClientRect().width,
+          textWidth,
+          cssWidth: style.width,
+          maxWidth: style.maxWidth,
+        };
+      });
+      expect(nameGeometry.trailingSpace, JSON.stringify(nameGeometry)).toBeCloseTo(4, 0);
       await recipeName.fill('Herbed potatoes');
     }
     await expect(page.getByLabel('Reference 2', { exact: true })).toHaveValue(

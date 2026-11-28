@@ -3,6 +3,7 @@
 import { Salad, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import {
+  type CSSProperties,
   type FormEvent,
   useActionState,
   useEffect,
@@ -261,8 +262,40 @@ function FoodTypePicklist({
   );
 }
 
+const RECIPE_NAME_TRAILING_SPACE_PX = 4;
+
 function RecipeNameField({ initialName }: { initialName: string }) {
   const [name, setName] = useState(initialName);
+  const [measuredWidth, setMeasuredWidth] = useState<number | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useLayoutEffect(() => {
+    const input = inputRef.current;
+    if (!input) {
+      return;
+    }
+
+    const context = document.createElement('canvas').getContext('2d');
+    if (!context) {
+      setMeasuredWidth(null);
+      return;
+    }
+
+    const style = getComputedStyle(input);
+    context.font = style.font;
+    const horizontalPadding =
+      Number.parseFloat(style.paddingLeft) + Number.parseFloat(style.paddingRight);
+    const horizontalBorder =
+      Number.parseFloat(style.borderLeftWidth) + Number.parseFloat(style.borderRightWidth);
+    setMeasuredWidth(
+      Math.ceil(
+        context.measureText(name).width +
+          RECIPE_NAME_TRAILING_SPACE_PX +
+          horizontalPadding +
+          horizontalBorder,
+      ),
+    );
+  }, [name]);
 
   return (
     <label className="recipe-field recipe-field-wide recipe-name-field" htmlFor="recipe-name">
@@ -272,7 +305,13 @@ function RecipeNameField({ initialName }: { initialName: string }) {
         autoComplete="off"
         name="name"
         required
+        ref={inputRef}
         size={Math.max(1, name.length)}
+        style={
+          measuredWidth === null
+            ? undefined
+            : ({ '--recipe-name-width': `${measuredWidth}px` } as CSSProperties)
+        }
         value={name}
         onChange={(event) => setName(event.target.value)}
       />

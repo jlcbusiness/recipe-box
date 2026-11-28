@@ -5,11 +5,13 @@
 ## Outcome
 
 Give Book, Magazine, and Site publication workflows a quiet type tint without
-changing the Recipe Tin's existing app palette. Carry each non-Tin tint across
-its publication and associated private recipe pages, forms, and shared
-navigation. Keep the mixed-type Library and unrelated routes on their existing
-palette. Treat the color themes as decorative; do not add visible type-name
-badges where the publication name is already present.
+changing the Recipe Tin's existing app palette. The Book page is white with
+slightly gray navigation; other Book roles and the Magazine and Site page
+surfaces retain their type tints. Carry each non-Tin theme across its
+publication and associated private recipe pages, forms, and shared navigation.
+Keep the mixed-type Library and unrelated routes on their existing palette.
+Treat the color themes as decorative; do not add visible type-name badges where
+the publication name is already present.
 
 ## Scope
 
@@ -25,8 +27,9 @@ badges where the publication name is already present.
 - Leave all normal Book, Magazine, and Website covers unchanged, including
   their current no-image fallbacks, uploaded images, and saved framing.
 - Keep the general application shell's green identity on routes without a
-  non-Tin publication. On themed routes, the menu uses a pale version of the
-  active tint and remains lighter than the page background.
+  non-Tin publication. On Book routes, keep the page white and the menu
+  slightly gray; on Magazine and Site routes, the menu uses a pale version of
+  the active tint and remains lighter than the page background.
 - No database, media schema, or publication-data changes are expected.
 
 ## Approved implementation contract
@@ -40,16 +43,17 @@ badges where the publication name is already present.
   Book, Magazine, or Site badge. Preserve the Recipe Tin's distinctive recipe
   content treatment.
 - Map the existing green color roles rather than replacing them with vivid
-  page colors:
+  page colors. The Book page surface is an explicit white override; retain its
+  slightly gray navigation surface.
 
-  Map each existing green role to the hue of its publication type while
-  preserving that role's original HSL saturation and lightness. Use the
+  Map the remaining existing green roles to the hue of their publication type
+  while preserving that role's original HSL saturation and lightness. Use the
   existing Book `#58636C`, Magazine `#735700`, and Site `#684575` accent hues.
   The resulting page and left-menu surfaces are:
 
   | Role | Existing | Book | Magazine | Site |
   | ---- | -------- | ---- | -------- | ---- |
-  | Page surface | `#F7F9F4` | `#F4F7F9` | `#F9F8F4` | `#F8F4F9` |
+  | Page surface | `#F7F9F4` | `#FFFFFF` | `#F9F8F4` | `#F8F4F9` |
   | Left menu | `#FFFFFF` | `#FAFBFC` | `#FCFCFA` | `#FCFAFC` |
   | Wash surface | `#EDF4E9` | `#E9EFF4` | `#F4F1E9` | `#F1E9F4` |
   | Line | `#D9DFD3` | `#D3DADF` | `#DFDCD3` | `#DCD3DF` |
@@ -77,12 +81,13 @@ badges where the publication name is already present.
 
 ## Acceptance criteria and automated coverage
 
-1. Book, Magazine, and Site tints appear consistently on publication detail
+1. Book, Magazine, and Site themes appear consistently on publication detail
    and associated private recipe detail/edit/history pages. The recipe form
    follows its selected non-Tin publication at representative desktop and
    mobile widths.
-2. The page surface is only subtly tinted. The left menu uses a still lighter
-   tint and is visibly distinct from the page background.
+2. The Book page is white with slightly gray navigation. Magazine and Site
+   page surfaces are subtly tinted, with their left menus lighter than the
+   page backgrounds.
 3. Recipe Tin publication, recipe, edit, history, and selected-form routes
    retain the default app palette; its documented recipe content treatment
    remains intact.

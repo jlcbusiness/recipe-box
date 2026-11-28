@@ -776,31 +776,31 @@ export function MediaManager({
       {recipePhotos ? (
         <button
           aria-label="Manage recipe photos"
-          className="recipe-photo-manager-trigger"
+          className={`recipe-photo-manager-trigger${primaryRecipePhoto ? ' has-primary-photo' : ''}`}
           disabled={working}
           onClick={openPane}
           title="Manage recipe photos"
           type="button"
         >
           {primaryRecipePhoto ? (
-            <FramedMediaImage
-              alt=""
-              className="recipe-photo-manager-image"
-              crop={primaryRecipePhoto.crop}
-              displayHeight={primaryRecipePhoto.display_height}
-              displayWidth={primaryRecipePhoto.display_width}
-              height={primaryRecipePhoto.height}
-              loading="eager"
-              src={primaryRecipePhoto.thumbnail_url}
-              width={primaryRecipePhoto.width}
-            />
+            <span className="recipe-photo-manager-frame">
+              <FramedMediaImage
+                alt=""
+                className="recipe-photo-manager-image"
+                crop={primaryRecipePhoto.crop}
+                displayHeight={primaryRecipePhoto.display_height}
+                displayWidth={primaryRecipePhoto.display_width}
+                height={primaryRecipePhoto.height}
+                loading="eager"
+                src={primaryRecipePhoto.thumbnail_url}
+                width={primaryRecipePhoto.width}
+              />
+              <span aria-hidden="true" className="recipe-photo-manager-pencil">
+                <Pencil size={15} />
+              </span>
+            </span>
           ) : (
             <Camera aria-hidden="true" size={18} />
-          )}
-          {primaryRecipePhoto && (
-            <span aria-hidden="true" className="recipe-photo-manager-pencil">
-              <Pencil size={15} />
-            </span>
           )}
         </button>
       ) : (

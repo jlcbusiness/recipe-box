@@ -1495,7 +1495,7 @@ test('an owner can create a publication, assign a recipe, and return it to the R
       await expect(publicationNameHeader).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
       await expect(publicationTable.locator('thead tr')).toHaveCSS(
         'background-color',
-        'rgb(244, 247, 249)',
+        'rgb(255, 255, 255)',
       );
       await expect(publicationTable.locator('tbody tr:first-child')).toHaveCSS(
         'background-color',

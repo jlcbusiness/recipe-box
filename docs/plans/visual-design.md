@@ -206,9 +206,9 @@ immediately before Once-a-year-rich and So-so. Reason is a single-line field.
 
 ## Recipe Relationships and References (Slice 11)
 
-- On desktop edit, the Recipe Name field is at least 3 inches wide and grows
-  with its text, like the Book Page(s) field. Cap it to the available form and
-  viewport width; retain the full-row Name field on mobile.
+- On desktop edit, the Recipe Name field remains 3 inches wide while its text
+  fits, then grows with the text and keeps about 4px of trailing space. Retain
+  the full-row Name field on mobile.
 - A selected Pairs With recipe appears in edit mode as a normalized `#slug`
   token, such as `#roast-chicken`. The saved display text and view-mode link
   label remain the readable recipe name.
@@ -1015,8 +1015,10 @@ it does not introduce database-shaped subheaders.
 
 Ingredient rows open compact cell editors. Ingredient and Preparation open
 their full picklists on activation; typing filters options and offers an
-add-new suggestion when there is no exact match. The Main checkbox and 12px
-drag handle sit outside the table. A compact Main rail heading and visible help
+add-new suggestion when there is no exact match. Ingredient matches that begin
+with the normalized query appear first; prefix and substring matches are each
+sorted alphabetically after case and whitespace normalization. The Main checkbox
+and 12px drag handle sit outside the table. A compact Main rail heading and visible help
 explain its main-ingredient search purpose; each checkbox also has an accessible
 description. Empty Preparation editors retain a usable content-fit width based
 on their suggestions rather than collapsing to an empty character. On mobile,
@@ -1102,19 +1104,21 @@ columns. Configurable columns remain future work.
 ### Publication Type Themes (DLC 47)
 
 Keep Recipe Tin and unrelated routes on the existing app palette. For Book,
-Magazine, and Site publication workflows, map the current green surface,
-wash, line, and control roles to the existing type-accent hue while preserving
-each role's saturation and lightness. Book uses blue-gray, Magazine gold, and
-Site plum tints; do not darken the page by mixing in the accent. Keep body text
-at `#242820`. The new/edit recipe form follows its selected non-Tin publication.
+Magazine, and Site publication workflows, map the current green wash, line,
+and control roles to the existing type-accent hue while preserving each role's
+saturation and lightness. Book uses blue-gray, Magazine gold, and Site plum
+tints; the Book page surface is white with its existing slightly gray
+navigation, while Magazine and Site retain their subtly tinted page surfaces
+and lighter navigation. Do not darken the page by mixing in the accent. Keep
+body text at `#242820`. The new/edit recipe form follows its selected non-Tin
+publication.
 
-The left navigation uses a very pale tint of the active publication color,
-lighter than the page surface. Recipe breadcrumbs show the publication name
-without an extra Book, Magazine, or Site badge. The mixed-type Library remains
-on its default palette with per-type icons and accessible names, but no visible
-type-name badges. Preserve the Recipe Tin's documented recipe texture and
-normal Book, Magazine, and Site cover treatments. Preserve the focus treatment
-and verify readable contrast on themed surfaces.
+Recipe breadcrumbs show the publication name without an extra Book,
+Magazine, or Site badge. The mixed-type Library remains on its default palette
+with per-type icons and accessible names, but no visible type-name badges.
+Preserve the Recipe Tin's documented recipe texture and normal Book, Magazine,
+and Site cover treatments. Preserve the focus treatment and verify readable
+contrast on themed surfaces.
 
 ## Mobile
 
@@ -1656,14 +1660,18 @@ preserving the source or saved-crop aspect ratio and capped at 280px high on
 desktop, 240px on tablet, and 144px on narrow mobile. Apply saved framing to the
 featured photo and its viewer without stretching the crop; with no saved crop,
 preserve the complete image. Square thumbnail
-buttons for all photos, including the featured photo, sit below it. Selecting
-one temporarily changes the featured photo without changing primary status or
-stored order. The numbered controls
+buttons for all photos, including the featured photo, sit below it; keep the
+buttons square while each image border follows its rendered proportions.
+Selecting one temporarily changes the featured photo without changing primary
+status or stored order. The numbered controls
 expose selected state and work with keyboard activation; images remain
 decorative with empty alternative text. In edit mode, the action beside the
 recipe name shows the primary photo contained in a compact thumbnail with a
 corner pencil, or a camera icon when no photo exists, and opens photo
-management. The pane has a
+management. Keep letterboxed areas around a photo transparent so the page
+surface shows through. Put the border directly on the rendered image so it
+follows the image's proportions, with the pencil attached to its lower-right
+corner; retain the white camera-only control. The pane has a
 three-column mobile grid, immediate remove and reorder behavior, a
 rounded muted-orange default outline and attached `Default` tab, two-dimensional
 dragging, and Ctrl+Arrow keyboard reordering. Images are decorative and have

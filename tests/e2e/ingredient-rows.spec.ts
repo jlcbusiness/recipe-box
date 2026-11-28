@@ -880,8 +880,43 @@ test('desktop rows reorder by pointer and Ctrl+Arrow and reload @e2e @a11y @ingr
     'The desktop ingredient table is hidden on Fold 6.',
   );
   const user = await createTestUser(request);
+  const config = await getLocalSupabaseConfig();
+  const ownerHeaders = {
+    apikey: config.anonKey,
+    Authorization: `Bearer ${user.accessToken}`,
+  };
 
   try {
+    const revisionResponse = await request.get(
+      `${config.apiUrl}/rest/v1/ingredient_catalog_revisions?select=revision&account_id=eq.${user.id}`,
+      { headers: ownerHeaders },
+    );
+    expect(revisionResponse.ok()).toBeTruthy();
+    const [{ revision }] = (await revisionResponse.json()) as { revision: number }[];
+    let expectedRevision = revision;
+    for (const name of [
+      'Fresh Basil',
+      'Basil',
+      'Thai Basil',
+      'Black Pepper',
+      'Pepper',
+      'Red Pepper Flakes',
+    ]) {
+      const addResponse = await request.post(
+        `${config.apiUrl}/rest/v1/rpc/manage_ingredient_catalog`,
+        {
+          headers: ownerHeaders,
+          data: {
+            p_action: 'add',
+            p_expected_revision: expectedRevision,
+            p_name: name,
+          },
+        },
+      );
+      expect(addResponse.ok(), await addResponse.text()).toBeTruthy();
+      expectedRevision += 1;
+    }
+
     await signIn(page, user.email, user.password);
     await page.goto('/recipes/new');
     await page.getByLabel('Name').fill('Keyboard ingredient rows');
@@ -946,7 +981,7 @@ test('desktop rows reorder by pointer and Ctrl+Arrow and reload @e2e @a11y @ingr
     await expect(firstIngredient).not.toHaveAttribute('list', /.+/);
     await expect(page.getByRole('option', { name: /^Add / })).toHaveCount(0);
     expect((await firstIngredient.boundingBox())?.height).toBeLessThanOrEqual(30);
-    await firstIngredient.fill('Basil');
+    await firstIngredient.fill('basi');
     await expect(page.getByRole('listbox')).toBeVisible();
     await expect(firstIngredient).toHaveAttribute('aria-controls', /.+/);
     const ingredientMenu = page.locator('.ingredient-cell-options');
@@ -954,7 +989,21 @@ test('desktop rows reorder by pointer and Ctrl+Arrow and reload @e2e @a11y @ingr
     const ingredientBounds = await firstIngredient.boundingBox();
     expect(menuBounds?.y).toBeLessThan(ingredientBounds?.y ?? 0);
     expect(Math.abs((menuBounds?.x ?? 0) - (ingredientBounds?.x ?? 0))).toBeLessThanOrEqual(1);
-    await page.keyboard.press('ArrowDown');
+    const ingredientOptions = page.getByRole('listbox').getByRole('option');
+    const partialMatchOptions = await ingredientOptions.allTextContents();
+    expect(partialMatchOptions).toEqual(['Basil', 'Fresh Basil', 'Thai Basil', 'Add "basi"']);
+    await firstIngredient.fill('  bAsIl  ');
+    const exactMatchOptions = await ingredientOptions.allTextContents();
+    expect(exactMatchOptions).toEqual(['Basil', 'Fresh Basil', 'Thai Basil']);
+    await firstIngredient.fill('Pepp');
+    const pepperMatchOptions = await ingredientOptions.allTextContents();
+    expect(pepperMatchOptions).toEqual([
+      'Pepper',
+      'Black Pepper',
+      'Red Pepper Flakes',
+      'Add "Pepp"',
+    ]);
+    await firstIngredient.fill('  bAsIl  ');
     await page.keyboard.press('Tab');
     await expect(ingredientRows).toHaveCount(2);
     await expect(ingredientRows.nth(0)).toContainText('Basil');
@@ -1064,7 +1113,6 @@ test('desktop rows reorder by pointer and Ctrl+Arrow and reload @e2e @a11y @ingr
     await grid.getByRole('cell', { name: 'Add ingredient row' }).click();
     const secondIngredient = page.getByRole('combobox', { name: 'Ingredient, row 2' });
     await secondIngredient.fill('Tomato');
-    await page.keyboard.press('ArrowDown');
     await page.keyboard.press('Enter');
     await expect(secondIngredient).toHaveValue('Tomato');
     await expect(ingredientRows).toHaveCount(2);
@@ -1073,7 +1121,6 @@ test('desktop rows reorder by pointer and Ctrl+Arrow and reload @e2e @a11y @ingr
     await grid.getByRole('cell', { name: 'Add ingredient row' }).click();
     const thirdIngredient = page.getByRole('combobox', { name: 'Ingredient, row 3' });
     await thirdIngredient.fill('Onion');
-    await page.keyboard.press('ArrowDown');
     await page.keyboard.press('Enter');
     await expect(thirdIngredient).toHaveValue('Onion');
     await page.keyboard.press('Enter');

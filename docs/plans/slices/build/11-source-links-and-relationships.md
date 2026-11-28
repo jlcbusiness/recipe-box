@@ -63,8 +63,8 @@ Fold 6.
   detail-mode link label; editing the token clears the link until another
   recipe is selected.
 - On desktop, the Pairs With input has a 3-inch minimum and a 50% row maximum.
-  The Recipe Name field has a 3-inch minimum and grows with its text, capped by
-  the available form and viewport width.
+  The Recipe Name field remains at its 3-inch minimum while its text fits, then
+  grows with the text and keeps about 4px of trailing space.
 - A trashed recipe target remains as display text without an active link.
   Restoring it reactivates the link. Permanently purging a linked target
   detaches it while retaining its last display text. Purging the source recipe

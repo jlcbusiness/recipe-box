@@ -288,7 +288,12 @@ async function getPublicationPageColors(page: import('@playwright/test').Page) {
 
 async function expectPublicationPageTheme(
   page: import('@playwright/test').Page,
-  publication: { pageSurface: string; navigationSurface: string; themeAccent: string },
+  publication: {
+    pageSurface: string;
+    navigationSurface: string;
+    navigationIsLighter: boolean;
+    themeAccent: string;
+  },
 ) {
   const colors = await getPublicationPageColors(page);
   expect(colors).toEqual({
@@ -298,7 +303,11 @@ async function expectPublicationPageTheme(
     accent: publication.themeAccent,
   });
   expect(colors.navigation).not.toBe(colors.body);
-  expect(relativeLuminance(colors.navigation)).toBeGreaterThan(relativeLuminance(colors.body));
+  if (publication.navigationIsLighter) {
+    expect(relativeLuminance(colors.navigation)).toBeGreaterThan(relativeLuminance(colors.body));
+  } else {
+    expect(relativeLuminance(colors.navigation)).toBeLessThan(relativeLuminance(colors.body));
+  }
   expect(contrastRatio(colors.ink, colors.body)).toBeGreaterThanOrEqual(4.5);
   expect(contrastRatio(colors.accent, colors.navigation)).toBeGreaterThanOrEqual(4.5);
 }
@@ -345,6 +354,7 @@ test('publication themes fill publication pages while normal covers stay unchang
       ink: string;
       pageSurface: string;
       navigationSurface: string;
+      navigationIsLighter: boolean;
     }> = [
       {
         id: tinId,
@@ -357,6 +367,7 @@ test('publication themes fill publication pages while normal covers stay unchang
         ink: 'rgb(31, 52, 36)',
         pageSurface: 'rgb(247, 249, 244)',
         navigationSurface: 'rgb(255, 255, 255)',
+        navigationIsLighter: true,
       },
       {
         id: await createBook(request, config, user.accessToken, 'DLC47 Cookbook'),
@@ -367,8 +378,9 @@ test('publication themes fill publication pages while normal covers stay unchang
         themeAccent: 'rgb(56, 78, 96)',
         surface: 'rgb(233, 239, 244)',
         ink: 'rgb(32, 36, 40)',
-        pageSurface: 'rgb(244, 247, 249)',
+        pageSurface: 'rgb(255, 255, 255)',
         navigationSurface: 'rgb(250, 251, 252)',
+        navigationIsLighter: false,
       },
       {
         id: await createMagazine(request, config, user.accessToken, 'DLC47 Magazine'),
@@ -381,6 +393,7 @@ test('publication themes fill publication pages while normal covers stay unchang
         ink: 'rgb(40, 38, 32)',
         pageSurface: 'rgb(249, 248, 244)',
         navigationSurface: 'rgb(252, 252, 250)',
+        navigationIsLighter: true,
       },
       {
         id: await createSite(request, config, user.accessToken, 'DLC47 Site'),
@@ -393,6 +406,7 @@ test('publication themes fill publication pages while normal covers stay unchang
         ink: 'rgb(38, 32, 40)',
         pageSurface: 'rgb(248, 244, 249)',
         navigationSurface: 'rgb(252, 250, 252)',
+        navigationIsLighter: true,
       },
     ];
     const recipeIds = new Map<string, string>();

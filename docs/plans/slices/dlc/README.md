@@ -194,10 +194,10 @@ version 1.21.0.
   [Nested Library Breadcrumbs](dlc-46-nested-library-breadcrumbs.md) shows
   paths for pages whose parent is not a main-menu destination.
 - **DLC 47 (implemented; app version 1.19.0):**
-  [Publication Type Themes](dlc-47-publication-type-themes.md) gives each
-  non-Tin publication workflow a restrained role-matched tint, including
-  associated private recipe pages, while preserving the Recipe Tin and
-  unrelated-route palettes, mixed-type Library cues, and normal covers.
+  [Publication Type Themes](dlc-47-publication-type-themes.md) applies
+  restrained type colors across non-Tin workflows, with a white Book page and
+  slightly gray navigation, while preserving the Recipe Tin and unrelated-route
+  palettes, mixed-type Library cues, and normal covers.
 - **DLC 48 (implemented; app version 1.20.0):**
   [Pre-Recipe Preparation Instructions](dlc-48-pre-recipe-prep-instructions.md)
   adds a separate Markdown field and callout for advance work across private,

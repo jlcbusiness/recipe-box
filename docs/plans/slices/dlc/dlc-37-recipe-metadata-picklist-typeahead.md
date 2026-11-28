@@ -48,6 +48,9 @@ empty dimension override the populated one.
   filters values case-insensitively by substring. A non-empty query that does
   not match an existing value after trimming, collapsing whitespace, and
   case-folding offers one explicit `Add "query"` suggestion.
+- Ingredient suggestions put matches that start with the normalized query
+  first, then sort both prefix and substring matches alphabetically using
+  normalized text.
 - Selecting an existing Food Type sets it and closes the menu. Selecting an
   existing Meal Type, Cuisine, or Equipment value toggles that value and keeps
   the menu open for further selections.
@@ -123,7 +126,8 @@ empty dimension override the populated one.
 ## Test-first acceptance
 
 - Component tests cover query filtering, full-list restoration, explicit Add
-  suggestions, normalized exact-match behavior, keyboard selection,
+  suggestions, normalized prefix-first and alphabetical ingredient ordering,
+  keyboard selection,
   Escape/dismissal, accessible names and selected states, and surfaced add
   failures.
 - Browser tests cover adding and selecting all four categories, normalized

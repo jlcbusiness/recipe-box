@@ -961,7 +961,7 @@ test('App data, publication detail, and recipe detail expose accessible export a
     expect(exportBackground).toBe('rgb(56, 78, 96)');
     expect(printBackground).toBe('rgb(56, 78, 96)');
     expect(settingsBackground).toBe('rgb(56, 78, 96)');
-    expect(editBackground).toBe('rgb(244, 247, 249)');
+    expect(editBackground).toBe('rgb(255, 255, 255)');
     await expectKeyboardFocusVisible(page, recipeExport);
     const recipeA11y = await new AxeBuilder({ page }).analyze();
     expect(recipeA11y.violations).toEqual([]);

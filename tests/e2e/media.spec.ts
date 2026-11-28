@@ -1120,6 +1120,10 @@ test('image management panes stage covers and immediately manage decorative reci
     await expect(page.locator('.recipe-photo-manager-trigger svg')).toBeVisible();
     await expect(page.locator('.recipe-photo-manager-trigger .framed-media-image')).toHaveCount(0);
     await expect(page.locator('.recipe-photo-manager-pencil')).toHaveCount(0);
+    await expect(page.locator('.recipe-photo-manager-trigger')).toHaveCSS(
+      'background-color',
+      'rgb(255, 255, 255)',
+    );
     if (viewportWidth <= 640) {
       const nameBox = await page.locator('.recipe-name-field').boundingBox();
       const cameraBox = await page
@@ -1405,28 +1409,57 @@ test('image management panes stage covers and immediately manage decorative reci
         '.recipe-photo-add-tile:not(.recipe-photo-camera-tile) .recipe-photo-add-action span',
       ),
     ).toHaveCSS('text-align', 'center');
-    await expect(page.locator('.recipe-photo-manager-trigger .framed-media-image')).toBeVisible();
-    await expect(page.locator('.recipe-photo-manager-trigger .framed-media-image')).toHaveCSS(
-      'object-fit',
-      'contain',
-    );
-    const [nameInputBounds, photoBounds] = await Promise.all([
+    const photoTrigger = page.locator('.recipe-photo-manager-trigger');
+    const photoFrame = photoTrigger.locator('.recipe-photo-manager-frame');
+    const photoPreview = photoFrame.locator('.framed-media-image');
+    await expect(photoPreview).toBeVisible();
+    await expect(photoPreview).toHaveCSS('object-fit', 'contain');
+    await expect(photoPreview).toHaveCSS('border-top-width', '1px');
+    await expect(photoPreview).toHaveCSS('border-top-style', 'solid');
+    await expect(photoTrigger).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await expect(photoTrigger).toHaveCSS('border-top-color', 'rgba(0, 0, 0, 0)');
+    const photoAspectRatio = await photoPreview.evaluate((element) => {
+      if (element instanceof HTMLImageElement) {
+        return element.naturalWidth / element.naturalHeight;
+      }
+      if (element instanceof SVGSVGElement) {
+        return element.viewBox.baseVal.width / element.viewBox.baseVal.height;
+      }
+      throw new Error('Expected a framed image preview.');
+    });
+    expect(Math.abs(photoAspectRatio - 1)).toBeGreaterThan(0.1);
+    const [nameInputBounds, triggerBounds, frameBounds, photoBounds] = await Promise.all([
       page.locator('.recipe-name-field input').boundingBox(),
-      page.locator('.recipe-photo-manager-trigger .framed-media-image').boundingBox(),
+      photoTrigger.boundingBox(),
+      photoFrame.boundingBox(),
+      photoPreview.boundingBox(),
     ]);
     expect(nameInputBounds).not.toBeNull();
+    expect(triggerBounds).not.toBeNull();
+    expect(frameBounds).not.toBeNull();
     expect(photoBounds).not.toBeNull();
+    if (!nameInputBounds || !triggerBounds || !frameBounds || !photoBounds) {
+      throw new Error('Expected the recipe name and photo controls to have layout bounds.');
+    }
     expect(
       Math.abs(
-        (photoBounds?.y ?? 0) +
-          (photoBounds?.height ?? 0) -
-          ((nameInputBounds?.y ?? 0) + (nameInputBounds?.height ?? 0)),
+        triggerBounds.y + triggerBounds.height - (nameInputBounds.y + nameInputBounds.height),
+      ),
+    ).toBeLessThanOrEqual(1);
+    expect(Math.abs(photoBounds.width / photoBounds.height - photoAspectRatio)).toBeLessThan(0.1);
+    expect(Math.abs(photoBounds.width - photoBounds.height)).toBeGreaterThan(1);
+    expect(Math.abs(frameBounds.width - photoBounds.width)).toBeLessThanOrEqual(1);
+    expect(Math.abs(frameBounds.height - photoBounds.height)).toBeLessThanOrEqual(1);
+    expect(
+      Math.abs(frameBounds.x + frameBounds.width / 2 - (triggerBounds.x + triggerBounds.width / 2)),
+    ).toBeLessThanOrEqual(1);
+    expect(
+      Math.abs(
+        frameBounds.y + frameBounds.height / 2 - (triggerBounds.y + triggerBounds.height / 2),
       ),
     ).toBeLessThanOrEqual(1);
     await expect(page.locator('.recipe-photo-manager-pencil')).toBeVisible();
-    const triggerPhotoSource = await page
-      .locator('.recipe-photo-manager-trigger .framed-media-image')
-      .getAttribute('src');
+    const triggerPhotoSource = await photoPreview.getAttribute('src');
     const primaryGridPhotoSource = await photoDialog
       .locator('.recipe-photo-grid-item.is-default .recipe-photo-grid-image')
       .getAttribute('src');
@@ -1913,8 +1946,8 @@ test('image management panes stage covers and immediately manage decorative reci
     expect(thumbnailsBounds.y).toBeGreaterThanOrEqual(featureBounds.y + featureBounds.height);
     const thumbnailRows = await page.locator('.recipe-photo-thumbnails').evaluate((list) => {
       const rows = new Map<number, { left: number; right: number; count: number }>();
-      for (const image of Array.from(list.querySelectorAll('.framed-media-image'))) {
-        const bounds = image.getBoundingClientRect();
+      for (const button of Array.from(list.querySelectorAll('.recipe-photo-thumbnail-button'))) {
+        const bounds = button.getBoundingClientRect();
         const rowTop = Math.round(bounds.top);
         const row = rows.get(rowTop) ?? { left: bounds.left, right: bounds.right, count: 0 };
         row.left = Math.min(row.left, bounds.left);
@@ -1942,6 +1975,45 @@ test('image management panes stage covers and immediately manage decorative reci
     expect(thumbnailRows.map(({ count }) => count)).toEqual(expectedThumbnailRows);
     const thumbnailButtons = page.locator('.recipe-photo-thumbnails').getByRole('button');
     await expect(thumbnailButtons).toHaveCount(7);
+    const thumbnailGeometry = await thumbnailButtons.evaluateAll((buttons) =>
+      buttons.map((button) => {
+        const image = button.querySelector('.framed-media-image');
+        if (!(image instanceof HTMLImageElement || image instanceof SVGSVGElement)) {
+          throw new Error('Expected each recipe thumbnail button to contain a framed image.');
+        }
+        const imageBounds = image.getBoundingClientRect();
+        const buttonBounds = button.getBoundingClientRect();
+        const styles = getComputedStyle(image);
+        const sourceAspectRatio =
+          image instanceof HTMLImageElement
+            ? Number(image.getAttribute('width')) / Number(image.getAttribute('height'))
+            : image.viewBox.baseVal.width / image.viewBox.baseVal.height;
+        return {
+          imageAspectRatio: imageBounds.width / imageBounds.height,
+          sourceAspectRatio,
+          borderWidth: styles.borderTopWidth,
+          borderStyle: styles.borderTopStyle,
+          buttonWidth: buttonBounds.width,
+          buttonHeight: buttonBounds.height,
+          imageCenterX: imageBounds.x + imageBounds.width / 2,
+          imageCenterY: imageBounds.y + imageBounds.height / 2,
+          buttonCenterX: buttonBounds.x + buttonBounds.width / 2,
+          buttonCenterY: buttonBounds.y + buttonBounds.height / 2,
+        };
+      }),
+    );
+    expect(
+      thumbnailGeometry.some(({ sourceAspectRatio }) => Math.abs(sourceAspectRatio - 1) > 0.1),
+    ).toBe(true);
+    for (const thumbnail of thumbnailGeometry) {
+      expect(thumbnail.borderWidth).toBe('1px');
+      expect(thumbnail.borderStyle).toBe('solid');
+      expect(Math.abs(thumbnail.imageAspectRatio - thumbnail.sourceAspectRatio)).toBeLessThan(0.1);
+      expect(Math.abs(thumbnail.buttonWidth - thumbnail.buttonHeight)).toBeLessThanOrEqual(1);
+      expect(thumbnail.buttonWidth).toBe(64);
+      expect(Math.abs(thumbnail.imageCenterX - thumbnail.buttonCenterX)).toBeLessThanOrEqual(1);
+      expect(Math.abs(thumbnail.imageCenterY - thumbnail.buttonCenterY)).toBeLessThanOrEqual(1);
+    }
     const originalThumbnailOrder = await thumbnailButtons.evaluateAll((buttons) =>
       buttons.map((button) => button.getAttribute('data-photo-id')),
     );

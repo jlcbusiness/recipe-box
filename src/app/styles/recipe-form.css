@@ -60,7 +60,7 @@
   }
 
   .recipe-form .recipe-name-field input {
-    width: auto;
+    width: var(--recipe-name-width, auto);
     min-width: 3in;
     max-width: 100%;
   }

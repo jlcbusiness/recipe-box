@@ -1651,6 +1651,7 @@ export function IngredientRowsEditor({
             label={`${fieldLabel}, row ${rowIndex + 1}`}
             options={ingredients.map((ingredient) => ingredient.name)}
             value={displayValue}
+            prefixMatchFirst
             initialCharacter={initialCharacter}
             onCancel={() => setActiveCell(null)}
             onCommit={(value) => commitCell(row.id, field, value, 'tab')}

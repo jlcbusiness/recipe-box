@@ -37,6 +37,7 @@ export function SuggestionCellEditor({
   selectOnFocus = false,
   fitContent = false,
   fitToValue = false,
+  prefixMatchFirst = false,
   syncValue = false,
   resetOnCancel = false,
   allowTabToSelectAdd = true,
@@ -62,6 +63,7 @@ export function SuggestionCellEditor({
   selectOnFocus?: boolean;
   fitContent?: boolean;
   fitToValue?: boolean;
+  prefixMatchFirst?: boolean;
   syncValue?: boolean;
   resetOnCancel?: boolean;
   allowTabToSelectAdd?: boolean;
@@ -90,11 +92,24 @@ export function SuggestionCellEditor({
   const matchingOptions = normalizedOptions.filter((option) =>
     normalizePicklistMatchText(option).includes(normalizedDraft),
   );
+  const orderedMatchingOptions = prefixMatchFirst
+    ? [...matchingOptions].sort((left, right) => {
+        const normalizedLeft = normalizePicklistMatchText(left);
+        const normalizedRight = normalizePicklistMatchText(right);
+        const prefixDifference =
+          Number(normalizedRight.startsWith(normalizedDraft)) -
+          Number(normalizedLeft.startsWith(normalizedDraft));
+        return prefixDifference || normalizedLeft.localeCompare(normalizedRight);
+      })
+    : matchingOptions;
   const isExactMatch = normalizedOptions.some(
     (option) => normalizePicklistMatchText(option) === normalizedDraft,
   );
   const suggestions = hasTyped
-    ? [...matchingOptions, ...(draft.trim() && !isExactMatch ? [`Add "${draft.trim()}"`] : [])]
+    ? [
+        ...orderedMatchingOptions,
+        ...(draft.trim() && !isExactMatch ? [`Add "${draft.trim()}"`] : []),
+      ]
     : normalizedOptions;
   const inputDescribedBy = [describedBy, errorMessage ? errorId : null].filter(Boolean).join(' ');
 

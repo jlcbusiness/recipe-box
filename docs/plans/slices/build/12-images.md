@@ -48,7 +48,10 @@ publication covers and private or trashed recipe photos are never public.
   page shows the cover without an edit trigger.
 - In recipe edit mode, the action beside Name shows the primary photo in a
   contained thumbnail with a corner pencil, or a camera icon when no photo is
-  available. It opens recipe photo management. Upload, removal, default
+  available. It opens recipe photo management. Frame a populated preview like
+  the rendered image itself, with a border following its proportions and the
+  pencil attached to its lower-right corner. Keep surrounding letterboxing
+  transparent. Retain the white camera-only control. Upload, removal, default
   selection, and ordering take effect immediately. Show a
   three-column photo grid on a 352px mobile viewport; with the pane's padding
   and horizontal and vertical space reserved for the overhanging remove
@@ -113,9 +116,10 @@ Slice 20; image import remains deferred to Slice 21.
 - Recipe detail initially shows the primary photo centered before recipe
   content, preserving its aspect ratio and capped at 280px high on desktop,
   240px on tablet, and 144px on narrow mobile. Square thumbnail buttons for all
-  photos, including the featured photo, sit below it. Selecting a thumbnail
-  temporarily changes the featured photo without changing the primary photo or
-  stored order. Controls have numbered accessible names, expose the selected
+  photos, including the featured photo, sit below it, while each image border
+  follows its rendered proportions. Selecting a thumbnail temporarily changes
+  the featured photo without changing the primary photo or stored order.
+  Controls have numbered accessible names, expose the selected
   state, and support Enter and Space; the images remain decorative with empty
   alternative text. The edit action beside Name shows the primary
   photo contained in a compact thumbnail with a corner pencil, or a camera icon
