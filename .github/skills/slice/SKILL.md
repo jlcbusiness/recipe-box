@@ -1,8 +1,9 @@
 ---
+name: slice
 description: "Prepare, implement, and verify a named Recipe Box delivery slice"
+disable-model-invocation: true
 argument-hint: "Slice number or name"
 ---
-
 # Execute a Delivery Slice
 
 Carry the slice named by the user from preparation through verified completion.
