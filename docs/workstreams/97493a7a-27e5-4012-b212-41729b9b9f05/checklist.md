@@ -15,3 +15,6 @@
 - [x] Verify the configured API from the command line after applying the
   production grant migration; inspect response status and shape without
   displaying update text.
+- [x] Add a project skill for fetching non-completed entries and link it from
+  the API guide.
+- [ ] Verify skill discovery and invocation in a fresh VS Code Copilot chat.

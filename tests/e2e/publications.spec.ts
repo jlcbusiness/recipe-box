@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import sharp from 'sharp';
@@ -11,12 +12,40 @@ async function signIn(page: import('@playwright/test').Page, email: string, pass
   await expect(page).toHaveURL(/\/publications$/);
 }
 
+async function selectSinglePicklist(
+  page: import('@playwright/test').Page,
+  label: string,
+  value: string,
+) {
+  await page.getByRole('combobox', { name: label, exact: true }).click();
+  await page.getByRole('option', { name: value, exact: true }).click();
+}
+
 async function expectNoHorizontalOverflow(page: import('@playwright/test').Page) {
   const dimensions = await page.evaluate(() => ({
     viewport: document.documentElement.clientWidth,
     content: document.documentElement.scrollWidth,
   }));
   expect(dimensions.content).toBeLessThanOrEqual(dimensions.viewport);
+}
+
+async function expectTextCellsVerticallyCentered(row: import('@playwright/test').Locator) {
+  for (const cell of await row.locator('td').all()) {
+    if (!(await cell.textContent())?.trim()) continue;
+    const offset = await cell.evaluate((element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      const contentBounds = range.getBoundingClientRect();
+      const cellBounds = element.getBoundingClientRect();
+      return Math.abs(
+        contentBounds.top + contentBounds.height / 2 - (cellBounds.top + cellBounds.height / 2),
+      );
+    });
+    const column = await cell.getAttribute('data-explorer-column');
+    expect(offset, `${column ?? 'Cell'} content should be vertically centered`).toBeLessThanOrEqual(
+      1,
+    );
+  }
 }
 
 test('Site publication covers stay circular on the detail page @e2e', async ({ page, request }) => {
@@ -1717,6 +1746,113 @@ test('an owner can create a publication, assign a recipe, and return it to the R
     await expect(page.getByRole('link', { name: 'The Home Cook' })).toHaveCount(0);
     await page.getByRole('link', { name: 'Recipe Tin' }).click();
     await expect(page.getByRole('link', { name: 'Roasted tomato soup' })).toBeVisible();
+  } finally {
+    await deleteTestUser(request, user);
+  }
+});
+
+test('recipe Details tables highlight Will not try and open the editor directly @e2e', async ({
+  page,
+  request,
+}, testInfo) => {
+  const user = await createTestUser(request);
+  const { apiUrl, anonKey } = await getLocalSupabaseConfig();
+  const suffix = randomUUID();
+  const shortId = suffix.slice(0, 8);
+  const publicationName = `Edit test ${shortId}`;
+  const recipeName = `Spicy lentils ${shortId}`;
+
+  try {
+    const publicationResponse = await request.post(`${apiUrl}/rest/v1/rpc/create_publication`, {
+      headers: { apikey: anonKey, Authorization: `Bearer ${user.accessToken}` },
+      data: {
+        p_name: publicationName,
+        p_publication_type: 'book',
+        p_author: null,
+        p_edition: null,
+        p_isbn: null,
+        p_retailer_url: null,
+        p_issue: null,
+        p_site_url: null,
+      },
+    });
+    expect(publicationResponse.ok(), await publicationResponse.text()).toBeTruthy();
+    const publicationId = (await publicationResponse.json()) as string;
+
+    await signIn(page, user.email, user.password);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/recipes/new');
+    await page.getByLabel('Name').fill(recipeName);
+    await selectSinglePicklist(page, 'State', 'Will not try');
+    await page.getByLabel('Reason').fill('Testing the state treatment.');
+    const publicationPicker = page.getByRole('combobox', { name: 'Publication' });
+    await publicationPicker.fill(publicationName);
+    await page.getByRole('option', { name: new RegExp(publicationName) }).click();
+    await page.getByRole('button', { name: 'Save recipe' }).click();
+    await expect(page.getByRole('heading', { name: recipeName })).toBeVisible();
+    const recipeId = new URL(page.url()).pathname.split('/').at(-1);
+    if (!recipeId) throw new Error('Expected the saved recipe URL to contain its ID.');
+
+    await page.goto(`/recipes/find?q=${encodeURIComponent(recipeName)}&view=details`);
+    const findRow = page
+      .locator('.find-recipes-list tbody tr')
+      .filter({ has: page.getByRole('link', { name: recipeName, exact: true }) });
+    const findState = findRow.locator(
+      'td[data-explorer-column="state"] .recipe-state-will-not-try',
+    );
+    await expect(findState).toHaveText('Will not try');
+    await expect(findState).toHaveCSS('color', 'rgb(180, 62, 50)');
+    await expectTextCellsVerticallyCentered(findRow);
+    await page.screenshot({ path: testInfo.outputPath('find-details-state-desktop.png') });
+
+    await page.goto(`/publications/${publicationId}`);
+    const publicationRow = page
+      .locator('.publication-recipe-list tbody tr')
+      .filter({ has: page.getByRole('link', { name: recipeName, exact: true }) });
+    const recipeLink = publicationRow.getByRole('link', { name: recipeName, exact: true });
+    const editLink = publicationRow.getByRole('link', { name: `Edit ${recipeName}` });
+    const publicationState = publicationRow.locator(
+      'td[data-explorer-column="state"] .recipe-state-will-not-try',
+    );
+    await expect(recipeLink).toHaveAttribute('href', `/recipes/${recipeId}`);
+    await expect(editLink).toHaveAttribute('href', `/recipes/${recipeId}/edit`);
+    await expect(editLink).toHaveAttribute('title', `Edit ${recipeName}`);
+    await expect(editLink.locator('svg')).toBeVisible();
+    await expect(publicationState).toHaveText('Will not try');
+    await expect(publicationState).toHaveCSS('color', 'rgb(180, 62, 50)');
+    await expectTextCellsVerticallyCentered(publicationRow);
+    await page.screenshot({ path: testInfo.outputPath('publication-details-edit-desktop.png') });
+
+    await editLink.click();
+    await expect(page).toHaveURL(`/recipes/${recipeId}/edit`);
+    await expect(page.getByRole('heading', { name: 'Edit Recipe' })).toBeVisible();
+
+    await page.goto(`/publications/${publicationId}`);
+    for (const viewName of ['List', 'Grid']) {
+      await page.getByRole('button', { name: `Switch to ${viewName} view` }).click();
+      await expect(page.getByRole('link', { name: `Edit ${recipeName}` })).toHaveCount(0);
+    }
+
+    await page.getByRole('button', { name: 'Switch to Details view' }).click();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(editLink).toBeVisible();
+    await expect(publicationState).toHaveCSS('color', 'rgb(180, 62, 50)');
+    const [editBounds, nameCellBounds] = await Promise.all([
+      editLink.boundingBox(),
+      publicationRow.locator('td[data-explorer-column="name"]').boundingBox(),
+    ]);
+    expect(editBounds?.width).toBeGreaterThanOrEqual(44);
+    expect(editBounds?.height).toBeGreaterThanOrEqual(44);
+    if (!editBounds || !nameCellBounds) {
+      throw new Error('Expected the Edit link and recipe Name cell to be measurable.');
+    }
+    expect(editBounds.x).toBeGreaterThanOrEqual(nameCellBounds.x);
+    expect(editBounds.x + editBounds.width).toBeLessThanOrEqual(
+      nameCellBounds.x + nameCellBounds.width + 1,
+    );
+    expect(editBounds.x + editBounds.width).toBeLessThanOrEqual(390);
+    await expectNoHorizontalOverflow(page);
+    await page.screenshot({ path: testInfo.outputPath('publication-details-edit-mobile.png') });
   } finally {
     await deleteTestUser(request, user);
   }

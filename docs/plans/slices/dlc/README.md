@@ -222,6 +222,13 @@ version 1.21.0.
   to 0.90em, and orders the existing publication Transfer, Edit, and Add Recipe
   actions.
 
+### Phase 21: Admin Update feature follow-up
+
+- **DLC 52 (implemented; app version 1.23.0):**
+  [Admin Update Feature Follow-up](dlc-52-admin-update-features.md) colors
+  **Will not try** in Details tables and adds direct recipe editing from a
+  publication's Details view.
+
 ## Sequencing notes
 
 - DLC 25's implementation establishes the current recipe-editor baseline for

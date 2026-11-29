@@ -108,7 +108,11 @@ to the VS Code process:
    HTTPS requests to the configured host. This credential masking does not
    apply to local HTTP endpoints such as `http://localhost:3000`.
 4. Ask Copilot to run the `curl` request above. It can use the environment
-   variable without the key appearing in chat or source code.
+   variable without the key appearing in chat or source code. In this
+   repository, you can also invoke the
+   [`/fetch-admin-updates` skill](../../.github/skills/fetch-admin-updates/SKILL.md)
+   to retrieve all non-completed entries in API order, including archived
+   status.
 
 The key is still available to processes running in the VS Code environment
 unless sandbox credential masking is active. Use a trusted machine and limit

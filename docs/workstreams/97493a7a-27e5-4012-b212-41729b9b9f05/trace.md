@@ -172,3 +172,20 @@
 - `git diff --check` passed. No other privileges were granted.
 - Last action: reconciled the roadmap and workstream status with the
   production verification.
+
+## 2026-11-29 — Copilot retrieval skill — session e22127e3-c001-4d7e-a17d-7af1949f9898
+
+- Read the official VS Code Agent Skills documentation; confirmed project
+  skills belong under `.github/skills/` and use `SKILL.md` frontmatter.
+- Added `.github/skills/fetch-admin-updates/SKILL.md` and linked it from
+  `docs/api/admin-updates.md`.
+- `Test-ContextFile.ps1` was attempted. It could not parse frontmatter because
+  `ConvertFrom-Yaml` is unavailable in this PowerShell environment; the skill
+  YAML was subsequently parsed with PyYAML and required metadata passed.
+- Targeted Markdown lint passed for the skill and API guide.
+- Repository Markdown lint checked 212 files and reported 120 diagnostics on
+  other existing files, including the ignored local URL note; it reported none
+  in the skill or API guide.
+- `git diff --check` passed for the skill and API guide.
+- VS Code Customizations UI/fresh-chat discovery was not available through the
+  current tool surface. No API request was made.

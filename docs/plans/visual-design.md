@@ -1736,9 +1736,17 @@ focus. On mobile, the table header is hidden, the recipe name occupies its own
 first line, and the remaining labeled fields wrap without horizontal page
 scrolling.
 
-Vertically center all Details header contents within their cells, including
-optional columns and headers with filter or sort controls. This does not change
-their horizontal alignment.
+Vertically center all Details header contents and body values, including
+optional columns and headers with filter or sort controls. No body columns are
+top-aligned by default. This does not change horizontal alignment.
+
+In Details tables, render the **Will not try** State text in tomato red; leave
+other states and List/Grid metadata unchanged. In a publication's Details view,
+keep the recipe title linked to its reader and add a separate pencil-icon Edit
+link in the Name cell that opens the recipe editor. Keep its accessible name
+and title specific to the recipe, keyboard focus visible, and the 44px target
+available in the responsive Details layout without causing horizontal page
+overflow.
 
 Find's Search mode and each publication's recipe list include immediate Star
 and Heart filter controls beside their explorer controls. Query has no quick

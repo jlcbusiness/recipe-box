@@ -901,7 +901,14 @@ export default async function FindRecipesPage({ searchParams }: FindRecipesPageP
                                       <span aria-hidden="true" data-explorer-separator="state">
                                         {' ~ '}
                                       </span>
-                                      <span data-explorer-column="state">
+                                      <span
+                                        className={
+                                          recipe.state === 'will_not_try'
+                                            ? 'recipe-state-will-not-try'
+                                            : undefined
+                                        }
+                                        data-explorer-column="state"
+                                      >
                                         {recipeStateLabels[recipe.state]}
                                       </span>
                                       {recipe.total_time_minutes !== null &&
@@ -927,6 +934,16 @@ export default async function FindRecipesPage({ searchParams }: FindRecipesPageP
                                     </span>
                                   </span>
                                 </Link>
+                              ) : key === 'state' ? (
+                                <span
+                                  className={
+                                    recipe.state === 'will_not_try'
+                                      ? 'recipe-state-will-not-try'
+                                      : undefined
+                                  }
+                                >
+                                  {value || '—'}
+                                </span>
                               ) : key === 'starred' || key === 'hearted' ? (
                                 details?.[key] === 'true' ? (
                                   <RecipeMarkerStamp

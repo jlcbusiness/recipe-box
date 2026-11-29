@@ -87,6 +87,21 @@
   vertical-align: top;
 }
 
+.private-content .find-recipes-list tr th,
+.private-content .find-recipes-list tr td,
+.private-content .publication-recipe-list tr th,
+.private-content .publication-recipe-list tr td {
+  vertical-align: middle;
+}
+
+@media (min-width: 721px) {
+  .private-content .find-recipes-list tr td,
+  .private-content .publication-recipe-list tr td {
+    display: flex;
+    align-items: center;
+  }
+}
+
 .private-content .recipe-list tr th {
   color: var(--muted);
   font-size: 12px;
@@ -1144,6 +1159,49 @@
 
 .recipe-grid-rating-indicator.recipe-score-negative {
   color: var(--tomato);
+}
+
+.recipe-state-will-not-try {
+  color: var(--tomato);
+}
+
+.publication-recipe-title-actions {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 4px;
+}
+
+.publication-recipe-title-actions > .publication-recipe-title-link {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 auto;
+  width: auto;
+}
+
+.publication-recipe-title-actions > .publication-recipe-edit-link {
+  display: inline-flex;
+  min-width: 44px;
+  min-height: 44px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  padding: 4px 8px;
+  color: var(--leaf);
+  font-weight: 400;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.publication-recipe-title-actions > .publication-recipe-edit-link:hover {
+  background: var(--tin-wash);
+  color: var(--ink);
+}
+
+.publication-recipe-title-actions > .publication-recipe-edit-link:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
 }
 
 .recipe-grid-marker-icon-stack {

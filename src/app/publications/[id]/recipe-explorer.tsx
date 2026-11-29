@@ -1,3 +1,4 @@
+import { Pencil } from 'lucide-react';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
@@ -467,30 +468,51 @@ export async function PublicationRecipeExplorer({
                         return (
                           <td data-explorer-column={key} data-label={label} key={key}>
                             {key === 'name' ? (
-                              <Link
-                                className="publication-recipe-title-link"
-                                href={`/recipes/${recipe.recipe_id}`}
-                              >
-                                <span className="mobile-details-title-row">
-                                  <span className="mobile-details-title-text">
-                                    {recipe.recipe_name}
-                                  </span>
-                                  {(details?.starred === 'true' || details?.hearted === 'true') && (
-                                    <span className="mobile-details-title-markers">
-                                      {details?.starred === 'true' && (
-                                        <span data-explorer-column="starred">
-                                          <RecipeMarkerStamp label="Starred" marker="star" />
-                                        </span>
-                                      )}
-                                      {details?.hearted === 'true' && (
-                                        <span data-explorer-column="hearted">
-                                          <RecipeMarkerStamp label="Hearted" marker="heart" />
-                                        </span>
-                                      )}
+                              <div className="publication-recipe-title-actions">
+                                <Link
+                                  className="publication-recipe-title-link"
+                                  href={`/recipes/${recipe.recipe_id}`}
+                                >
+                                  <span className="mobile-details-title-row">
+                                    <span className="mobile-details-title-text">
+                                      {recipe.recipe_name}
                                     </span>
-                                  )}
-                                </span>
-                              </Link>
+                                    {(details?.starred === 'true' ||
+                                      details?.hearted === 'true') && (
+                                      <span className="mobile-details-title-markers">
+                                        {details?.starred === 'true' && (
+                                          <span data-explorer-column="starred">
+                                            <RecipeMarkerStamp label="Starred" marker="star" />
+                                          </span>
+                                        )}
+                                        {details?.hearted === 'true' && (
+                                          <span data-explorer-column="hearted">
+                                            <RecipeMarkerStamp label="Hearted" marker="heart" />
+                                          </span>
+                                        )}
+                                      </span>
+                                    )}
+                                  </span>
+                                </Link>
+                                <Link
+                                  aria-label={`Edit ${recipe.recipe_name}`}
+                                  className="publication-recipe-edit-link"
+                                  href={`/recipes/${recipe.recipe_id}/edit`}
+                                  title={`Edit ${recipe.recipe_name}`}
+                                >
+                                  <Pencil aria-hidden="true" size={16} strokeWidth={2} />
+                                </Link>
+                              </div>
+                            ) : key === 'state' ? (
+                              <span
+                                className={
+                                  recipe.state === 'will_not_try'
+                                    ? 'recipe-state-will-not-try'
+                                    : undefined
+                                }
+                              >
+                                {value || '—'}
+                              </span>
                             ) : key === 'starred' || key === 'hearted' ? (
                               details?.[key] === 'true' ? (
                                 <RecipeMarkerStamp

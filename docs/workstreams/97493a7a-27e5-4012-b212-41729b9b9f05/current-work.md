@@ -69,25 +69,30 @@
   local, and the production API returns HTTP 200 with 42 entries, the expected
   allow-listed fields, and no-store headers. The command output did not include
   entry text or the API key.
+- Resumed on 2026-11-29 in session `e22127e3-c001-4d7e-a17d-7af1949f9898`
+  to make the retrieval workflow reusable as a project skill.
+- 2026-11-29: Added the `fetch-admin-updates` skill under `.github/skills/` and
+  linked it from the API guide. Official VS Code documentation confirms this
+  as a supported project skill location. Targeted Markdown lint and YAML
+  metadata parsing pass. The PowerShell context validator cannot parse YAML in
+  this environment because `ConvertFrom-Yaml` is unavailable; fresh-chat
+  discovery and invocation remain unverified.
 
 ## Save Point
 
-- Goal: make Admin Updates entries programmatically available through a
-  read-only REST endpoint.
-- Status: implemented and verified against the production API.
+- Goal: provide a read-only Admin Updates API and reusable Copilot retrieval
+  skill.
+- Status: implemented; skill structure and documentation checks pass, but
+  VS Code discovery and invocation are not yet verified.
 - Repository/branch: `/home/joshlamont/Code/recipe-box`, `main`.
-- Current step: complete; the production grant migration and API response were
-  verified. A separate local-only manual call was not run.
-- Last verified result: six focused route tests pass; `npm run typecheck` and
-  targeted Biome checks pass; Markdown lint found no new diagnostics in the
-  new API guide or modified docs. The guide now explains Copilot's required
-  caller-side environment setup, sandbox credential masking, and the REST/MCP
-  distinction. Production migration history matches local; the endpoint
-  returned HTTP 200 with 42 entries and the documented response fields.
-- Next action: none for the approved API slice; retain the local-only call as
-  an optional check if needed.
+- Current step: the project skill is written; confirm it appears in the
+  Customizations UI and can perform one read-only fetch in a fresh chat.
+- Last verified result: targeted Markdown lint, PyYAML metadata parsing, and
+  `git diff --check` pass. The `Test-ContextFile.ps1` check was attempted but
+  its YAML parser is unavailable in this environment. No API request was run
+  as part of skill authoring.
+- Next action: verify skill discovery and invocation in a fresh VS Code Copilot
+  chat; the available tool surface did not provide the Customizations editor.
 - Checklist: [checklist.md](./checklist.md)
-- Trace: [trace.md](./trace.md) — session
-  `97493a7a-27e5-4012-b212-41729b9b9f05`; latest entry:
-  production grant and API verification for session
-  `98831c0f-905b-430d-981c-39b7feeb148e`.
+- Trace: [trace.md](./trace.md) — latest entry is the skill authoring and
+  validation work from session `e22127e3-c001-4d7e-a17d-7af1949f9898`.
