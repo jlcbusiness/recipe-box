@@ -5,7 +5,7 @@
 
 ## Scope and estimate scale
 
-This assessment covers 33 non-completed entries from the Admin Updates tracker
+This assessment covers 32 non-completed entries from the Admin Updates tracker
 after excluding the two deferred History/Help features and one entry the user
 reported as complete in version 1.22.0. The API snapshot still showed the
 JSON-submission entry as incomplete, so that status has been superseded by the
@@ -47,7 +47,6 @@ The endpoint and response contract are documented in
 
 | Entry | Difficulty | Effort | Churn | Current behavior and estimate basis |
 |---|---:|---:|---|---|
-| Remove width from “sliced” | 1 | S | Low | “Sliced” currently enables a Size control in [ingredient-rows-editor.tsx](../../src/app/recipes/ingredient-rows-editor.tsx); likely local, but the intended meaning of “width” is unclear. |
 | Lowercase/small-caps for amount type | 1 | S | Low | Labels are in [measurement-editor.tsx](../../src/app/recipes/measurement-editor.tsx); likely a presentation-only adjustment. |
 | Shrink specifics text slightly | 1 | S | Low | Reader styling is isolated in [recipe-reader.css](../../src/app/styles/recipe-reader.css). |
 | Reorder publication actions to share, edit, new | 1 | S | Low | Actions are ordered in the [publication detail page](../../src/app/publications/[id]/page.tsx), with responsive rules in [publication-detail.css](../../src/app/styles/publication-detail.css). |
@@ -76,8 +75,7 @@ The endpoint and response contract are documented in
 - Confirm whether “desktop list” means the simple list or the Details table.
 - Define “a screen’s worth” as a fixed page size or viewport-driven loading.
 - Confirm whether “by `<author>`” applies to public shared pages or saved copies.
-- Clarify the intended field/behavior behind “width from sliced,” and the
-  expected keyboard focus/platform behavior for Ctrl+Alt+Shift+S.
+- Clarify the expected keyboard focus/platform behavior for Ctrl+Alt+Shift+S.
 - Confirm whether Average measures should accept fraction notation as input
   only, or also preserve/display fractions.
 - For bulk editing, define whether recipe selection spans result pages and how

@@ -123,6 +123,7 @@ function MeasurementPicklist({
   options,
   selectedId,
   className,
+  listboxClassName,
   describedBy,
   invalid,
   onSelect,
@@ -136,6 +137,7 @@ function MeasurementPicklist({
   options: MeasurementPicklistOption[];
   selectedId: string;
   className?: string;
+  listboxClassName?: string;
   describedBy?: string;
   invalid?: boolean;
   onSelect: (valueId: string) => void;
@@ -186,7 +188,7 @@ function MeasurementPicklist({
         options.length > 0 &&
         createPortal(
           <div
-            className="ingredient-cell-options"
+            className={`ingredient-cell-options ${listboxClassName ?? ''}`}
             id={menu.listId}
             role="listbox"
             ref={menu.menuRef}
@@ -396,6 +398,7 @@ export function MeasurementEditor({
           prompt="Unit"
           options={measurementCategoryOptions}
           selectedId={activeCategory}
+          listboxClassName="recipe-measurement-category-options"
           describedBy={describedBy}
           invalid={Boolean(validationError)}
           onCommitEnter={onCommitRow}

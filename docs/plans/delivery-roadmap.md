@@ -279,6 +279,14 @@ question. Its output is a decision-log entry, not shipped code.
   currently open. It adds downloadable JSON template and schema files to the
   publication transfer menu and uses add-only conflict choices.
 
+### Phase 20: Admin Update UI polish
+
+- **DLC 51 (implemented; app version 1.22.3):**
+  [Admin Update UI Polish](slices/dlc/dlc-51-admin-update-ui-polish.md)
+  renders Amount Type labels in lowercase, reduces reader Specifics
+  to 0.90em, and orders the existing publication Transfer, Edit, and Add Recipe
+  actions.
+
 ## Completion Rule
 
 A slice is complete only when its stated demonstration works, the automated

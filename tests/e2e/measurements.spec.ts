@@ -1921,26 +1921,27 @@ test('owners enter, view, edit, and reload measurements on desktop and mobile @e
     const thingsPickerWidth = await thingsTypePicker.evaluate((element) => {
       const bounds = element.getBoundingClientRect();
       const styles = getComputedStyle(element);
-      const canvas = document.createElement('canvas');
-      const context = canvas.getContext('2d');
-      if (!context) {
-        throw new Error('Canvas text measurement is unavailable.');
-      }
-      context.font = styles.font;
+      const textRange = document.createRange();
+      textRange.selectNodeContents(element);
+      const horizontalInsets =
+        Number.parseFloat(styles.paddingLeft) +
+        Number.parseFloat(styles.paddingRight) +
+        Number.parseFloat(styles.borderLeftWidth) +
+        Number.parseFloat(styles.borderRightWidth);
       return {
         actual: bounds.width,
-        expected:
-          context.measureText('Things').width +
-          Number.parseFloat(styles.paddingLeft) +
-          Number.parseFloat(styles.paddingRight) +
-          Number.parseFloat(styles.borderLeftWidth) +
-          Number.parseFloat(styles.borderRightWidth) +
-          96 / 25.4,
+        contentWidth: bounds.width - horizontalInsets,
+        renderedTextWidth: textRange.getBoundingClientRect().width,
       };
     });
     expect(typeFieldBounds).not.toBeNull();
     expect(firstAmountBounds).not.toBeNull();
-    expect(Math.abs(thingsPickerWidth.actual - thingsPickerWidth.expected)).toBeLessThanOrEqual(2);
+    expect(thingsPickerWidth.contentWidth).toBeGreaterThanOrEqual(
+      thingsPickerWidth.renderedTextWidth,
+    );
+    expect(Math.abs(thingsPickerWidth.actual - (typeFieldBounds?.width ?? 0))).toBeLessThanOrEqual(
+      2,
+    );
     const narrowTypeAmountGap =
       (firstAmountBounds?.x ?? 0) - ((typeFieldBounds?.x ?? 0) + (typeFieldBounds?.width ?? 0));
     expect(narrowTypeAmountGap).toBeGreaterThanOrEqual(96 / 25.4);
@@ -2095,11 +2096,19 @@ test('owners enter, view, edit, and reload measurements on desktop and mobile @e
     const ingredientOptions = page.getByRole('listbox');
     await expect(ingredientOptions).toHaveClass(/ingredient-cell-options/);
     await ingredientOptions.getByRole('option', { name: 'Flour', exact: true }).click();
-    await expect(page.getByRole('combobox', { name: 'Ingredient type, row 1' })).toHaveText('Unit');
-    await expect(page.getByRole('combobox', { name: 'Ingredient type, row 1' })).toHaveCSS(
-      'font-weight',
-      '400',
-    );
+    const typePicker = page.getByRole('combobox', { name: 'Ingredient type, row 1' });
+    await expect(typePicker).toHaveText('Unit');
+    await expect(typePicker).toHaveCSS('font-weight', '400');
+    await expect(typePicker).toHaveCSS('text-transform', 'lowercase');
+    await expect(typePicker).toHaveCSS('font-variant-caps', 'normal');
+    await typePicker.click();
+    for (const category of ['Unit', 'Count', 'Things', 'Feel']) {
+      const categoryOption = page.getByRole('option', { name: category, exact: true });
+      await expect(categoryOption).toHaveCSS('text-transform', 'lowercase');
+      await expect(categoryOption).toHaveCSS('font-variant-caps', 'normal');
+    }
+    await page.screenshot({ path: testInfo.outputPath('measurement-type-options-mobile.png') });
+    await page.keyboard.press('Escape');
     await expect(page.getByRole('combobox', { name: 'Volume unit, row 1' })).toHaveCSS(
       'font-weight',
       '400',

@@ -700,6 +700,7 @@ test('App data, publication detail, and recipe detail expose accessible export a
     const transferTrigger = page.getByRole('button', { name: 'Publication transfer options' });
     const publicationExport = transferTrigger;
     const publicationEdit = page.getByRole('button', { name: 'Edit publication' });
+    const publicationAddRecipe = page.getByRole('link', { name: 'Add Recipe' });
     await expect(publicationExport).toBeVisible();
     {
       await expect(transferTrigger.locator('.export-action-icon')).toBeVisible();
@@ -742,9 +743,9 @@ test('App data, publication detail, and recipe detail expose accessible export a
     ).toHaveCount(0);
     const publicationExportX = (await publicationExport.boundingBox())?.x ?? 0;
     const publicationEditX = (await publicationEdit.boundingBox())?.x ?? 0;
-    expect(isMobile ? publicationExportX : publicationEditX).toBeLessThan(
-      isMobile ? publicationEditX : publicationExportX,
-    );
+    const publicationAddX = (await publicationAddRecipe.boundingBox())?.x ?? 0;
+    expect(publicationExportX).toBeLessThan(publicationEditX);
+    expect(publicationEditX).toBeLessThan(publicationAddX);
     if (isMobile) {
       await expect(page.locator('.publication-mobile-add-label')).toBeHidden();
       const exportBounds = await publicationExport.boundingBox();

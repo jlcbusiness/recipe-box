@@ -937,8 +937,9 @@ and below, without horizontal overflow.
 On desktop and mobile, one 40px transfer-menu button offers `Export publication`,
 the ZIP-based `Import recipe`, and an `Import JSON` submenu. The submenu contains
 the JSON file import, a commented JSONC template download, and standard and
-strict JSON Schema downloads. Edit and Add Recipe remain compact, icon-only
-actions so the publication title and source link retain priority.
+strict JSON Schema downloads. Place Transfer before Edit and Add Recipe;
+collections omit Edit. Keep Edit and Add Recipe as compact, icon-only actions so
+the publication title and source link retain priority.
 Use the same export-arrow icon as recipe Export, not a sort-direction icon, and
 keep the publication actions 40px square.
 ArrowRight opens the JSON submenu; ArrowLeft or Escape closes it and returns
@@ -1012,6 +1013,8 @@ shared column widths must remain stable when an inline editor opens, including
 for long cell values; editing one row must not shift other rows.
 The Amount heading spans a compact Type control and its matching amount controls;
 it does not introduce database-shaped subheaders.
+The Unit, Count, Things, and Feel category labels appear in lowercase in both
+the Type trigger and its options without changing their accessible names.
 
 Ingredient rows open compact cell editors. Ingredient and Preparation open
 their full picklists on activation; typing filters options and offers an
@@ -1196,9 +1199,9 @@ when no dimensional measurement is present; Volume and Weight remain separate.
 Show a non-empty Alternative / note on its own line below Specifics, or
 directly below the ingredient name when Specifics is empty.
 Render Ingredient-first ingredient names in small caps on desktop and mobile.
-On desktop, render ingredient names at 18px and their Specifics at 0.92em of
-the name size. Render Specifics at normal weight; leave mobile font sizing
-unchanged.
+Render ingredient names at 1.10em of the ingredient cell's text size and
+Specifics at 0.80em. Keep Specifics at normal weight and use the shared scale
+across private, public, and print readers, including mobile layouts.
 On desktop, add a Divide column only when a row has a division. Keep its
 “divided” column header accessible but visually hidden, and put “divided” on
 the first line of each divided cell above the formatted portion pair. Omit

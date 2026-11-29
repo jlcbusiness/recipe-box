@@ -1838,8 +1838,8 @@ test('private and shared Ingredient-first readers match text and Cook-mode spaci
         expect(Math.abs(geometry.targetWidth - geometry.checkboxWidth - 9)).toBeLessThanOrEqual(1);
         expect(Math.abs(geometry.cellWidth - geometry.targetWidth)).toBeLessThanOrEqual(1);
         if (width === 1280) {
-          expect(geometry.nameFontSize).toBe('18px');
-          expect(Number.parseFloat(geometry.specificsFontSize)).toBeCloseTo(16.56, 2);
+          expect(geometry.nameFontSize).toBe('19.8px');
+          expect(Number.parseFloat(geometry.specificsFontSize)).toBeCloseTo(14.4, 2);
         }
         if (width <= 390) {
           expect(geometry.hasNoHorizontalOverflow).toBe(true);

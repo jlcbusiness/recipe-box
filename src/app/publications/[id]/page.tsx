@@ -138,6 +138,7 @@ export default async function PublicationPage({
         <div
           className={`publication-detail-actions publication-desktop-actions${publication.publication_type === 'collection' ? ' publication-detail-actions-collection' : ''}`}
         >
+          <PublicationTransferMenu publicationId={publication.id} />
           {publication.publication_type !== 'collection' && (
             <PublicationEditAction
               assets={publicationCover ? [publicationCover] : []}
@@ -156,7 +157,6 @@ export default async function PublicationPage({
           >
             <Plus aria-hidden="true" size={18} />
           </Link>
-          <PublicationTransferMenu publicationId={publication.id} />
         </div>
       </div>
       {explorerSearchParams.status === 'trashed' && (

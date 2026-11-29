@@ -6443,6 +6443,15 @@ test('recipe detail print matches the active presentation @e2e', async ({
     const printedSpecifics = printedIngredientRow.locator('.recipe-reader-specifics');
     await expect(printedSpecifics).toHaveText('all-purpose');
     await expect(printedSpecifics).toHaveCSS('text-transform', 'none');
+    const printedSpecificsScale = await printedSpecifics.evaluate((specifics) => {
+      const parent = specifics.parentElement;
+      if (!parent) throw new Error('Expected Specifics to have a parent element.');
+      return (
+        Number.parseFloat(getComputedStyle(specifics).fontSize) /
+        Number.parseFloat(getComputedStyle(parent).fontSize)
+      );
+    });
+    expect(printedSpecificsScale).toBeCloseTo(0.8, 3);
     await expect(printedIngredientRow.locator('.recipe-ingredient-column-divide')).toHaveCount(0);
     const printedAmountCell = printedIngredientRow.locator(
       '.recipe-ingredient-column-amount-mobile',
@@ -7192,6 +7201,7 @@ test('recipe reader sorts transiently and cooks without changing saved rows @e2e
             throw new Error('Expected an Ingredient-first name and its details.');
           }
           return {
+            base: Number.parseFloat(getComputedStyle(cell).fontSize),
             name: Number.parseFloat(getComputedStyle(name).fontSize),
             specifics: Number.parseFloat(getComputedStyle(specifics).fontSize),
           };
@@ -7271,6 +7281,13 @@ test('recipe reader sorts transiently and cooks without changing saved rows @e2e
       );
     }
     const desktopIngredientTypography = await measureIngredientTypography();
+    expect(desktopIngredientTypography.name / desktopIngredientTypography.base).toBeCloseTo(
+      1.1,
+      3,
+    );
+    expect(
+      desktopIngredientTypography.specifics / desktopIngredientTypography.base,
+    ).toBeCloseTo(0.8, 3);
     await expect(
       page.locator('.recipe-ingredient-first-table .recipe-reader-specifics').first(),
     ).toHaveCSS('font-weight', '400');
@@ -7354,6 +7371,14 @@ test('recipe reader sorts transiently and cooks without changing saved rows @e2e
     ).toBeVisible();
     await expect(table.locator('.recipe-reader-specifics').first()).toHaveCSS('font-weight', '400');
     const mobileIngredientTypography = await measureIngredientTypography();
+    expect(mobileIngredientTypography.name / mobileIngredientTypography.base).toBeCloseTo(
+      1.1,
+      3,
+    );
+    expect(mobileIngredientTypography.specifics / mobileIngredientTypography.base).toBeCloseTo(
+      0.8,
+      3,
+    );
     expect(desktopIngredientTypography.name / mobileIngredientTypography.name).toBeCloseTo(
       1.125,
       3,

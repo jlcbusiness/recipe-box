@@ -1,4 +1,4 @@
-# Purpose: Assess effort and churn for open Recipe Box updates
+# Purpose: Address three Difficulty 1 Admin Updates
 
 ## 2026-11-27 — session e22127e3-c001-4d7e-a17d-7af1949f9898
 
@@ -90,7 +90,7 @@ targeted Biome check, and targeted Markdown lint.
 - Focused media E2E passed on Chromium and Fold 6; project typecheck and
   targeted Biome passed. Targeted Markdown lint found only the existing
   MD038 issue at `visual-design.md:1522`.
-*** End of File
+
 ### 2026-11-28 — Session e22127e3-c001-4d7e-a17d-7af1949f9898: Book page surface
 
 - Read the Book theme contract, role-token mapping, publication detail
@@ -166,3 +166,109 @@ targeted Biome check, and targeted Markdown lint.
   `git diff --check` passed. Biome reported one `noDescendingSpecificity`
   warning on unchanged selectors outside the diff.
 - Inspected desktop and Fold 6 gallery screenshots, then removed them.
+
+## 2026-11-28 DLC 51 preparation — session e22127e3-c001-4d7e-a17d-7af1949f9898
+
+- Read the slice workflow, roadmap, assessment, design/product references, and
+  the relevant measurement editor, reader styling, publication actions, and
+  existing E2E coverage.
+- The user reported that the Sliced Size tracker entry had already been removed
+  and requested its exclusion from the assessment and slice. The user confirmed
+  lowercase small caps for Amount Type, `0.90em` Specifics across reader/public/
+  print surfaces, and the existing Transfer menu as the Share-position action.
+- Updated the assessment count and removed the Sliced Size row; drafted DLC 51
+  and added its roadmap and decision-log entries. No hosted tracker write or
+  production code change was made.
+- Focused Markdown lint passed for the assessment, roadmap, DLC README, and new
+  brief. The new brief links resolved and `git diff --check` passed. The
+  decision-log lint reports its pre-existing MD013 warning at line 192; a
+  broader relative-link check also found pre-existing missing DLC 25 links in
+  the decision log and DLC README.
+- Last recorded action: pause for user review of the DLC 51 brief before
+  test-first implementation.
+
+## 2026-11-28 DLC 51 implementation — session e22127e3-c001-4d7e-a17d-7af1949f9898
+
+- Added the three accepted UI assertions before production changes. The six
+  focused Chromium tests failed on the expected existing styles and desktop
+  action order.
+- Added a category-specific class to the portaled Amount Type listbox and used
+  CSS for lowercase small caps on its trigger/options. Changed shared reader
+  Specifics from `0.92em` to `0.9em`; reordered desktop publication actions to
+  Transfer, Edit, Add Recipe. Mobile order remains unchanged.
+- Updated the measurement width assertion to account for the visibly rendered
+  small-caps label, and closed the populated picker with Escape after style
+  assertions rather than reselecting the already-active Unit option. That
+  re-selection cleared the amount in the test; no selection behavior was
+  changed in this slice.
+- Expanded publication E2E coverage to the 641px/640px breakpoint, 390px
+  mobile, and the permanent Recipe Tin collection (Transfer before Add Recipe,
+  with no Edit). Six focused Chromium tests passed. Inspected screenshots of
+  the 641px publication row, 640px/390px mobile rows, mobile Amount Type menu,
+  and private/public reader layouts.
+- `npm run typecheck`, targeted Biome, and `git diff --check` passed. Biome
+  reported 18 warnings on unchanged selectors and an unrelated test parameter.
+  Markdown lint was unavailable locally. The first isolated build found
+  `ajv` and `jsonc-parser` missing from `node_modules` though both are in the
+  lockfile; restored the locked dependencies and the isolated production build
+  passed. The build reconfigured `tsconfig.json` and `next-env.d.ts`; reverted
+  those generated changes and removed `.next-dlc51-build`.
+- Bumped app metadata from 1.22.2 to 1.22.3 with
+  `npm version patch --no-git-tag-version --ignore-scripts`; no commit or tag
+  was created. Updated the visual contract, slice brief, DLC README, and
+  delivery roadmap to record implementation and version.
+- Marked the four DLC 51 checklist items complete and updated the progress
+  history and save point. Final `git diff --check` passed; `package.json` and
+  the package-lock root both report version 1.22.3.
+- Last recorded action: focused E2E, typecheck, Biome, build, and whitespace
+  checks completed; responsive screenshots inspected.
+
+## 2026-11-29 Ingredient-first typography follow-up — session e22127e3-c001-4d7e-a17d-7af1949f9898
+
+- Updated the reader E2E expectations first; the focused private/public tests
+  failed against the existing 18px name and 0.90em Specifics styling.
+- Applied an initial `1.05em` name / `0.85em` Specifics adjustment and
+  inspected the mobile test screenshot. Small-caps names still appeared
+  undersized, so refined the final values to `1.20em` / `0.75em`.
+- Updated the shared visual contract, DLC 51 scope and acceptance values, and
+  the reader E2E assertions for private/public desktop and mobile layouts and
+  print. Final focused Chromium tests passed (2); `npm run typecheck` and
+  `git diff --check` passed. Inspected desktop and mobile screenshots.
+- Targeted Biome check reported formatting/style diagnostics in untouched
+  regions of the two E2E files and existing selector warnings in the stylesheet;
+  no unrelated formatting or lint cleanup was made.
+- Last recorded action: focused reader tests and typecheck passed; final
+  responsive screenshots inspected.
+
+## 2026-11-29 Requested typography trial — session e22127e3-c001-4d7e-a17d-7af1949f9898
+
+- Updated the Ingredient-first name/Specifics values to the user's requested
+  `1.10em` / `0.80em` and revised the visual contract, slice brief, and
+  measurable E2E assertions.
+- The focused Chromium private/public reader tests passed (2), covering
+  desktop/mobile layouts and print sizing. `npm run typecheck` passed.
+  Inspected the desktop and mobile screenshots; no overflow or layout
+  regressions were reported by the tests.
+- Last recorded action: focused tests, typecheck, and visual inspection
+  completed.
+
+## 2026-11-29 Amount Type lowercase correction — session e22127e3-c001-4d7e-a17d-7af1949f9898
+
+- Changed the category trigger and portaled option list from all-small-caps
+  glyphs to normal glyph forms with `text-transform: lowercase`. Updated the
+  visual design, DLC 51 brief, roadmap summary, DLC index, and decision log;
+  the decision log records that this supersedes the earlier small-caps choice.
+- Updated the focused E2E assertions to require `font-variant-caps: normal`
+  while retaining lowercase text transformation and semantic `Unit` names.
+  The assertion failed first against the old CSS, then the focused Chromium
+  edit test passed after the change.
+- `npm run typecheck`, targeted Biome, and `git diff --check` passed. Biome
+  reported 13 warnings in unchanged selectors and an unrelated test parameter.
+  Inspected the mobile picker screenshot and confirmed lowercase rendering.
+- The final E2E run also emitted `The destination stream errored while writing
+  data`, although the test passed. A post-run HEAD request to port 3001 could
+  not connect; [playwright.config.ts](../../../playwright.config.ts) shows
+  Playwright manages `npm run dev:test` for the suite. The message's precise
+  cause remains unverified; no retry was made.
+- Last recorded action: focused edit E2E, typecheck, lint, and whitespace
+  checks passed; mobile options screenshot inspected.

@@ -214,6 +214,14 @@ version 1.21.0.
   currently open. It adds downloadable JSON template and schema files to the
   publication transfer menu and uses add-only conflict choices.
 
+### Phase 20: Admin Update UI polish
+
+- **DLC 51 (implemented; app version 1.22.3):**
+  [Admin Update UI Polish](dlc-51-admin-update-ui-polish.md)
+  renders Amount Type labels in lowercase, reduces reader Specifics
+  to 0.90em, and orders the existing publication Transfer, Edit, and Add Recipe
+  actions.
+
 ## Sequencing notes
 
 - DLC 25's implementation establishes the current recipe-editor baseline for

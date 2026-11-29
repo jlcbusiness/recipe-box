@@ -314,6 +314,24 @@ external website availability from blocking recipe Save. See
 
 | DLC 46: apply the parent-reachability rule across private pages; exclude public. | Avoid redundant paths. |
 
+## DLC 51: Admin Update UI Polish
+
+The original DLC 51 choice was to render Amount Type labels in lowercase small
+caps through CSS, preserving their semantic values and accessible names. It
+also reduced shared reader Specifics from `0.92em` to `0.90em` in private,
+public, and print reading and placed the existing publication Transfer menu
+first, followed by Edit and Add Recipe; “Share” refers to that Transfer menu
+and does not add a new sharing action. See
+[DLC 51](slices/dlc/dlc-51-admin-update-ui-polish.md).
+
+On 2026-11-29, further visual review set Ingredient-first names to `1.10em`
+and Specifics to `0.80em`, superseding the initial `0.90em` Specifics target.
+
+On 2026-11-29, after small caps proved visually unsuitable in recipe editing,
+replace them with true lowercase text and normal glyph forms. This supersedes
+the initial Amount Type label styling; semantic values and accessible names
+remain unchanged.
+
 ## Recording New Decisions
 
 Add a decision only when it changes data ownership, public behavior, a future

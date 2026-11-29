@@ -135,6 +135,15 @@ test('publication actions stay compact and share a keyboard-operable transfer me
     });
     expect(response.ok(), await response.text()).toBeTruthy();
     const publicationId = (await response.json()) as string;
+    const collectionResponse = await request.get(
+      `${apiUrl}/rest/v1/publications?select=id&publication_type=eq.collection`,
+      {
+        headers: { apikey: anonKey, Authorization: `Bearer ${user.accessToken}` },
+      },
+    );
+    expect(collectionResponse.ok(), await collectionResponse.text()).toBeTruthy();
+    const [collection] = (await collectionResponse.json()) as Array<{ id: string }>;
+    if (!collection) throw new Error('Expected the account Recipe Tin collection.');
     await page.goto('/');
     await page.getByLabel('Email').fill(user.email);
     await page.getByLabel('Password').fill(user.password);
@@ -144,16 +153,24 @@ test('publication actions stay compact and share a keyboard-operable transfer me
     await page.goto(`/publications/${publicationId}`);
 
     const actions = page.locator('.publication-detail-actions');
-    const actionButtons = [
-      page.getByRole('button', { name: 'Edit publication' }),
-      page.getByRole('link', { name: 'Add Recipe' }),
-      page.getByRole('button', { name: 'Publication transfer options' }),
-    ];
+    const editAction = page.getByRole('button', { name: 'Edit publication' });
+    const addRecipeAction = page.getByRole('link', { name: 'Add Recipe' });
+    const transferAction = page.getByRole('button', { name: 'Publication transfer options' });
+    const actionButtons = [editAction, addRecipeAction, transferAction];
     for (const width of [1920, 1024, 800, 761, 721, 720, 641]) {
       await page.setViewportSize({ width, height: 900 });
       for (const button of actionButtons) {
         expect((await button.boundingBox())?.width).toBeLessThanOrEqual(48);
       }
+      const actionLeftEdges = await Promise.all(
+        [transferAction, editAction, addRecipeAction].map(async (action) => {
+          const bounds = await action.boundingBox();
+          expect(bounds).not.toBeNull();
+          return bounds?.x ?? 0;
+        }),
+      );
+      expect(actionLeftEdges[0]).toBeLessThan(actionLeftEdges[1]);
+      expect(actionLeftEdges[1]).toBeLessThan(actionLeftEdges[2]);
       await expectNoHorizontalOverflow(page);
       const titleBounds = await page.locator('.publication-detail-heading h1').boundingBox();
       const actionBounds = await actions.boundingBox();
@@ -167,7 +184,7 @@ test('publication actions stay compact and share a keyboard-operable transfer me
         fullPage: true,
       });
     }
-    const transfer = actionButtons[2];
+    const transfer = transferAction;
     await transfer.click();
     await expect(page.getByRole('menuitem', { name: 'Export publication' })).toBeFocused();
     await page.keyboard.press('ArrowDown');
@@ -187,7 +204,30 @@ test('publication actions stay compact and share a keyboard-operable transfer me
     await page.keyboard.press('Escape');
     await expect(transfer).toBeFocused();
 
-    await page.setViewportSize({ width: 390, height: 844 });
+    for (const width of [640, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      const mobileActions = page.locator('.publication-mobile-actions');
+      const mobileTransfer = mobileActions.getByRole('button', {
+        name: 'Publication transfer options',
+      });
+      const mobileEdit = mobileActions.getByRole('button', { name: 'Edit publication' });
+      const mobileAddRecipe = mobileActions.getByRole('link', { name: 'Add Recipe' });
+      const mobileActionLeftEdges = await Promise.all(
+        [mobileTransfer, mobileEdit, mobileAddRecipe].map(async (action) => {
+          const bounds = await action.boundingBox();
+          expect(bounds).not.toBeNull();
+          return bounds?.x ?? 0;
+        }),
+      );
+      expect(mobileActionLeftEdges[0]).toBeLessThan(mobileActionLeftEdges[1]);
+      expect(mobileActionLeftEdges[1]).toBeLessThan(mobileActionLeftEdges[2]);
+      await expectNoHorizontalOverflow(page);
+      await page.screenshot({
+        path: testInfo.outputPath(`publication-mobile-${width}.png`),
+        fullPage: true,
+      });
+    }
+
     await transfer.click();
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('ArrowDown');
@@ -226,6 +266,40 @@ test('publication actions stay compact and share a keyboard-operable transfer me
       const download = await downloadPromise;
       expect(download.suggestedFilename()).toMatch(new RegExp(`^${item.name}$`));
       await expect(transfer).toBeFocused();
+    }
+
+    await page.goto(`/publications/${collection.id}`);
+    const collectionTransfer = page.getByRole('button', {
+      name: 'Publication transfer options',
+    });
+    const collectionAddRecipe = page.getByRole('link', { name: 'Add Recipe' });
+    await expect(page.getByRole('button', { name: 'Edit publication' })).toHaveCount(0);
+    for (const width of [1024, 641]) {
+      await page.setViewportSize({ width, height: 900 });
+      const transferBounds = await collectionTransfer.boundingBox();
+      const addRecipeBounds = await collectionAddRecipe.boundingBox();
+      expect(transferBounds).not.toBeNull();
+      expect(addRecipeBounds).not.toBeNull();
+      expect((transferBounds?.x ?? 0) + (transferBounds?.width ?? 0)).toBeLessThanOrEqual(
+        addRecipeBounds?.x ?? 0,
+      );
+      await expectNoHorizontalOverflow(page);
+    }
+    for (const width of [640, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      const mobileActions = page.locator('.publication-mobile-actions');
+      const mobileTransfer = mobileActions.getByRole('button', {
+        name: 'Publication transfer options',
+      });
+      const mobileAddRecipe = mobileActions.getByRole('link', { name: 'Add Recipe' });
+      const transferBounds = await mobileTransfer.boundingBox();
+      const addRecipeBounds = await mobileAddRecipe.boundingBox();
+      expect(transferBounds).not.toBeNull();
+      expect(addRecipeBounds).not.toBeNull();
+      expect((transferBounds?.x ?? 0) + (transferBounds?.width ?? 0)).toBeLessThanOrEqual(
+        addRecipeBounds?.x ?? 0,
+      );
+      await expectNoHorizontalOverflow(page);
     }
   } finally {
     await deleteTestUser(request, user);

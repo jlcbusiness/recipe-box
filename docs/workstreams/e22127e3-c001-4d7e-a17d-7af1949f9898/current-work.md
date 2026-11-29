@@ -1,4 +1,4 @@
-# Purpose: Assess effort and churn for open Recipe Box updates
+# Purpose: Address three Difficulty 1 Admin Updates
 
 ## Progress History
 
@@ -96,31 +96,73 @@
   `noDescendingSpecificity` warning on unchanged selectors outside the diff.
   Temporary screenshots were removed.
 
+- 2026-11-28: The user reported that “remove width from Sliced” had already been
+removed from the Admin Updates page and asked to exclude it from the slice and
+effort assessment. The user confirmed lowercase small caps for Amount Type
+labels, `0.90em` Specifics across reader/public/print surfaces, and treating
+the existing Transfer menu as the requested Share position. Drafted DLC 51
+with those three UI changes and paused before code for the required review.
+The assessment and roadmap were updated; focused Markdown lint and link checks
+passed for the new brief and roadmap documents. The decision log still reports
+an existing line-length diagnostic on an unchanged row.
+- 2026-11-28: The user approved DLC 51. Read the installed Next.js App Router CSS
+and Server/Client Components guides; beginning test-first UI implementation.
+- 2026-11-28: Added focused E2E assertions first; the six selected Chromium
+  tests failed against the pre-change UI at the expected Amount Type styling,
+  Specifics size, and desktop action order checks. Implemented the category
+  picker’s trigger and portaled-option styling, changed shared Specifics to
+  `0.9em`, and reordered desktop publication actions while retaining mobile
+  order. The publication test now covers the Recipe Tin collection and the
+  641/640px breakpoint.
+- 2026-11-28: Focused Chromium E2E tests passed, including desktop/mobile
+  screenshots at 641px, 640px, and 390px, mobile Amount Type options, private
+  and public reader layouts, and print. Typecheck and production build passed.
+  Biome passed with 18 warnings on unchanged selectors and an unrelated test
+  parameter. Bumped package metadata to 1.22.3 and updated the visual contract,
+  slice status, and roadmap.
+- 2026-11-29: The user reported that Ingredient-first names still looked
+  smaller than Specifics. The initial `1.05em`/`0.85em` balance remained too
+  subtle in the mobile screenshot, so it was refined to `1.20em` names and
+  `0.75em` Specifics. Focused Chromium tests passed for private/public reader
+  layouts and print sizing; screenshots were inspected at desktop and mobile
+  widths. Typecheck and `git diff --check` passed.
+- 2026-11-29: The user asked to try `1.10em` names and `0.80em` Specifics.
+  Updated the reader styles, visual contract, and E2E expectations. Both
+  focused Chromium reader tests and typecheck passed; desktop and mobile
+  screenshots were inspected.
+- 2026-11-29: The user noted that small caps did not work for Amount Type in
+  recipe editing and requested lowercase. Changed the category trigger and
+  portaled options to normal glyph forms with lowercase text transformation.
+  The focused Chromium edit test, typecheck, stylesheet/test Biome check, and
+  `git diff --check` passed; the mobile picker screenshot confirms lowercase
+  rendering while the accessible option remains `Unit`.
+- 2026-11-29: Expanded the E2E typography assertions to cover all four Amount
+  Type options and confirmed the current docs no longer prescribe small caps.
+  The focused Chromium test, typecheck, Biome check, and whitespace check
+  passed. The test run also emitted a WebServer stream error; the post-run
+  server was no longer listening, consistent with the Playwright-managed
+  server lifecycle, but the message's exact cause remains unverified.
+
 ## Save Point
 
-- **Goal/status:** Complete. All four Difficulty 1 Fix entries and the two
-  follow-up behavior clarifications are implemented and verified.
+- **Goal/status:** Complete. DLC 51 and its Ingredient-first typography
+  follow-up are implemented in the app version 1.22.3 worktree; the current
+  balance is `1.10em` names and `0.80em` Specifics. Amount Type labels render
+  in true lowercase in recipe editing.
 - **Repository/branch:** `/home/joshlamont/Code/recipe-box`, `main`.
-- **Current step:** No remaining work in the four Difficulty 1 Fix entries.
-- **Last verified:** Ingredient suggestions prioritize normalized prefix
-  matches, then alphabetize the prefix and substring groups. The Recipe Name
-  field remains 3 inches while short text fits and grows with about 4px of
-  trailing space. Recipe edit and recipe-view images have borders following
-  their rendered proportions; recipe-view thumbnails retain 64px square
-  buttons, while the pencil is attached to the edit image's corner. Surrounding
-  space stays transparent and the camera-only control stays white.
-  Book page surfaces remain white with slightly gray navigation. The focused
-  media E2E passed on Chromium and Fold 6; typecheck and `git diff --check`
-  passed. Biome reports one existing `noDescendingSpecificity` warning on
-  selectors outside the current diff. The ingredient-editor check still
-  reports two previously observed unused-import warnings. Markdown lint
-  scanned the full repository despite file arguments, so it did not establish
-  a targeted clean result.
-- **Next action:** Await the user's next update to address.
+- **Current step:** No further DLC 51 implementation is pending.
+- **Last verified:** The focused Chromium Amount Type edit test passed;
+  lowercase trigger/options and the unchanged `Unit` accessible label were
+  confirmed. Typecheck, Biome (13 existing warnings), and `git diff --check`
+  passed. Playwright also emitted a non-failing WebServer stream error; its
+  exact cause remains unverified.
+  App metadata remains 1.22.3.
+- **Next action:** None for the approved UI scope. The non-failing test-server
+  stream diagnostic is noted in the trace; the unrelated picker observation
+  remains outside scope.
 - **Checklist:** [checklist.md](./checklist.md)
 - **Trace:** [trace.md](./trace.md); session
   `e22127e3-c001-4d7e-a17d-7af1949f9898`.
-- **Trace boundary:** Initial sections record the API retrieval, assessment,
-  and final synthesis; 2026-11-28 sections record the four fixes and their
-  verification. The latest section records the image-following borders in edit
-  and recipe views, including checks and the unchanged Biome warning.
+- **Trace boundary:** See the 2026-11-29 typography follow-up sections and
+  Amount Type correction in
+  [trace.md](./trace.md). No hosted tracker write was performed.

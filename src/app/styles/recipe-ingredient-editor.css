@@ -1266,6 +1266,11 @@
   text-align: left;
 }
 
+.recipe-form .recipe-measurement-category .recipe-measurement-picklist-trigger {
+  font-variant-caps: normal;
+  text-transform: lowercase;
+}
+
 .recipe-form .recipe-measurement-picklist-trigger.recipe-measurement-unit-trigger {
   box-sizing: border-box;
   width: calc(4ch + 16px);
@@ -1335,6 +1340,11 @@
 .ingredient-cell-option.is-active {
   background: var(--tin-wash);
   color: var(--leaf);
+}
+
+.ingredient-cell-options.recipe-measurement-category-options .ingredient-cell-option {
+  font-variant-caps: normal;
+  text-transform: lowercase;
 }
 
 .ingredient-cell-option:focus-visible,
