@@ -97,9 +97,7 @@ export function applyMeasureEquivalent(
     ...(equivalent.weight ? ['weight' as const] : []),
   ];
   const hasBothDimensions = dimensions.length === 2;
-  const showEquivalentMeasures = hasBothDimensions
-    ? overrides?.showEquivalentMeasures === true
-    : true;
+  const showEquivalentMeasures = overrides?.showEquivalentMeasures ?? !hasBothDimensions;
   if (!showEquivalentMeasures) {
     return ingredient;
   }

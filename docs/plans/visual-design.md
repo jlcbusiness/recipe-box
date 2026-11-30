@@ -465,7 +465,7 @@ Settings retains the existing Preferences and Recipe data tabs for all
 signed-in users. The former Account & data tab is removed. Admins additionally
 see **App admin** and **Updates** tabs; non-admins see neither tab nor its
 content. Each tab retains full-width, unframed sections rather than a compact
-menu panel or card. Follow [DLC 34](slices/dlc/dlc-34-account-and-admin-settings.md)
+menu panel or card. Follow [DLC 34](slices/update-efforts/dlc-34-account-and-admin-settings.md)
 for section assignment, URL state, and access behavior. Preserve the existing
 tab keyboard interaction, visible focus, and direct section divider. All four
 labels must fit on mobile without horizontal overflow, and tab hit areas remain
@@ -1370,8 +1370,11 @@ quantity initially opens an anchored text picklist with a `Units` option;
 selecting it shows both equivalent dimensions. Each physical unit picklist
 offers Count/Things as an independent choice. Collapse back to the single
 Count/Things display only after both dimensions are switched back. When only
-one dimension is available, show it initially and add Count/Things to that
-dimension's normal unit picklist. Keep the text controls visibly underlined,
+one dimension is available and its preference is not Recipe, show the
+equivalent initially and add Count/Things to that dimension's normal unit
+picklist. Under Recipe preference, keep the saved Count/Things value initially
+and expose the equivalent through the anchored Count/Things text picklist's
+`Units` option. Keep the text controls visibly underlined,
 keyboard-operable, and usable on mobile without hover or repeated icons.
 Use concise `Count` or `Things` labels without `Recipe measurement` wording.
 Do not add a separate `Recipe default` item to unit lists; the saved unit
@@ -1415,8 +1418,10 @@ photos, anchored at the caret. It overlays the editor and opens above or below
 the step according to available viewport space; there is no separate picker
 button. Each thumbnail has a small, lower-right two-digit identifier that
 remains stable when the gallery is reordered. Selecting one replaces `+p` at
-the caret with `+photoNN`; typing a valid `+photoNN` directly also references
-that photo. Appending `-w<width>` sets its display width in pixels, with a
+the caret with `+photoNN` and returns focus to the editor with the collapsed
+caret immediately after the token. Escape closes the pane without removing
+`+p` and restores the caret after the trigger. Typing a valid `+photoNN`
+directly also references that photo. Appending `-w<width>` sets its display width in pixels, with a
 200px default; `-left` aligns it left instead of the default right. Explicit
 widths are bounded by available content space, not a separate thumbnail cap.
 If the requested width would leave less than 240px for text, render a bounded
@@ -1561,7 +1566,7 @@ Print omits gallery photos and controls, reflects the visible inline-photo and
 emphasis states, and requests landscape. Public metadata and reading content
 use the available width with outer gutters capped at 96 CSS pixels per side
 and aligned section-group edges. See [Slice 22](slices/build/22-public-links-and-privacy.md)
-for the public data and interaction contract and [DLC 08](slices/dlc/dlc-08-recipe-public-and-print-layout.md)
+for the public data and interaction contract and [DLC 08](slices/update-efforts/dlc-08-recipe-public-and-print-layout.md)
 for the print and responsive-width contract. On desktop, public recipe actions
 form a compact grid: Save to Recipe Tin, Download, and Print occupy the first
 row in that order; Page Settings sits below Print at the right edge. Print is
@@ -1657,6 +1662,25 @@ selection is available on desktop and mobile, while a separate camera action
 is shown on mobile. The image, camera, and remove icons share a toolbar row
 with Cancel and Submit right-aligned. Canceling the system picker leaves the
 management pane open.
+
+Recipe creation reuses the compact photo-manager trigger at the right edge of
+the Name row: show the first staged photo with a corner pencil, or a camera icon
+when empty. Keep file selection and paste controls inside the **Manage recipe
+photos** pane, not inline with the form. The pane stages photo selection and
+removal until Done, while Cancel restores the photo draft from when it opened.
+Offer device selection and a camera action on mobile, plus a labeled paste area
+for Ctrl+V/Command+V; on mobile, tap and hold the area and choose Paste. Do not
+add a separate clipboard-paste button.
+
+Publication creation places a cover-shaped control at the upper right of the
+Publication type row; activating it opens the **Manage publication cover**
+pane. That pane offers device selection and a labeled paste area that accepts
+Ctrl+V or Command+V; on mobile, tap and hold the area and choose Paste. Do not
+add a separate clipboard-paste button. Keep both panes free of horizontal
+overflow on narrow mobile. Done stages the selected image or photos in the
+creation form until Save; Cancel restores the previous draft. Clipboard
+validation errors do not replace a valid selection, and paste outside an open
+pane is not intercepted.
 
 Recipe detail presents the primary photo centered before recipe content,
 preserving the source or saved-crop aspect ratio and capped at 280px high on

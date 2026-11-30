@@ -184,7 +184,11 @@ export function RecipeInstructionMention({
   } | null>(null);
   const displaySourceIngredient = preserveStoredUnits
     ? ingredient
-    : applyMeasureEquivalent(ingredient, measureEquivalentOverrides[ingredient.id]);
+    : applyMeasureEquivalent(
+        ingredient,
+        measureEquivalentOverrides[ingredient.id] ??
+          getRecipePreferenceMeasureEquivalentOverrides(ingredient, unitSystems),
+      );
   const displayIngredient = transformIngredientForDisplay(displaySourceIngredient, {
     multiplier,
     unitSystems,
@@ -792,6 +796,23 @@ function ReaderMeasureEquivalentPicklist({
   );
 }
 
+function getRecipePreferenceMeasureEquivalentOverrides(
+  ingredient: RecipeIngredient,
+  unitSystems: {
+    volume: MeasurementSystemPreference;
+    weight: MeasurementSystemPreference;
+  },
+): MeasureEquivalentOverrides | undefined {
+  const equivalent = getResolvedMeasureEquivalent(ingredient);
+  if (
+    (equivalent?.volume && unitSystems.volume === 'recipe') ||
+    (equivalent?.weight && unitSystems.weight === 'recipe')
+  ) {
+    return { showEquivalentMeasures: false };
+  }
+  return undefined;
+}
+
 export function RecipeReader({
   defaultPresentation,
   ingredients,
@@ -836,6 +857,13 @@ export function RecipeReader({
   const [wakeStatus, setWakeStatus] = useState('');
   const previousRecipeIdRef = useRef(recipeId);
   const standardIngredientListRef = useRef<HTMLOListElement | null>(null);
+
+  function getMeasureEquivalentOverrides(ingredient: RecipeIngredient) {
+    return (
+      measureEquivalentOverrides[ingredient.id] ??
+      getRecipePreferenceMeasureEquivalentOverrides(ingredient, unitSystems)
+    );
+  }
 
   useLayoutEffect(() => {
     if (
@@ -1083,7 +1111,7 @@ export function RecipeReader({
   function ingredientForCurrentMeasure(ingredient: RecipeIngredient) {
     return preserveStoredUnits
       ? ingredient
-      : applyMeasureEquivalent(ingredient, measureEquivalentOverrides[ingredient.id]);
+      : applyMeasureEquivalent(ingredient, getMeasureEquivalentOverrides(ingredient));
   }
 
   const visibleSets = ingredientSets.filter((set) =>
@@ -1176,7 +1204,7 @@ export function RecipeReader({
     );
     const switchEquivalent =
       equivalent && sourceMeasurement && sourceMeasurement.amount_min !== null ? equivalent : null;
-    const equivalentOverrides = measureEquivalentOverrides[ingredient.id];
+    const equivalentOverrides = getMeasureEquivalentOverrides(ingredient);
     const hasBothEquivalentDimensions = Boolean(
       switchEquivalent?.volume && switchEquivalent.weight,
     );
@@ -1227,8 +1255,7 @@ export function RecipeReader({
             ? 'Count'
             : `Things (${sourceMeasurement.picklist_value ?? switchEquivalent?.picklistValue ?? 'unit'})`
           : undefined;
-      const useInitialCountPicker =
-        switchEquivalent && hasBothEquivalentDimensions && !showEquivalentMeasures;
+      const useInitialCountPicker = switchEquivalent && !showEquivalentMeasures;
       const amountNode = renderFractionGlyphs(measurement.quantity);
       const selectUnit = (unitCode: string) => {
         if (!dimension) return;

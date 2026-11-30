@@ -14,10 +14,10 @@
 - Read the existing Settings page, Administration tab component and styles,
   relevant Settings browser-test names, Settings visual/product contracts, and
   DLC roadmap.
-- Added `docs/plans/slices/dlc/dlc-32-settings-tabs.md` with proposed tab
+- Added `docs/plans/slices/update-efforts/dlc-32-settings-tabs.md` with proposed tab
   groupings, URL state, preserved workflows, and testable acceptance criteria.
 - Added DLC 32 as a candidate under Phase 8 in
-  `docs/plans/slices/dlc/README.md`. Deferred the decision-log and canonical
+  `docs/plans/slices/update-efforts/README.md`. Deferred the decision-log and canonical
   Settings contract updates until the user reviews the proposed grouping.
 - Ran `npm run lint:md`. The final run reports only existing MD009 and MD025
   errors at `.github/prompts/slice.prompt.md:113`; the new brief and workstream

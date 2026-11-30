@@ -17,8 +17,8 @@ placeholder sections, tabs, or links for work that is not implemented.
 ### 8.1 Centralized Picklist Management
 
 Picklist catalogs are managed in Settings to prevent duplicate, misspelled, or
-orphaned options. The open recipe-editor menus for Equipment, Food Type, Meal
-Type, and Cuisine have type-to-search suggestions. Focusing search shows the
+orphaned options. The recipe-editor picklists for Equipment, Food Type, Meal
+Type, Cuisine, and Preparation have type-to-search suggestions. Focusing search shows the
 ordered catalog, and typing filters it case-insensitively by substring. Food
 Type remains a single-select editable combobox; the other three remain
 multi-select menus with `aria-pressed` toggle buttons.
@@ -43,6 +43,7 @@ The managed catalogs are:
 
 - **Picklists Managed:**
   - Ingredients (canonical ingredient names; each may carry a trusted density, see 8.2)
+  - Preparation (ingredient handling; recipe rows continue to store Preparation as text)
   - Food Types (single-select)
   - Meal Types (multi-select)
   - Cuisines (multi-select)
@@ -63,13 +64,29 @@ The managed catalogs are:
     counterpart, then explicitly choose which value to keep. Choosing or
     changing the counterpart clears the keep choice, and Merge stays disabled
     until the user makes that choice. Protected values cannot be merged.
-- **Ordering:** Recipe picklist values keep a user-defined order used for display and sorting. The ingredient catalog is
-  a distinct case: its visible list is always alphabetical, with no manual sort or reorder control.
+- **Ordering:** Recipe picklist values keep their user-defined relative order.
+  New values are inserted before the first existing label that sorts after the
+  new value, compared case-insensitively; they append if no such label exists.
+  Existing values are never automatically sorted. The ingredient catalog is a
+  distinct case: its visible list is always alphabetical, with no manual sort
+  or reorder control.
 - **Seeding:** New accounts start with the example values listed in section 2.1 for each picklist, in the order listed.
+  Preparation starts with chopped, crushed, cubed, diced, melted, minced, room
+  temperature, sifted, and sliced, in that order. Migration imports existing
+  non-empty labels afterward without changing recipe text.
   Time Type starts with Prep, Mixing, Marinate, Chill, Freeze, Cook, Bake,
   Cooling, and Rest. All values are editable. `Specific occasion` in Verdict
   and Enthusiasm is protected: it can be renamed but not deleted.
   or merged, because it reveals Occasion Details.
+
+Preparation suggestions are account-managed, but recipe ingredient rows remain
+plain text and do not reference catalog IDs. Existing non-empty labels are
+normalized for the catalog and imported without rewriting recipe text. Adding
+an unmatched value from the editor confirms it in the catalog immediately;
+assigning that text to a recipe remains staged until Save. Canceling or failing
+the recipe save does not remove the catalog value. Renaming, merging, replacing,
+or explicitly clearing a referenced Preparation updates matching text only in
+that account's recipes and records both recipe history and picklist history.
 
 #### Ingredient catalog
 

@@ -52,7 +52,7 @@ event. Updates and events are excluded from account reset and database bundles.
 The REST API adds a separate bearer-key-authorized, read-only path to update
 entries only; it does not expose audit events or grant mutation access. Its
 credential lifecycle is defined in
-[DLC 41](slices/dlc/dlc-41-admin-updates-api.md).
+[DLC 41](slices/update-efforts/dlc-41-admin-updates-api.md).
 
 ## Core Entities
 
@@ -91,7 +91,7 @@ are staged, represents deleted slots explicitly, and compacts active rules on
 Apply while updating expression references by ID. The same envelope travels
 through URLs, search/facet RPCs, and account-scoped remembered explorer state.
 Legacy flat filters retain AND semantics. See the
-[DLC 13 brief](slices/dlc/dlc-13-advanced-query-groups.md).
+[DLC 13 brief](slices/update-efforts/dlc-13-advanced-query-groups.md).
 
 Publications retain `created_at` and `updated_at` timestamps. `updated_at`
 advances on each publication update and supports Date Changed sorting in the
@@ -307,7 +307,7 @@ measure equivalent per canonical ingredient. Recipe ingredient overrides keep
 their own basis and stale acknowledgement; recipe-level overrides are
 whole-recipe totals. These records participate in account-scoped RLS, catalog
 revision/history, recipe version/history, Trash/restore, bundles, and
-offline snapshots as defined by the [DLC 12 brief](slices/dlc/dlc-12-recipe-nutrition.md).
+offline snapshots as defined by the [DLC 12 brief](slices/update-efforts/dlc-12-recipe-nutrition.md).
 When an equivalent and trusted density coexist, density resolves the
 cross-dimension value without persisting that derived value as another
 equivalent. A legacy two-dimension mapping uses Weight as the compatibility

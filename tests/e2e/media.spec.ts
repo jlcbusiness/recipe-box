@@ -210,25 +210,240 @@ test('a new recipe can upload photos selected before saving @e2e @a11y', async (
     await page.getByRole('link', { name: 'Add Recipe' }).click();
     await expect(page.getByRole('heading', { name: 'Add Recipe' })).toBeVisible();
     await page.locator('.recipe-form').getByLabel('Name').fill(recipeName);
-    await page.getByLabel('Choose recipe photos').setInputFiles({
+    await page.getByRole('button', { name: 'Manage recipe photos' }).click();
+    const photoDialog = page.getByRole('dialog', { name: 'Manage recipe photos' });
+    await expect(photoDialog).toBeVisible();
+    await photoDialog.getByLabel('Choose recipe photos').setInputFiles({
       name: 'draft-recipe-photo.png',
       mimeType: 'image/png',
       buffer: await createImageBuffer(),
     });
-    await expect(page.locator('.recipe-photo-draft-item')).toHaveCount(1);
-    const [nameRowBounds, draftGridBounds] = await Promise.all([
-      page.locator('.recipe-name-media-row').boundingBox(),
-      page.locator('.recipe-photo-draft-grid').boundingBox(),
+    await expect(photoDialog.locator('.recipe-photo-draft-item')).toHaveCount(1);
+    const [dialogBounds, draftGridBounds] = await Promise.all([
+      photoDialog.boundingBox(),
+      photoDialog.locator('.recipe-photo-draft-grid').boundingBox(),
     ]);
-    expect(nameRowBounds).not.toBeNull();
+    expect(dialogBounds).not.toBeNull();
     expect(draftGridBounds).not.toBeNull();
-    expect(draftGridBounds?.y).toBeGreaterThanOrEqual(
-      (nameRowBounds?.y ?? 0) + (nameRowBounds?.height ?? 0),
+    expect(draftGridBounds?.x).toBeGreaterThanOrEqual(dialogBounds?.x ?? 0);
+    expect((draftGridBounds?.x ?? 0) + (draftGridBounds?.width ?? 0)).toBeLessThanOrEqual(
+      (dialogBounds?.x ?? 0) + (dialogBounds?.width ?? 0),
     );
+    await photoDialog.getByRole('button', { name: 'Done', exact: true }).click();
 
     await page.getByRole('button', { name: 'Save recipe' }).click();
     await expect(page.getByRole('heading', { name: recipeName })).toBeVisible();
     await expect(page.locator('.recipe-photo-feature-image')).toBeVisible();
+  } finally {
+    await deleteTestUser(request, user);
+  }
+});
+
+test('a new recipe can paste photos and keep them staged until Save @e2e @a11y', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(60_000);
+  const user = await createTestUser(request);
+  const { apiUrl, anonKey } = await getLocalSupabaseConfig();
+  const recipeName = `Recipe with a pasted photo ${randomUUID()}`;
+  const canceledRecipeName = `Canceled pasted photo ${randomUUID()}`;
+  const failedUploadRecipeName = `Failed pasted photo ${randomUUID()}`;
+  const pastedImage = await createImageBuffer();
+  const fallbackImage = await createImageBuffer();
+
+  const dispatchTextPaste = async (target: import('@playwright/test').Locator) =>
+    target.evaluate((element) => {
+      const clipboardData = new DataTransfer();
+      clipboardData.setData('text/plain', 'not an image');
+      const event = new ClipboardEvent('paste', {
+        bubbles: true,
+        cancelable: true,
+        clipboardData,
+      });
+      element.dispatchEvent(event);
+      return event.defaultPrevented;
+    });
+  const dispatchImagePaste = async (
+    target: import('@playwright/test').Locator,
+    fileName: string,
+    type: string,
+    image: Buffer,
+  ) =>
+    target.evaluate(
+      (element, payload) => {
+        const clipboardData = new DataTransfer();
+        clipboardData.items.add(
+          new File([new Uint8Array(payload.bytes)], payload.fileName, { type: payload.type }),
+        );
+        const event = new ClipboardEvent('paste', {
+          bubbles: true,
+          cancelable: true,
+          clipboardData,
+        });
+        element.dispatchEvent(event);
+        return event.defaultPrevented;
+      },
+      { fileName, type, bytes: Array.from(image) },
+    );
+  const pasteSupportedImage = async (target: import('@playwright/test').Locator, image: Buffer) => {
+    const wasPrevented = await dispatchImagePaste(
+      target,
+      'clipboard-photo.png',
+      'image/png',
+      image,
+    );
+    expect(wasPrevented).toBe(true);
+  };
+
+  try {
+    await signIn(page, user.email, user.password);
+    await page.goto('/recipes/new');
+    await page.getByLabel('Name').fill(recipeName);
+    const picker = page.locator('.recipe-draft-photo-picker');
+    const nameRow = picker.locator('.recipe-name-media-row');
+    const photoTrigger = picker.getByRole('button', {
+      name: 'Manage recipe photos',
+      exact: true,
+    });
+    const photoDialog = page.getByRole('dialog', { name: 'Manage recipe photos' });
+    await expect(nameRow.locator('input[type="file"]')).toHaveCount(0);
+    await expect(picker.getByText('Paste image from clipboard', { exact: true })).toHaveCount(0);
+    const [nameRowBounds, photoTriggerBounds] = await Promise.all([
+      nameRow.boundingBox(),
+      photoTrigger.boundingBox(),
+    ]);
+    expect(nameRowBounds).not.toBeNull();
+    expect(photoTriggerBounds).not.toBeNull();
+    expect(
+      Math.abs(
+        (nameRowBounds?.x ?? 0) +
+          (nameRowBounds?.width ?? 0) -
+          ((photoTriggerBounds?.x ?? 0) + (photoTriggerBounds?.width ?? 0)),
+      ),
+    ).toBeLessThanOrEqual(1);
+    await photoTrigger.click();
+    await expect(photoDialog).toBeVisible();
+    const pasteArea = photoDialog.getByRole('textbox', { name: 'Paste an image here' });
+    await expect(pasteArea).toBeVisible();
+    await expect(pasteArea).toHaveAttribute(
+      'placeholder',
+      'Paste an image: press Ctrl+V or Command+V, or tap and hold here and choose Paste.',
+    );
+    await expect(
+      photoDialog.getByRole('button', {
+        name: 'Paste image from clipboard',
+        exact: true,
+      }),
+    ).toHaveCount(0);
+    if ((page.viewportSize()?.width ?? 1280) <= 640) {
+      await expect(photoDialog.locator('.recipe-photo-camera-tile')).toBeVisible();
+    } else {
+      await expect(photoDialog.locator('.recipe-photo-camera-tile')).toBeHidden();
+    }
+    const dialogBounds = await photoDialog.boundingBox();
+    expect(dialogBounds).not.toBeNull();
+    expect(dialogBounds?.x ?? -1).toBeGreaterThanOrEqual(0);
+    expect((dialogBounds?.x ?? 0) + (dialogBounds?.width ?? 0)).toBeLessThanOrEqual(
+      page.viewportSize()?.width ?? 1280,
+    );
+    expect(dialogBounds?.y ?? -1).toBeGreaterThanOrEqual(0);
+    expect((dialogBounds?.y ?? 0) + (dialogBounds?.height ?? 0)).toBeLessThanOrEqual(
+      page.viewportSize()?.height ?? 800,
+    );
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+      ),
+    ).toBe(true);
+
+    const textPasteWasPrevented = await dispatchTextPaste(photoDialog);
+    expect(textPasteWasPrevented).toBe(true);
+    await expect(photoDialog.getByRole('alert')).toContainText('does not contain an image');
+    await expect(photoDialog.locator('.recipe-photo-draft-item')).toHaveCount(0);
+
+    await pasteSupportedImage(photoDialog, pastedImage);
+    await expect(photoDialog.locator('.recipe-photo-draft-item')).toHaveCount(1);
+    await expect(photoDialog.getByRole('alert')).toHaveCount(0);
+
+    const unsupportedImageWasPrevented = await dispatchImagePaste(
+      photoDialog,
+      'unsupported.gif',
+      'image/gif',
+      Buffer.from('unsupported image'),
+    );
+    expect(unsupportedImageWasPrevented).toBe(true);
+    await expect(photoDialog.getByRole('alert')).toContainText(
+      'choose a JPEG, PNG, WebP, or HEIC image',
+    );
+    await expect(photoDialog.locator('.recipe-photo-draft-item')).toHaveCount(1);
+
+    await photoDialog.getByLabel('Choose recipe photos').setInputFiles({
+      name: 'file-picker-fallback.png',
+      mimeType: 'image/png',
+      buffer: fallbackImage,
+    });
+    await expect(photoDialog.locator('.recipe-photo-draft-item')).toHaveCount(2);
+    await expect(photoDialog.getByRole('alert')).toHaveCount(0);
+    const accessibility = await new AxeBuilder({ page }).analyze();
+    expect(accessibility.violations).toEqual([]);
+    await photoDialog.getByRole('button', { name: 'Done', exact: true }).click();
+
+    await page.getByRole('button', { name: 'Save recipe' }).click();
+    await expect(page.getByRole('heading', { name: recipeName })).toBeVisible();
+    const recipeId = new URL(page.url()).pathname.split('/').at(-1);
+    if (!recipeId) {
+      throw new Error('The saved recipe URL must include its ID.');
+    }
+    const savedPhotosResponse = await request.get(
+      `${apiUrl}/rest/v1/media_assets?select=id&recipe_id=eq.${recipeId}&status=eq.ready`,
+      { headers: ownerHeaders(anonKey, user.accessToken) },
+    );
+    expect(savedPhotosResponse.ok(), await savedPhotosResponse.text()).toBeTruthy();
+    expect(await savedPhotosResponse.json()).toHaveLength(2);
+
+    await page.goto('/recipes/new');
+    await page.getByLabel('Name').fill(canceledRecipeName);
+    await photoTrigger.click();
+    await expect(photoDialog).toBeVisible();
+    await pasteSupportedImage(photoDialog, pastedImage);
+    await expect(photoDialog.locator('.recipe-photo-draft-item')).toHaveCount(1);
+    await photoDialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await photoTrigger.click();
+    await expect(photoDialog.locator('.recipe-photo-draft-item')).toHaveCount(0);
+    await photoDialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await page.getByRole('link', { name: 'Cancel', exact: true }).click();
+    await expect(page).toHaveURL(/\/recipes$/);
+    await expect(page.getByRole('heading', { name: 'Recipe Tin' })).toBeVisible();
+    await expect(page.locator('.recipe-photo-draft-item')).toHaveCount(0);
+    const canceledRecipeUrl = new URL(`${apiUrl}/rest/v1/recipes`);
+    canceledRecipeUrl.searchParams.set('select', 'id');
+    canceledRecipeUrl.searchParams.set('name', `eq.${canceledRecipeName}`);
+    const canceledRecipeResponse = await request.get(canceledRecipeUrl.toString(), {
+      headers: ownerHeaders(anonKey, user.accessToken),
+    });
+    expect(canceledRecipeResponse.ok(), await canceledRecipeResponse.text()).toBeTruthy();
+    expect(await canceledRecipeResponse.json()).toEqual([]);
+
+    await page.goto('/recipes/new');
+    await page.getByLabel('Name').fill(failedUploadRecipeName);
+    await photoTrigger.click();
+    await expect(photoDialog).toBeVisible();
+    await pasteSupportedImage(photoDialog, pastedImage);
+    await photoDialog.getByRole('button', { name: 'Done', exact: true }).click();
+    await page.route('**/api/media/uploads', (route) =>
+      route.fulfill({
+        status: 500,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: 'Simulated upload failure.' }),
+      }),
+    );
+    await page.getByRole('button', { name: 'Save recipe' }).click();
+    await expect(page.locator('.recipe-form').getByRole('alert')).toContainText(
+      'recipe was saved, but its photos could not all be uploaded',
+    );
+    await expect(page.locator('.recipe-photo-draft-item')).toHaveCount(1);
+    await page.unroute('**/api/media/uploads');
   } finally {
     await deleteTestUser(request, user);
   }
@@ -250,11 +465,14 @@ test('owners can insert an existing recipe photo into an instruction step @e2e',
     await page
       .getByPlaceholder('Add instruction…')
       .fill('Finish the sauce. then simmer uncovered.');
-    await page.getByLabel('Choose recipe photos').setInputFiles({
+    await page.getByRole('button', { name: 'Manage recipe photos' }).click();
+    const creationPhotoDialog = page.getByRole('dialog', { name: 'Manage recipe photos' });
+    await creationPhotoDialog.getByLabel('Choose recipe photos').setInputFiles({
       name: 'instruction-reference.png',
       mimeType: 'image/png',
       buffer: await createImageBuffer(),
     });
+    await creationPhotoDialog.getByRole('button', { name: 'Done', exact: true }).click();
     await page.getByRole('button', { name: 'Save recipe' }).click();
     await expect(page.getByRole('heading', { name: recipeName })).toBeVisible();
 
@@ -298,7 +516,22 @@ test('owners can insert an existing recipe photo into an instruction step @e2e',
     await expect(cancelChoice).toBeVisible();
     await cancelChoice.focus();
     await cancelChoice.press('Escape');
-    await expect(instruction).toHaveValue('Finish the sauce. then simmer uncovered.');
+    await expect(instruction).toHaveValue('Finish the sauce. +pthen simmer uncovered.');
+    await expect(instruction).toBeFocused();
+    const cancelledCaret = await instruction.evaluate((element) => {
+      if (!(element instanceof HTMLTextAreaElement)) {
+        throw new Error('Expected the instruction editor to be a textarea.');
+      }
+      return [element.selectionStart, element.selectionEnd];
+    });
+    expect(cancelledCaret).toEqual([triggerPosition + 2, triggerPosition + 2]);
+    await instruction.fill('Finish the sauce. then simmer uncovered.');
+    await instruction.evaluate((element, position) => {
+      if (!(element instanceof HTMLTextAreaElement)) {
+        throw new Error('Expected the instruction editor to be a textarea.');
+      }
+      element.setSelectionRange(position, position);
+    }, triggerPosition);
     await instruction.pressSequentially('+p');
     const photoChoice = page.getByRole('button', { name: /^Insert photo \d{2}$/u }).first();
     await expect(photoChoice).toBeVisible();
@@ -309,6 +542,36 @@ test('owners can insert an existing recipe photo into an instruction step @e2e',
     await expect(instruction).toHaveValue(
       `Finish the sauce. +photo${photoCode}then simmer uncovered.`,
     );
+    const pointerSelectionCaret = await instruction.evaluate((element) => {
+      if (!(element instanceof HTMLTextAreaElement)) {
+        throw new Error('Expected the instruction editor to be a textarea.');
+      }
+      return [element.selectionStart, element.selectionEnd];
+    });
+    const insertedTokenEnd = triggerPosition + `+photo${photoCode}`.length;
+    expect(pointerSelectionCaret).toEqual([insertedTokenEnd, insertedTokenEnd]);
+    await instruction.fill('Finish the sauce. then simmer uncovered.');
+    await instruction.evaluate((element, position) => {
+      if (!(element instanceof HTMLTextAreaElement)) {
+        throw new Error('Expected the instruction editor to be a textarea.');
+      }
+      element.setSelectionRange(position, position);
+    }, triggerPosition);
+    await instruction.pressSequentially('+p');
+    const keyboardPhotoChoice = page.getByRole('button', { name: /^Insert photo \d{2}$/u }).first();
+    await expect(keyboardPhotoChoice).toBeVisible();
+    await keyboardPhotoChoice.focus();
+    await keyboardPhotoChoice.press('Enter');
+    await expect(instruction).toHaveValue(
+      `Finish the sauce. +photo${photoCode}then simmer uncovered.`,
+    );
+    const keyboardSelectionCaret = await instruction.evaluate((element) => {
+      if (!(element instanceof HTMLTextAreaElement)) {
+        throw new Error('Expected the instruction editor to be a textarea.');
+      }
+      return [element.selectionStart, element.selectionEnd];
+    });
+    expect(keyboardSelectionCaret).toEqual([insertedTokenEnd, insertedTokenEnd]);
     await instruction.fill('Finish the sauce. then simmer uncovered.');
     await instruction.evaluate((element, position) => {
       if (!(element instanceof HTMLTextAreaElement)) {
@@ -326,15 +589,53 @@ test('owners can insert an existing recipe photo into an instruction step @e2e',
       'Keep stirring gently and check the seasoning while the sauce remains warm enough to coat every strand.',
     );
     await followingInstruction.press('Enter');
-    await page
-      .getByRole('textbox', { name: 'Instruction step 3' })
-      .fill(`After resting,\n+photo${photoCode}-left-nowrap\nTaste and adjust.`);
+    const orderedPhotoInstruction = page.getByRole('textbox', {
+      name: 'Instruction step 3',
+    });
+    const orderedPhotoPrefix = `+photo${photoCode}-left-nowrap`;
+    const orderedPhotoText = `After resting,\n${orderedPhotoPrefix}\nTaste and adjust.`;
+    await orderedPhotoInstruction.fill(orderedPhotoText);
+    const widthInsertionPoint =
+      orderedPhotoText.indexOf(orderedPhotoPrefix) + orderedPhotoPrefix.length;
+    await orderedPhotoInstruction.evaluate((element, position) => {
+      if (!(element instanceof HTMLTextAreaElement)) {
+        throw new Error('Expected the instruction editor to be a textarea.');
+      }
+      element.setSelectionRange(position, position);
+    }, widthInsertionPoint);
+    let expectedOrderedPhotoText = orderedPhotoText;
+    for (let index = 0; index < '-w700'.length; index += 1) {
+      const nextWidthCharacter = '-w700'.slice(index, index + 1);
+      expectedOrderedPhotoText = `${expectedOrderedPhotoText.slice(0, widthInsertionPoint + index)}${nextWidthCharacter}${expectedOrderedPhotoText.slice(widthInsertionPoint + index)}`;
+      await orderedPhotoInstruction.pressSequentially(nextWidthCharacter);
+      await expect(orderedPhotoInstruction).toHaveValue(expectedOrderedPhotoText);
+      const widthCaret = await orderedPhotoInstruction.evaluate((element) => {
+        if (!(element instanceof HTMLTextAreaElement)) {
+          throw new Error('Expected the instruction editor to be a textarea.');
+        }
+        return [element.selectionStart, element.selectionEnd];
+      });
+      expect(widthCaret).toEqual([
+        widthInsertionPoint + index + 1,
+        widthInsertionPoint + index + 1,
+      ]);
+    }
     await page.getByRole('textbox', { name: 'Instruction step 3' }).press('Enter');
     await page
       .getByRole('textbox', { name: 'Instruction step 4' })
       .fill(`Serve immediately.\n+photo${photoCode}-center`);
     await page.getByRole('button', { name: 'Save recipe' }).click();
     await expect(page.getByRole('heading', { name: recipeName })).toBeVisible();
+    await expect(page.locator('.recipe-instruction-photo .framed-media-image')).toHaveCount(3);
+    await page.goto(`/recipes/${recipeId}/edit`);
+    const reopenedInstruction = page.getByRole('textbox', { name: 'Instruction step 1' });
+    await expect(reopenedInstruction).toHaveValue(
+      `Finish the sauce. +photo${photoCode}-w200-steponly then simmer uncovered.`,
+    );
+    await expect(page.getByRole('textbox', { name: 'Instruction step 3' })).toHaveValue(
+      expectedOrderedPhotoText,
+    );
+    await page.goto(`/recipes/${recipeId}`);
     await expect(page.locator('.recipe-instruction-photo .framed-media-image')).toHaveCount(3);
     const instructionPhoto = page.locator('.recipe-instruction-photo .framed-media-image').first();
     await instructionPhoto.click();
@@ -353,6 +654,12 @@ test('owners can insert an existing recipe photo into an instruction step @e2e',
       await page.setViewportSize({ ...originalViewport, width: 680 });
     }
     const photoElements = page.locator('.recipe-instruction-photo');
+    const orderedPhotoBounds = await photoElements.nth(1).evaluate((photo) => {
+      const available = photo.closest('li')?.getBoundingClientRect().width;
+      if (!available) throw new Error('Missing instruction width.');
+      return { width: photo.getBoundingClientRect().width, available };
+    });
+    expect(orderedPhotoBounds.width).toBeCloseTo(Math.min(700, orderedPhotoBounds.available), 0);
     const photoMargins = await photoElements.evaluateAll((elements) =>
       elements.map((element) => Number.parseFloat(getComputedStyle(element).marginBottom)),
     );
@@ -361,6 +668,7 @@ test('owners can insert an existing recipe photo into an instruction step @e2e',
     await expect(photoElements.first()).toHaveClass(/is-step-only/u);
     await expect(photoElements.nth(1)).toHaveCSS('float', 'none');
     await expect(photoElements.nth(1)).toHaveClass(/is-nowrap/u);
+    await expect(photoElements.nth(1)).toHaveClass(/is-left/u);
     await expect(photoElements.nth(2)).toHaveCSS('float', 'none');
     await expect(photoElements.nth(2)).toHaveClass(/is-center/u);
     const photoBounds = await photoElements.first().boundingBox();

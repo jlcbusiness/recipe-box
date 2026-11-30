@@ -192,7 +192,13 @@ table. The table always has one trailing empty row.
 - **Recipe preference:** Volume and Weight preferences are independent. For a
   dimension set to Recipe, resolve each measurement using its saved unit's
   system and allow existing same-system simplification. Never convert between
-  US customary and Metric or change saved recipe data.
+  US customary and Metric or change saved recipe data. For a saved Count or
+  Things measurement with an equivalent in a Recipe-preferred dimension, keep
+  the saved Count or Things value as the private reader's initial display and
+  expose the equivalent through its `Units` picker. US customary and Metric
+  preferences retain their existing equivalent-first behavior. Reset clears
+  the temporary switch and restores the preference-derived display; public
+  readers continue to show only the saved recipe value.
 - **Automatic same-system display simplification:** In the private reader, preserve fractions at or above `1/4` unless
   the amount equals exactly one smaller unit (for example, `1/2 qt` becomes `1 pt`, and `1/4 qt` becomes `1 cup`),
   or the immediate smaller unit expresses it as a fraction from `1/4` up to but not including one (for example,
@@ -332,7 +338,11 @@ remains decimal-only. Fractions are stored as their numeric equivalents.
   non-countable Things such as bunch, handful, or head; the app never supplies
   defaults or infers equivalency. This mapping is separate from Trusted
   Density. Count/Things-to-other-dimension conversion may use only the selected
-  ingredient's explicit mapping and trusted density.
+  ingredient's explicit mapping and trusted density. Average Measures volume
+  and weight inputs accept positive decimals, simple and mixed fractions
+  (including supported Unicode fraction glyphs), and arithmetic. They store
+  normalized numeric amounts; this does not change parsing rules for other
+  fields.
 - Remove Pinch and Dash from the default Things picklist and migrate existing
   recipe uses to fixed Volume values (`1 pinch = 1/16 tsp`; `1 dash = 1/8
   tsp`). Reader display may continue aliasing the scalar 1/16 tsp amount to
@@ -359,7 +369,7 @@ remains decimal-only. Fractions are stored as their numeric equivalents.
 - Ingredient Settings profiles and measure equivalents are User-only. Public
   pages, print, offline snapshots, history, and versioned bundles preserve the
   recipe-level outputs and required data without exposing Settings profiles in
-  public projections. See [DLC 12](slices/dlc/dlc-12-recipe-nutrition.md).
+  public projections. See [DLC 12](../slices/update-efforts/dlc-12-recipe-nutrition.md).
 
 ---
 

@@ -3491,6 +3491,17 @@ test('Guest public recipes do not expose private measure equivalents @e2e', asyn
   let guestPage: Page | null = null;
 
   try {
+    const picklistsResponse = await request.get(
+      `${config.apiUrl}/rest/v1/recipe_picklist_values?select=id,display_value&account_id=eq.${user.id}&category=eq.informal_unit&value=eq.Bunch`,
+      { headers: ownerHeaders(config, user) },
+    );
+    expect(picklistsResponse.ok(), await picklistsResponse.text()).toBeTruthy();
+    const [bunch] = (await picklistsResponse.json()) as {
+      id: string;
+      display_value: string;
+    }[];
+    expect(bunch?.id).toBeTruthy();
+
     const revisionResponse = await request.get(
       `${config.apiUrl}/rest/v1/ingredient_catalog_revisions?select=revision&account_id=eq.${user.id}`,
       { headers: ownerHeaders(config, user) },
@@ -3531,6 +3542,10 @@ test('Guest public recipes do not expose private measure equivalents @e2e', asyn
       .getByRole('button', { name: `Measure equivalent for ${ingredientName}` })
       .click();
     const equivalentDialog = page.locator('dialog').filter({ hasText: 'Average measures' });
+    await equivalentDialog.getByRole('combobox', { name: 'Recipe measurement' }).click();
+    await page.getByRole('option', { name: 'Things', exact: true }).click();
+    await equivalentDialog.getByRole('combobox', { name: 'Things unit' }).click();
+    await page.getByRole('option', { name: 'Bunch', exact: true }).click();
     await equivalentDialog.getByLabel('Average volume amount').fill('43.21');
     await equivalentDialog.getByLabel('Average weight amount').fill('31586.51');
     await expect(equivalentDialog.getByLabel('Average volume amount')).not.toHaveAttribute(
@@ -3560,11 +3575,11 @@ test('Guest public recipes do not expose private measure equivalents @e2e', asyn
           preparation: '',
           measurements: [
             {
-              measurement_type: 'count',
+              measurement_type: 'informal',
               amount_min: 1,
               amount_max: null,
               unit_code: null,
-              picklist_value_id: null,
+              picklist_value_id: bunch.id,
             },
           ],
         },
@@ -3588,6 +3603,7 @@ test('Guest public recipes do not expose private measure equivalents @e2e', asyn
       .filter({ hasText: ingredientName })
       .first();
     await expect(publicIngredient).toContainText('1');
+    await expect(publicIngredient).toContainText('bunch');
     await expect(publicIngredient).not.toContainText('43.21');
     await expect(publicIngredient).not.toContainText('31586.51');
     await expect(publicIngredient).not.toContainText('cup');

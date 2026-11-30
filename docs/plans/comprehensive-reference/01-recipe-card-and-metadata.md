@@ -109,6 +109,16 @@ same type. Time values remain minutes in storage.
   reordered with pointer or keyboard controls, promoted to primary, and removed
   immediately. Publication cover management has an explicit camera action on
   mobile.
+- In recipe creation, reuse the compact photo-manager trigger beside Name:
+  show the first staged photo with a corner pencil, or a camera icon when empty.
+  Keep file selection and paste controls inside the **Manage recipe photos**
+  pane, not inline with the form. It stages device selections, camera captures
+  on mobile, and images pasted with Ctrl+V/Command+V until Done; Cancel restores
+  the selection from when the pane opened. A labeled paste area also supports
+  tapping and holding to choose Paste on mobile; do not show a clipboard-paste
+  button. Recipe Save uploads the staged photos. Unsupported images and
+  text-only paste show errors without discarding valid selections, and paste
+  outside the open pane is not intercepted.
 - In recipe edit mode, the photo action beside Name shows the primary photo in a
   compact, contained thumbnail with a corner pencil. When no photo exists, it
   shows a camera icon. In recipe detail, center the primary photo, preserve its

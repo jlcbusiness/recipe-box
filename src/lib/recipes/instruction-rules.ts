@@ -103,12 +103,17 @@ export function parseInstructionPhotoModifiers(suffix: string): InstructionPhoto
   };
 }
 
-function instructionPhotoModifierSuffix(modifiers: InstructionPhotoModifiers): string {
-  return `${modifiers.alignment === 'right' ? '' : `-${modifiers.alignment}`}${modifiers.width ? `-w${modifiers.width}` : ''}${modifiers.stepOnly ? '-steponly' : ''}${modifiers.noWrap ? '-nowrap' : ''}`;
+function readableInstructionPhotoModifierSuffix(suffix: string): string {
+  if (!suffix) return '';
+  return `-${suffix
+    .slice(1)
+    .split('-')
+    .map((part) => (/^\d+$/u.test(part) ? `w${part}` : part))
+    .join('-')}`;
 }
 
-function instructionPhotoMarker(id: string, modifiers: InstructionPhotoModifiers): string {
-  return `[[photo:${id}]]${instructionPhotoModifierSuffix(modifiers)}`;
+function instructionPhotoMarker(id: string, suffix: string): string {
+  return `[[photo:${id}]]${suffix}`;
 }
 
 export function ingredientSlug(name: string): string {
@@ -240,15 +245,14 @@ function getInstructionEditorMarkers(
     const photo = photos.find(
       (candidate) => candidate.id.toLocaleLowerCase() === (match[1] ?? '').toLocaleLowerCase(),
     );
-    const modifiers = parseInstructionPhotoModifiers(match[2] ?? '') ?? {
-      alignment: 'right' as const,
-    };
+    const suffix = match[2] ?? '';
+    const modifiers = parseInstructionPhotoModifiers(suffix);
     markers.push({
       kind: 'photo',
       sourceStart: match.index ?? 0,
       sourceEnd: (match.index ?? 0) + match[0].length,
       displayText: photo
-        ? `+photo${String(photo.reference_code ?? 0).padStart(2, '0')}${instructionPhotoModifierSuffix(modifiers)}`
+        ? `+photo${String(photo.reference_code ?? 0).padStart(2, '0')}${modifiers ? readableInstructionPhotoModifierSuffix(suffix) : suffix}`
         : '[Photo]',
       marker: match[0],
     });
@@ -319,7 +323,8 @@ export function updateInstructionMarkdownFromEditor(
 
       const expectedCode = /^\+photo(\d{2})/u.exec(marker.displayText)?.[1];
       const editedPhoto = readablePhotoPattern.exec(editorValue.slice(marker.displayStart));
-      const modifiers = editedPhoto ? parseInstructionPhotoModifiers(editedPhoto[2] ?? '') : null;
+      const suffix = editedPhoto ? (editedPhoto[2] ?? '') : '';
+      const modifiers = editedPhoto ? parseInstructionPhotoModifiers(suffix) : null;
       const sourceId = new RegExp(photoPattern).exec(marker.marker)?.[1];
       if (
         !expectedCode ||
@@ -335,7 +340,7 @@ export function updateInstructionMarkdownFromEditor(
         {
           ...marker,
           displayText: editedPhoto[0],
-          marker: instructionPhotoMarker(sourceId, modifiers),
+          marker: instructionPhotoMarker(sourceId, readableInstructionPhotoModifierSuffix(suffix)),
         },
       ];
     }
@@ -372,7 +377,9 @@ export function updateInstructionMarkdownFromEditor(
     (match, code: string, suffix: string) => {
       const photoId = photoIdsByCode.get(code);
       const modifiers = parseInstructionPhotoModifiers(suffix);
-      return photoId && modifiers ? instructionPhotoMarker(photoId, modifiers) : match;
+      return photoId && modifiers
+        ? instructionPhotoMarker(photoId, readableInstructionPhotoModifierSuffix(suffix))
+        : match;
     },
   );
   return markdownWithPhotos.replace(

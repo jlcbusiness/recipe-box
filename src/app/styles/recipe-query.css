@@ -1679,21 +1679,27 @@
   [data-explorer-column="potassium"],
 .explorer-list-preferences:not([data-visible-columns~="score"])
   .find-recipes-list
+  tr
   th[data-explorer-column="score"],
 .explorer-list-preferences:not([data-visible-columns~="score"])
   .find-recipes-list
+  tr
   td[data-explorer-column="score"],
 .explorer-list-preferences:not([data-visible-columns~="starred"])
   .find-recipes-list
+  tr
   th[data-explorer-column="starred"],
 .explorer-list-preferences:not([data-visible-columns~="starred"])
   .find-recipes-list
+  tr
   td[data-explorer-column="starred"],
 .explorer-list-preferences:not([data-visible-columns~="hearted"])
   .find-recipes-list
+  tr
   th[data-explorer-column="hearted"],
 .explorer-list-preferences:not([data-visible-columns~="hearted"])
   .find-recipes-list
+  tr
   td[data-explorer-column="hearted"],
 .explorer-list-preferences:not([data-visible-columns~="prep_time_minutes"])
   [data-explorer-column="prep_time_minutes"],

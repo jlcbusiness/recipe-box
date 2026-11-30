@@ -57,6 +57,197 @@ test('Settings manages the Time Type picklist @e2e @a11y', async ({ page, reques
   }
 });
 
+test('Preparation is managed in Settings and its editor values persist immediately @e2e @a11y', async ({
+  page,
+  request,
+}, testInfo) => {
+  const config = await getLocalSupabaseConfig();
+  const user = await createTestUser(request);
+  const ownerHeaders = {
+    apikey: config.anonKey,
+    Authorization: `Bearer ${user.accessToken}`,
+  };
+  const readPreparations = async (label: string) => {
+    const url = new URL(`${config.apiUrl}/rest/v1/recipe_picklist_values`);
+    url.searchParams.set('select', 'id,display_value,sort_order');
+    url.searchParams.set('category', 'eq.preparation');
+    url.searchParams.set('display_value', `eq.${label}`);
+    const response = await request.get(url.toString(), { headers: ownerHeaders });
+    expect(response.ok(), 'Could not load a Preparation catalog value').toBeTruthy();
+    return (await response.json()) as {
+      id: string;
+      display_value: string;
+      sort_order: number;
+    }[];
+  };
+
+  try {
+    await signIn(page, user.email, user.password);
+    await page.goto('/settings');
+    await page.getByRole('tab', { name: 'Recipe data' }).click();
+
+    const section = page.getByRole('region', { name: 'Picklists' });
+    await section.getByRole('button', { name: 'Picklists' }).click();
+    const category = section.getByRole('combobox', { name: 'Picklist category' });
+    await category.selectOption('preparation');
+    const values = section.getByRole('list', { name: 'Preparation' });
+    await expect(values.getByRole('button', { name: 'Edit chopped' })).toBeVisible();
+    await expect(values.getByRole('button', { name: 'Edit sliced' })).toBeVisible();
+    const settingsA11y = await new AxeBuilder({ page }).analyze();
+    expect(settingsA11y.violations).toEqual([]);
+
+    const addValue = section.getByRole('textbox', { name: 'Add Preparation' });
+    await addValue.fill('freshly grated');
+    await addValue.press('Enter');
+    await expect(values.getByRole('button', { name: 'Edit freshly grated' })).toBeVisible();
+    await expect(section.getByRole('status')).toHaveText('Preparation added.');
+    expect((await readPreparations('freshly grated')).map((value) => value.sort_order)).toEqual([
+      4,
+    ]);
+
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/recipes/new');
+    await page.getByLabel('Name', { exact: true }).fill('Preparation desktop draft');
+    const grid = page.getByRole('table', { name: 'Recipe ingredients', exact: true });
+    await grid.getByRole('cell', { name: 'Add ingredient row' }).click();
+    const ingredient = page.getByRole('combobox', { name: 'Ingredient, row 1', exact: true });
+    await ingredient.fill('Preparation desktop ingredient');
+    await ingredient.press('Enter');
+    await ingredient.press('Enter');
+    await grid.getByRole('cell', { name: 'Preparation, row 1', exact: true }).click();
+    const desktopPreparation = page.getByRole('combobox', {
+      name: 'Preparation, row 1',
+      exact: true,
+    });
+    await desktopPreparation.focus();
+    await expect(page.getByRole('option', { name: 'freshly grated', exact: true })).toBeVisible();
+    await desktopPreparation.fill('quickly toasted');
+    await page.getByRole('option', { name: 'Add "quickly toasted"', exact: true }).click();
+    await expect(desktopPreparation).toHaveValue('quickly toasted');
+    await expect.poll(async () => (await readPreparations('quickly toasted')).length).toBe(1);
+    expect((await readPreparations('quickly toasted')).map((value) => value.sort_order)).toEqual([
+      7,
+    ]);
+    await page.screenshot({ path: testInfo.outputPath('preparation-desktop.png'), fullPage: true });
+
+    const desktopDraftRecipesUrl = new URL(`${config.apiUrl}/rest/v1/recipes`);
+    desktopDraftRecipesUrl.searchParams.set('select', 'id');
+    desktopDraftRecipesUrl.searchParams.set('name', 'eq.Preparation desktop draft');
+    const desktopDraftRecipes = await request.get(desktopDraftRecipesUrl.toString(), {
+      headers: ownerHeaders,
+    });
+    expect(await desktopDraftRecipes.json()).toEqual([]);
+    await page.goto('/recipes');
+    await expect.poll(async () => (await readPreparations('quickly toasted')).length).toBe(1);
+
+    await page.setViewportSize({ width: 390, height: 780 });
+    await page.goto('/recipes/new');
+    await page.getByLabel('Name', { exact: true }).fill('Preparation mobile draft');
+    const mobileList = page.getByRole('table', {
+      name: 'Recipe ingredients on mobile',
+      exact: true,
+    });
+    await mobileList.getByRole('button', { name: 'Enter ingredient' }).click();
+    const mobileEditor = page.getByRole('dialog', { name: 'Ingredient details' });
+    const mobileIngredient = mobileEditor.getByRole('combobox', {
+      name: 'Ingredient',
+      exact: true,
+    });
+    await mobileIngredient.fill('Preparation mobile ingredient');
+    await page
+      .getByRole('option', { name: 'Add "Preparation mobile ingredient"', exact: true })
+      .click();
+    const mobilePreparation = mobileEditor.getByRole('combobox', {
+      name: 'Preparation',
+      exact: true,
+    });
+    await mobilePreparation.focus();
+    await expect(page.getByRole('option', { name: 'freshly grated', exact: true })).toBeVisible();
+    await mobilePreparation.fill('gently browned');
+    await page.getByRole('option', { name: 'Add "gently browned"', exact: true }).click();
+    await expect(mobilePreparation).toHaveValue('gently browned');
+    await expect.poll(async () => (await readPreparations('gently browned')).length).toBe(1);
+    const mobileA11y = await new AxeBuilder({ page })
+      .include('.recipe-ingredient-mobile-popover')
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+      .analyze();
+    expect(mobileA11y.violations).toEqual([]);
+    await page.screenshot({ path: testInfo.outputPath('preparation-mobile.png'), fullPage: true });
+
+    await mobileEditor.getByRole('button', { name: 'Close ingredient editor' }).click();
+    const mobileDraftRecipesUrl = new URL(`${config.apiUrl}/rest/v1/recipes`);
+    mobileDraftRecipesUrl.searchParams.set('select', 'id');
+    mobileDraftRecipesUrl.searchParams.set('name', 'eq.Preparation mobile draft');
+    const mobileDraftRecipes = await request.get(mobileDraftRecipesUrl.toString(), {
+      headers: ownerHeaders,
+    });
+    expect(await mobileDraftRecipes.json()).toEqual([]);
+    await page.goto('/recipes');
+    await expect.poll(async () => (await readPreparations('gently browned')).length).toBe(1);
+
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/recipes/new');
+    await page.getByLabel('Name', { exact: true }).fill('Preparation persisted reference');
+    const savedGrid = page.getByRole('table', { name: 'Recipe ingredients', exact: true });
+    await savedGrid.getByRole('cell', { name: 'Add ingredient row' }).click();
+    const savedIngredient = page.getByRole('combobox', {
+      name: 'Ingredient, row 1',
+      exact: true,
+    });
+    await savedIngredient.fill('Preparation desktop ingredient');
+    await savedIngredient.press('Enter');
+    await savedIngredient.press('Enter');
+    await savedGrid.getByRole('cell', { name: 'Preparation, row 1', exact: true }).click();
+    const savedPreparation = page.getByRole('combobox', {
+      name: 'Preparation, row 1',
+      exact: true,
+    });
+    await savedPreparation.fill('freshly grated');
+    await savedPreparation.press('Enter');
+    await savedPreparation.press('Enter');
+    await page.getByRole('button', { name: 'Save recipe', exact: true }).click();
+    await expect(
+      page.getByRole('heading', { name: 'Preparation persisted reference' }),
+    ).toBeVisible();
+
+    const persistedRecipeUrl = new URL(`${config.apiUrl}/rest/v1/recipes`);
+    persistedRecipeUrl.searchParams.set('select', 'id');
+    persistedRecipeUrl.searchParams.set('name', 'eq.Preparation persisted reference');
+    const persistedRecipeResponse = await request.get(persistedRecipeUrl.toString(), {
+      headers: ownerHeaders,
+    });
+    expect(persistedRecipeResponse.ok()).toBeTruthy();
+    const [persistedRecipe] = (await persistedRecipeResponse.json()) as { id: string }[];
+    if (!persistedRecipe) throw new Error('Expected the saved Preparation recipe.');
+
+    await page.goto('/settings');
+    await page.getByRole('tab', { name: 'Recipe data' }).click();
+    const settingsSection = page.getByRole('region', { name: 'Picklists' });
+    await settingsSection.getByRole('button', { name: 'Picklists' }).click();
+    await settingsSection
+      .getByRole('combobox', { name: 'Picklist category' })
+      .selectOption('preparation');
+    await settingsSection.getByRole('button', { name: 'Delete freshly grated' }).click();
+    const deletePane = page.getByRole('region', { name: 'Delete Preparation value' });
+    await expect(deletePane.getByText('Used by 1 recipe.')).toBeVisible();
+    await expect(deletePane.getByRole('button', { name: 'Delete value' })).toBeDisabled();
+    await deletePane.getByRole('checkbox', { name: 'Clear Preparation from recipes' }).check();
+    await deletePane.getByRole('button', { name: 'Delete value' }).click();
+    await expect(settingsSection.getByRole('status')).toHaveText('Preparation deleted.');
+    await expect.poll(async () => (await readPreparations('freshly grated')).length).toBe(0);
+
+    const rewrittenIngredientUrl = new URL(`${config.apiUrl}/rest/v1/recipe_ingredients`);
+    rewrittenIngredientUrl.searchParams.set('select', 'preparation');
+    rewrittenIngredientUrl.searchParams.set('recipe_id', `eq.${persistedRecipe.id}`);
+    const rewrittenIngredientResponse = await request.get(rewrittenIngredientUrl.toString(), {
+      headers: ownerHeaders,
+    });
+    expect(await rewrittenIngredientResponse.json()).toEqual([{ preparation: '' }]);
+  } finally {
+    await deleteTestUser(request, user);
+  }
+});
+
 test('Settings manages recipe picklist values as an ordered list @e2e @a11y', async ({
   page,
   request,

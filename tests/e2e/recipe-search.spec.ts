@@ -1463,6 +1463,96 @@ test('Find Details honors column minimums and scrolls instead of compressing @e2
         scrollWidth: heading.scrollWidth,
       }));
     expect(makesHeading.scrollWidth).toBeLessThanOrEqual(makesHeading.clientWidth);
+
+    await page.setViewportSize({ width: 768, height: 900 });
+    await page.getByRole('button', { name: 'Choose List columns' }).click();
+    const columnOptions = page.getByRole('group', { name: 'List columns' }).locator('label');
+    const selectedColumns = new Set(['Publication', 'State', 'Visibility']);
+    for (const option of await columnOptions.all()) {
+      const checkbox = option.locator('input[type="checkbox"]');
+      if (await checkbox.isDisabled()) continue;
+      const label = ((await option.textContent()) ?? '').replace('Always shown', '').trim();
+      const shouldBeVisible = selectedColumns.has(label);
+      if ((await checkbox.isChecked()) !== shouldBeVisible) {
+        if (shouldBeVisible) {
+          await checkbox.check();
+        } else {
+          await checkbox.uncheck();
+        }
+      }
+    }
+    await page.keyboard.press('Escape');
+
+    const hiddenMarkerLayout = await table.evaluate((element) => {
+      const visibleHeaders = [...element.querySelectorAll('thead th')].filter(
+        (header) => getComputedStyle(header).display !== 'none',
+      );
+      const container = element.parentElement;
+      return {
+        visibleKeys: visibleHeaders.map((header) => header.getAttribute('data-explorer-column')),
+        headerTops: visibleHeaders.map((header) => header.getBoundingClientRect().top),
+        widths: Object.fromEntries(
+          visibleHeaders.map((header) => [
+            header.getAttribute('data-explorer-column'),
+            Math.round(header.getBoundingClientRect().width),
+          ]),
+        ),
+        scrollerClientWidth: container?.clientWidth ?? 0,
+        scrollerScrollWidth: container?.scrollWidth ?? 0,
+        pageClientWidth: document.documentElement.clientWidth,
+        pageScrollWidth: document.documentElement.scrollWidth,
+      };
+    });
+    expect(hiddenMarkerLayout.visibleKeys).toEqual(['name', 'publication', 'state', 'visibility']);
+    expect(new Set(hiddenMarkerLayout.headerTops).size).toBe(1);
+    expect(hiddenMarkerLayout.widths).toMatchObject({
+      name: 180,
+      publication: 152,
+      state: 96,
+      visibility: 136,
+    });
+    expect(hiddenMarkerLayout.scrollerScrollWidth).toBeLessThanOrEqual(
+      hiddenMarkerLayout.scrollerClientWidth + 1,
+    );
+    expect(hiddenMarkerLayout.pageScrollWidth).toBeLessThanOrEqual(
+      hiddenMarkerLayout.pageClientWidth,
+    );
+    for (const [key, label] of [
+      ['score', /Rating/],
+      ['starred', /Star/],
+      ['hearted', /Heart/],
+    ] as const) {
+      await expect(table.locator(`th[data-explorer-column="${key}"]`)).toBeHidden();
+      await expect(table.locator(`td[data-explorer-column="${key}"]`)).toBeHidden();
+      await expect(table.getByRole('columnheader', { name: label })).toHaveCount(0);
+    }
+
+    for (const width of [760, 761]) {
+      await page.setViewportSize({ width, height: 900 });
+      const boundaryLayout = await table.evaluate((element) => {
+        const headers = [...element.querySelectorAll('thead th')].filter(
+          (header) => getComputedStyle(header).display !== 'none',
+        );
+        return {
+          headerTops: headers.map((header) => header.getBoundingClientRect().top),
+          pageClientWidth: document.documentElement.clientWidth,
+          pageScrollWidth: document.documentElement.scrollWidth,
+        };
+      });
+      expect(new Set(boundaryLayout.headerTops).size).toBe(1);
+      expect(boundaryLayout.pageScrollWidth).toBeLessThanOrEqual(boundaryLayout.pageClientWidth);
+    }
+
+    await page.getByRole('button', { name: 'Choose List columns' }).click();
+    await page.getByRole('checkbox', { name: 'Makes', exact: true }).check();
+    await page.keyboard.press('Escape');
+    await expect
+      .poll(async () =>
+        Math.round(
+          (await table.locator('th[data-explorer-column="makes"]').boundingBox())?.width ?? 0,
+        ),
+      )
+      .toBe(96);
   } finally {
     await deleteTestUser(request, user);
   }

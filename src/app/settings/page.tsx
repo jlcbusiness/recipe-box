@@ -8,6 +8,7 @@ import {
 import type { TemperatureSystem } from '../../lib/recipes/instruction-markdown';
 import { isMeasurementSystemPreference } from '../../lib/recipes/measurement-rules';
 import type { NutritionEquivalent, NutritionProfile } from '../../lib/recipes/nutrition-rules';
+import { normalizePicklistMatchText } from '../../lib/recipes/picklist-rules';
 import { createClient } from '../../lib/supabase/server';
 import { getAdminSettingsPanels } from '../admin/admin-settings-panels';
 import {
@@ -96,7 +97,7 @@ export default async function SettingsPage({
       .select('recipe_ingredient_id, picklist_value_id')
       .not('picklist_value_id', 'is', null),
     supabase.from('recipe_time_entries').select('recipe_id, time_type_id'),
-    supabase.from('recipe_ingredients').select('id, recipe_id, ingredient_id'),
+    supabase.from('recipe_ingredients').select('id, recipe_id, ingredient_id, preparation'),
     supabase.from('ingredients').select('id, name').order('name'),
     supabase
       .from('ingredient_densities')
@@ -160,6 +161,16 @@ export default async function SettingsPage({
   }
   for (const entry of recipeTimeEntriesResult.data ?? []) {
     addRecipeReference(entry.time_type_id, entry.recipe_id);
+  }
+  const preparationIds = new Map(
+    (picklistsResult.data ?? [])
+      .filter((value) => value.category === 'preparation')
+      .map((value) => [normalizePicklistMatchText(value.display_value), value.id]),
+  );
+  for (const ingredient of recipeIngredientsResult.data ?? []) {
+    const preparationId =
+      preparationIds.get(normalizePicklistMatchText(ingredient.preparation)) ?? null;
+    addRecipeReference(preparationId, ingredient.recipe_id);
   }
   const recipeIdByIngredientId = new Map(
     (recipeIngredientsResult.data ?? []).map((ingredient) => [ingredient.id, ingredient.recipe_id]),

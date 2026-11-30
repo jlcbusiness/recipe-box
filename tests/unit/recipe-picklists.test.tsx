@@ -39,7 +39,7 @@ describe('recipe picklist action', () => {
     createClient.mockResolvedValue({ auth: { getUser }, rpc });
     const formData = new FormData();
     formData.set('action', 'add');
-    formData.set('category', 'food_type');
+    formData.set('category', 'preparation');
     formData.set('revision', '3');
     formData.set('value', 'Soup');
 
@@ -50,7 +50,7 @@ describe('recipe picklist action', () => {
     expect(getUser).toHaveBeenCalledOnce();
     expect(rpc).toHaveBeenCalledWith('manage_recipe_picklist', {
       p_action: 'add',
-      p_category: 'food_type',
+      p_category: 'preparation',
       p_expected_revision: 3,
       p_value_id: null,
       p_value: 'Soup',
@@ -166,6 +166,64 @@ describe('recipe picklist action', () => {
       p_expected_revision: 1,
       p_value_id: null,
       p_value: 'bunch',
+      p_ordered_ids: [],
+      p_source_ids: [],
+      p_target_id: null,
+      p_replacement_id: null,
+      p_clear_optional: false,
+    });
+    expect(revalidatePath).toHaveBeenCalledWith('/settings');
+  });
+
+  it('adds a normalized Preparation value using the current category revision', async () => {
+    const createdRow = {
+      id: '33333333-3333-4333-8333-333333333333',
+      category: 'preparation' as const,
+      value: 'finely chopped',
+      display_value: 'finely chopped',
+      sort_order: 9,
+      is_protected: false,
+    };
+    const rpc = vi.fn().mockResolvedValue({ data: 2, error: null });
+    const getUser = vi
+      .fn()
+      .mockResolvedValue({ data: { user: { id: 'account-id' } }, error: null });
+    let valuesCallCount = 0;
+    const from = vi.fn((table: string) => {
+      if (table === 'recipe_picklist_values') {
+        valuesCallCount += 1;
+        const rows = valuesCallCount === 1 ? [] : [createdRow];
+        return {
+          select: () => ({
+            eq: () => ({
+              eq: () => ({
+                order: () => Promise.resolve({ data: rows, error: null }),
+              }),
+            }),
+          }),
+        };
+      }
+      return {
+        select: () => ({
+          eq: () => ({
+            eq: () => ({
+              maybeSingle: () => Promise.resolve({ data: { revision: 1 }, error: null }),
+            }),
+          }),
+        }),
+      };
+    });
+    createClient.mockResolvedValue({ auth: { getUser }, from, rpc });
+
+    await expect(
+      createOrGetRecipePicklistValue('preparation', '  finely   chopped  '),
+    ).resolves.toEqual({ value: createdRow, created: true });
+    expect(rpc).toHaveBeenCalledWith('manage_recipe_picklist', {
+      p_action: 'add',
+      p_category: 'preparation',
+      p_expected_revision: 1,
+      p_value_id: null,
+      p_value: 'finely chopped',
       p_ordered_ids: [],
       p_source_ids: [],
       p_target_id: null,

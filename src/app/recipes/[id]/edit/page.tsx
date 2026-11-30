@@ -4,7 +4,6 @@ import { notFound } from 'next/navigation';
 import { getRecipePhotos } from '../../../../lib/media/data';
 import {
   getIngredients,
-  getPreparationOptions,
   getPublications,
   getRecipe,
   getRecipeLinkOptions,
@@ -32,16 +31,14 @@ export async function generateMetadata({ params }: EditRecipePageProps) {
 export default async function EditRecipePage({ params, searchParams }: EditRecipePageProps) {
   const [{ id }, { saved }] = await Promise.all([params, searchParams]);
   const supabase = await createClient();
-  const [recipe, picklists, ingredients, preparationOptions, publications, photos, tags] =
-    await Promise.all([
-      getRecipe(supabase, id),
-      getRecipePicklists(supabase),
-      getIngredients(supabase),
-      getPreparationOptions(supabase),
-      getPublications(supabase),
-      getRecipePhotos(supabase, id),
-      getTags(supabase),
-    ]);
+  const [recipe, picklists, ingredients, publications, photos, tags] = await Promise.all([
+    getRecipe(supabase, id),
+    getRecipePicklists(supabase),
+    getIngredients(supabase),
+    getPublications(supabase),
+    getRecipePhotos(supabase, id),
+    getTags(supabase),
+  ]);
   if (!recipe) {
     notFound();
   }
@@ -80,7 +77,6 @@ export default async function EditRecipePage({ params, searchParams }: EditRecip
         ingredients={ingredients}
         mediaAssets={photos}
         picklists={picklists}
-        preparationOptions={preparationOptions}
         publications={publications}
         recipeOptions={recipeOptions}
         tags={tags}

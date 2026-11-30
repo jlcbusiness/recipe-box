@@ -264,9 +264,9 @@ delete Admin accounts or transfer Owner status.
 
 > **Current implementation (DLC 28, extended by DLC 40 and DLC 42).** Local
 > and linked migrations, database tests, administrator workflows, and
-> responsive browser checks are recorded in the [DLC 28 brief](../slices/dlc/dlc-28-admin-updates.md),
-> [DLC 40](../slices/dlc/dlc-40-admin-update-change-type.md), and
-> [DLC 42](../slices/dlc/dlc-42-admin-update-text-reflow.md) briefs.
+> responsive browser checks are recorded in the [DLC 28 brief](../slices/update-efforts/dlc-28-admin-updates.md),
+> [DLC 40](../slices/update-efforts/dlc-40-admin-update-change-type.md), and
+> [DLC 42](../slices/update-efforts/dlc-42-admin-update-text-reflow.md) briefs.
 
 - The admin-only Settings tabs **App admin** and **Updates** contain account
   invitations/management and the global Updates tracker, respectively. Updates
@@ -282,7 +282,7 @@ delete Admin accounts or transfer Owner status.
   read-only REST endpoint with bearer-key authentication. This does not make
   the tracker public or grant access to audit history or mutations. The
   endpoint and shared Vercel Secret lifecycle are defined in
-  [DLC 41](../slices/dlc/dlc-41-admin-updates-api.md).
+  [DLC 41](../slices/update-efforts/dlc-41-admin-updates-api.md).
 - The Updates list has a persistent blank Markdown field at the top. Each row
   has a completion control on the left, a directly editable text field in the
   center, and its required type pill on the right. Moving focus outside a row

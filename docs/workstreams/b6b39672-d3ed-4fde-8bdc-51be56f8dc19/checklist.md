@@ -1,0 +1,23 @@
+# Purpose: Implement difficulty-2 fixes from the Admin Updates effort assessment
+
+- [x] Confirm the current Admin Updates entries and map them to the assessment.
+- [x] Research the applicable product contracts, implementation paths, and tests.
+- [x] Present the effort briefs and record Effort 1 approval plus Effort 2 revisions.
+- [x] Present revised Effort 2 and get approval before production changes.
+- [x] Decompose approved efforts into focused, single-demonstration slice briefs.
+- [x] Implement Average Measures fractions and arithmetic test-first.
+- [x] Fix Find hidden-column rows and content/minimum-width scrolling test-first.
+- [x] Add account-managed Preparation settings and migrate existing values test-first.
+- [x] Insert new Recipe picklist values alphabetically without reordering existing values test-first.
+- [x] Preserve the saved Things measurement under the private Recipe preference test-first.
+- [x] Keep Enter focus in the active ingredient section test-first.
+- [x] Accept clipboard images in recipe and publication creation test-first.
+- [x] Replace `+p` with the selected photo and restore the caret test-first.
+- [x] Preserve photo modifier order through editing and save/reopen test-first.
+- [x] Run focused unit/browser tests, typecheck, targeted lint, and rendered behavior checks.
+- [x] Reconcile verified behavior with the relevant product documentation.
+- [x] Replace publication-creation cover buttons with an upper-right trigger and staged management pane.
+- [x] Verify cover selection, cancellation, upload retry, and responsive pane geometry on desktop and Fold 6.
+- [x] Replace the publication draft pane's clipboard button with the existing dialog-level Ctrl+V paste pattern.
+- [x] Replace Add Recipe's inline photo/paste controls with a staged **Manage recipe photos** pane.
+- [x] Specify and regression-test the compact Add Recipe photo trigger and pane-only picker/paste controls.

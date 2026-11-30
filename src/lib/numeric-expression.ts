@@ -49,6 +49,18 @@ function rational(numerator: bigint, denominator = one): ExactRational {
   return normalized;
 }
 
+const fractionGlyphValues: Record<string, ExactRational> = {
+  '½': rational(one, two),
+  '⅓': rational(one, BigInt(3)),
+  '⅔': rational(BigInt(2), BigInt(3)),
+  '¼': rational(one, BigInt(4)),
+  '¾': rational(BigInt(3), BigInt(4)),
+  '⅛': rational(one, BigInt(8)),
+  '⅜': rational(BigInt(3), BigInt(8)),
+  '⅝': rational(BigInt(5), BigInt(8)),
+  '⅞': rational(BigInt(7), BigInt(8)),
+};
+
 function tokenize(expression: string): Token[] {
   const input = expression.trim();
   if (!input) {
@@ -218,6 +230,49 @@ export function parseDecimalInput(input: string): number | null {
     },
     rationalToNumber,
   );
+}
+
+function parseFractionLiteral(input: string): ExactRational | null {
+  const value = input.trim();
+  const glyph = fractionGlyphValues[value];
+  if (glyph) {
+    return glyph;
+  }
+
+  const mixedFraction = value.match(/^((?:\d{1,3}(?:,\d{3})+|\d+))\s+(\d+)\/(\d+)$/u);
+  if (mixedFraction) {
+    const whole = BigInt(mixedFraction[1].replaceAll(',', ''));
+    const numerator = BigInt(mixedFraction[2]);
+    const denominator = BigInt(mixedFraction[3]);
+    return rational(whole * denominator + numerator, denominator);
+  }
+
+  const mixedGlyph = value.match(/^((?:\d{1,3}(?:,\d{3})+|\d+))\s+([½⅓⅔¼¾⅛⅜⅝⅞])$/u);
+  if (mixedGlyph) {
+    const whole = BigInt(mixedGlyph[1].replaceAll(',', ''));
+    const fraction = fractionGlyphValues[mixedGlyph[2]];
+    return rational(whole * fraction.denominator + fraction.numerator, fraction.denominator);
+  }
+
+  const simpleFraction = value.match(/^(\d+)\/(\d+)$/u);
+  if (simpleFraction) {
+    return rational(BigInt(simpleFraction[1]), BigInt(simpleFraction[2]));
+  }
+  return null;
+}
+
+export function parseDecimalOrFractionInput(input: string): number | null {
+  const decimalValue = parseDecimalInput(input);
+  if (decimalValue !== null) {
+    return decimalValue;
+  }
+
+  try {
+    const fraction = parseFractionLiteral(input);
+    return fraction ? rationalToNumber(fraction) : null;
+  } catch {
+    return null;
+  }
 }
 
 export function rationalToNumber(value: ExactRational): number {

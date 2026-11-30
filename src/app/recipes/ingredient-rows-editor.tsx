@@ -52,18 +52,6 @@ import { type ReorderDragBound, useReorderDrag } from './use-reorder-drag';
 
 export { SuggestionCellEditor } from './suggestion-cell-editor';
 
-const defaultPreparationOptions = [
-  'chopped',
-  'crushed',
-  'cubed',
-  'diced',
-  'melted',
-  'minced',
-  'room temperature',
-  'sifted',
-  'sliced',
-];
-
 type IngredientField = 'ingredientName' | 'detail' | 'alternateNote' | 'preparation' | 'divide';
 type IngredientEditorEntry =
   | { kind: 'section'; key: string; section: IngredientSetDraft; sectionIndex: number }
@@ -82,6 +70,29 @@ function createEmptyIngredientRow(id = createUuid(), ingredientSetId = ''): Ingr
     preparation: '',
     measurements: [],
   };
+}
+
+function addPreparationSuggestion(
+  rawValue: string,
+  addValue: (value: string) => Promise<{ valueId?: string; error?: string }>,
+  setError: (message: string) => void,
+  setPending: (pending: boolean) => void,
+) {
+  setError('');
+  setPending(true);
+  void addValue(rawValue)
+    .then((result) => {
+      if (result.error) {
+        setError(result.error);
+      } else if (!result.valueId) {
+        setError('Preparation value could not be added. Try again.');
+      }
+    })
+    .catch((error: unknown) => {
+      console.error('Unable to add Preparation picklist value.', error);
+      setError('Preparation value could not be added. Try again.');
+    })
+    .finally(() => setPending(false));
 }
 
 function ingredientPlaceholderId(setId: string, firstSetId: string | undefined) {
@@ -599,6 +610,7 @@ function PreparationCellEditor({
   row,
   rowNumber,
   options,
+  onAddPreparation,
   initialCharacter,
   onCommit,
   onEnterCommit,
@@ -609,6 +621,7 @@ function PreparationCellEditor({
   row: IngredientRowDraft;
   rowNumber: number;
   options: string[];
+  onAddPreparation: (rawValue: string) => Promise<{ valueId?: string; error?: string }>;
   initialCharacter?: string;
   onCommit: (value: string) => void;
   onEnterCommit: (value: string) => void;
@@ -617,6 +630,8 @@ function PreparationCellEditor({
   onChange: (update: Partial<IngredientRowDraft>) => void;
 }) {
   const [preparation, setPreparation] = useState(row.preparation);
+  const [preparationAddError, setPreparationAddError] = useState('');
+  const [isAddingPreparation, setIsAddingPreparation] = useState(false);
 
   useEffect(() => {
     setPreparation(row.preparation);
@@ -630,7 +645,20 @@ function PreparationCellEditor({
         value={row.preparation}
         initialCharacter={initialCharacter}
         fitContent
-        onDraftChange={setPreparation}
+        errorMessage={preparationAddError}
+        isPending={isAddingPreparation}
+        onAddSuggestion={(value) =>
+          addPreparationSuggestion(
+            value,
+            onAddPreparation,
+            setPreparationAddError,
+            setIsAddingPreparation,
+          )
+        }
+        onDraftChange={(value) => {
+          setPreparation(value);
+          setPreparationAddError('');
+        }}
         onCommit={onCommit}
         onEnterCommit={onEnterCommit}
         onTabCommit={onTabCommit}
@@ -654,6 +682,7 @@ function MobileIngredientEditor({
   picklists,
   preparationOptions,
   validateMeasurements,
+  onAddPreparation,
   onAddInformalUnit,
   onSubmit,
   onClose,
@@ -665,6 +694,7 @@ function MobileIngredientEditor({
   picklists: RecipePicklistValue[];
   preparationOptions: string[];
   validateMeasurements: boolean;
+  onAddPreparation: (rawValue: string) => Promise<{ valueId?: string; error?: string }>;
   onAddInformalUnit?: (rawValue: string) => Promise<{ valueId?: string; error?: string }>;
   onSubmit: (row: IngredientRowDraft) => void;
   onClose: () => void;
@@ -673,6 +703,8 @@ function MobileIngredientEditor({
   const [detail, setDetail] = useState(row.detail);
   const [alternateNote, setAlternateNote] = useState(row.alternateNote ?? '');
   const [preparation, setPreparation] = useState(row.preparation);
+  const [preparationAddError, setPreparationAddError] = useState('');
+  const [isAddingPreparation, setIsAddingPreparation] = useState(false);
   const [measurements, setMeasurements] = useState(row.measurements);
   const [portionOneRatio, setPortionOneRatio] = useState(row.portionOneRatio ?? null);
   const [portionOneAmount, setPortionOneAmount] = useState(row.portionOneAmount);
@@ -931,7 +963,20 @@ function MobileIngredientEditor({
           fitContent
           focusOnMount={false}
           value={preparation}
-          onDraftChange={setPreparation}
+          errorMessage={preparationAddError}
+          isPending={isAddingPreparation}
+          onAddSuggestion={(value) =>
+            addPreparationSuggestion(
+              value,
+              onAddPreparation,
+              setPreparationAddError,
+              setIsAddingPreparation,
+            )
+          }
+          onDraftChange={(value) => {
+            setPreparation(value);
+            setPreparationAddError('');
+          }}
           onCommit={setPreparation}
           onEnterCommit={(value) => {
             onSubmit({
@@ -999,9 +1044,9 @@ export function IngredientRowsEditor({
   onIngredientSetsChange,
   onRemoveSetRequested,
   picklists,
-  preparationOptions,
   rows,
   validateMeasurements,
+  onAddPreparation,
   onAddInformalUnit,
   onDeleteRequested,
   onRowsChange,
@@ -1011,9 +1056,9 @@ export function IngredientRowsEditor({
   onIngredientSetsChange: (sets: IngredientSetDraft[]) => void;
   onRemoveSetRequested: (setId: string) => boolean;
   picklists: RecipePicklistValue[];
-  preparationOptions: string[];
   rows: IngredientRowDraft[];
   validateMeasurements: boolean;
+  onAddPreparation: (rawValue: string) => Promise<{ valueId?: string; error?: string }>;
   onAddInformalUnit?: (rawValue: string) => Promise<{ valueId?: string; error?: string }>;
   onDeleteRequested?: (row: IngredientRowDraft) => void;
   onRowsChange: (rows: IngredientRowDraft[]) => void;
@@ -1278,6 +1323,7 @@ export function IngredientRowsEditor({
     reason: 'blur' | 'enter' | 'tab' = 'blur',
   ) => {
     const currentRows = rowsRef.current;
+    const submittedRow = currentRows.find((row) => row.id === rowId);
     if (field === 'ingredientName' && !value.trim()) {
       commitRows(currentRows.filter((row) => row.id !== rowId));
       setActiveCell(null);
@@ -1327,8 +1373,12 @@ export function IngredientRowsEditor({
     const clickedCell = pendingClickCell.current;
     pendingClickCell.current = null;
     commitRows(updatedRows);
-    if (reason === 'enter' && !clickedCell) {
-      const trailingRow = rowsRef.current.find((candidate) => isEmptyIngredientRow(candidate));
+    if (reason === 'enter' && !clickedCell && submittedRow) {
+      const trailingRow = rowsRef.current.find(
+        (candidate) =>
+          candidate.ingredientSetId === submittedRow.ingredientSetId &&
+          isEmptyIngredientRow(candidate),
+      );
       if (trailingRow) {
         pendingFocusCell.current = { rowId: trailingRow.id, field: 'ingredientName' };
       }
@@ -1493,8 +1543,9 @@ export function IngredientRowsEditor({
   }
 
   const prepOptions = uniqueOptions([
-    ...defaultPreparationOptions,
-    ...preparationOptions,
+    ...picklists
+      .filter((picklist) => picklist.category === 'preparation')
+      .map((picklist) => picklist.display_value),
     ...draftRows.map((row) => row.preparation),
   ]).filter((option) => option.toLocaleLowerCase() !== 'divided');
   function nutritionStatus(row: IngredientRowDraft) {
@@ -1663,6 +1714,7 @@ export function IngredientRowsEditor({
             row={row}
             rowNumber={rowIndex + 1}
             options={prepOptions}
+            onAddPreparation={onAddPreparation}
             initialCharacter={initialCharacter}
             onCancel={() => setActiveCell(null)}
             onCommit={(value) => commitCell(row.id, field, value, 'tab')}
@@ -2403,6 +2455,7 @@ export function IngredientRowsEditor({
                         picklists={picklists}
                         preparationOptions={prepOptions}
                         validateMeasurements={validateMeasurements}
+                        onAddPreparation={onAddPreparation}
                         onAddInformalUnit={onAddInformalUnit}
                         row={row}
                         onClose={closeMobileEditor}

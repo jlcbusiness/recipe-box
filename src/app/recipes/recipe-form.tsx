@@ -94,7 +94,6 @@ type RecipeFormProps = {
   initialPublicationId?: string | null;
   mediaAssets?: MediaAssetDisplay[];
   picklists: RecipePicklistValue[];
-  preparationOptions: string[];
   publications: PublicationOption[];
   recipeOptions: IngredientOption[];
   tags: TagOption[];
@@ -324,7 +323,6 @@ export function RecipeForm({
   initialPublicationId,
   mediaAssets = [],
   picklists,
-  preparationOptions,
   publications,
   recipeOptions,
   tags,
@@ -1492,10 +1490,10 @@ export function RecipeForm({
         <IngredientRowsEditor
           ingredients={ingredients}
           picklists={availablePicklists}
-          preparationOptions={preparationOptions}
           rows={ingredientRows}
           ingredientSets={ingredientSets}
           onIngredientSetsChange={setIngredientSets}
+          onAddPreparation={(value) => addPicklistOption('preparation', value)}
           onAddInformalUnit={(rawValue) => addPicklistOption('informal_unit', rawValue)}
           onRemoveSetRequested={requestIngredientSetRemoval}
           validateMeasurements={Boolean(ingredientRowsError)}

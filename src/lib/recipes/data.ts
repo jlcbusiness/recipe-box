@@ -36,7 +36,8 @@ export type PicklistCategory =
   | 'enthusiasm'
   | 'informal_unit'
   | 'unmeasured_phrase'
-  | 'time_type';
+  | 'time_type'
+  | 'preparation';
 
 export type RecipePicklistValue = {
   id: string;
@@ -402,20 +403,6 @@ export async function getRecipeLinkOptions(
     throw new Error('Unable to load recipe suggestions.');
   }
   return data ?? [];
-}
-
-export async function getPreparationOptions(supabase: RecipeSupabaseClient): Promise<string[]> {
-  const { data, error } = await supabase
-    .from('recipe_ingredients')
-    .select('preparation')
-    .neq('preparation', '')
-    .order('preparation');
-
-  if (error) {
-    throw new Error('Unable to load preparation options.');
-  }
-
-  return [...new Set((data ?? []).map((row) => row.preparation))];
 }
 
 export async function getRecipe(

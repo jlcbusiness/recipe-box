@@ -161,6 +161,6 @@ including the [recipe editor](slices/build/4-recipe-card-basics.md),
 [Library Explorer](slices/build/10a-library-explorer.md),
 [images](slices/build/12-images.md),
 [Find Recipes](slices/build/17-find-recipes.md),
-[public recipe and print layout](./slices/dlc/dlc-08-recipe-public-and-print-layout.md),
-[advanced query rules](./slices/dlc/dlc-13-advanced-query-groups.md), and
-[Settings tabs](./slices/dlc/dlc-32-settings-tabs.md).
+[public recipe and print layout](./slices/update-efforts/dlc-08-recipe-public-and-print-layout.md),
+[advanced query rules](./slices/update-efforts/dlc-13-advanced-query-groups.md), and
+[Settings tabs](./slices/update-efforts/dlc-32-settings-tabs.md).

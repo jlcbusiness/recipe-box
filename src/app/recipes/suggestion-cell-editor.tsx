@@ -25,6 +25,7 @@ export function SuggestionCellEditor({
   initialCharacter,
   onCommit,
   onSelectSuggestion,
+  onAddSuggestion,
   onEnterCommit,
   onCancel,
   onDraftChange,
@@ -51,6 +52,7 @@ export function SuggestionCellEditor({
   initialCharacter?: string;
   onCommit: (value: string) => void;
   onSelectSuggestion?: (value: string) => void;
+  onAddSuggestion?: (value: string) => void;
   onEnterCommit?: (value: string) => void;
   onCancel: () => void;
   onDraftChange?: (value: string) => void;
@@ -166,12 +168,16 @@ export function SuggestionCellEditor({
     if (isPending) {
       return draft.trim();
     }
-    const selected = option.startsWith('Add "') ? draft.trim() : option;
+    const isAddSuggestion = option.startsWith('Add "');
+    const selected = isAddSuggestion ? draft.trim() : option;
     setDraft(selected);
     setIsOpen(false);
     setHasTyped(false);
     setHasNavigated(false);
     onDraftChange?.(selected);
+    if (isAddSuggestion && onAddSuggestion) {
+      onAddSuggestion(selected);
+    }
     if (onSelectSuggestion) {
       skipBlurCommit.current = true;
       onSelectSuggestion(selected);

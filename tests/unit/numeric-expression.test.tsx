@@ -3,6 +3,7 @@ import {
   parseArithmeticExpression,
   parseArithmeticInput,
   parseDecimalInput,
+  parseDecimalOrFractionInput,
   rationalToNumber,
   roundRationalToInteger,
 } from '../../src/lib/numeric-expression';
@@ -49,6 +50,18 @@ describe('numeric expressions', () => {
     expect(parseDecimalInput('150 / 3')).toBe(50);
     expect(parseDecimalInput('1/2')).toBeNull();
     expect(parseDecimalInput('1 +')).toBeNull();
+  });
+
+  it('parses fraction and mixed-fraction input without changing decimal-field parsing', () => {
+    expect(parseDecimalOrFractionInput('1/2')).toBe(0.5);
+    expect(parseDecimalOrFractionInput('1 1/2')).toBe(1.5);
+    expect(parseDecimalOrFractionInput('½')).toBe(0.5);
+    expect(parseDecimalOrFractionInput('1 ½')).toBe(1.5);
+    expect(parseDecimalOrFractionInput('0.1 + 0.2')).toBe(0.3);
+    expect(parseDecimalOrFractionInput('1/0')).toBeNull();
+    expect(parseDecimalOrFractionInput('1 1/0')).toBeNull();
+    expect(parseDecimalOrFractionInput('1 +')).toBeNull();
+    expect(parseDecimalInput('1/2')).toBeNull();
   });
 
   it.each(['1 +', '(1 + 2', '1 + 2)', '1 / 0', '1,23 + 4', '2 ** 3'])(

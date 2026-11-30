@@ -1,1 +1,1 @@
-When using ask_questions, write the text explaining the context of the question _before_ using the ask_questions tool. The question should be clear and concise.
+Before calling ask_user (also known as ask_questions), present the necessary context and proposed approach in a visible chat message using readable Markdown headings and bullets, so the user can understand the situation at a glance. Then use the question tool only for a concise prompt and the specific decisions needed. Do not put long explanations in the question form.

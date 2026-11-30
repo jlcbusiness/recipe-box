@@ -1514,7 +1514,9 @@ test('Rating is edited from detail with labeled choices and remains numeric in l
     await selectSinglePicklist(page, 'State', 'Tried');
     await page.getByLabel('Serves').fill('4');
     await expect(page.getByRole('combobox', { name: 'Rating', exact: true })).toHaveCount(0);
-    await page.getByLabel('Choose recipe photos').setInputFiles({
+    await page.getByRole('button', { name: 'Manage recipe photos' }).click();
+    const photoDialog = page.getByRole('dialog', { name: 'Manage recipe photos' });
+    await photoDialog.getByLabel('Choose recipe photos').setInputFiles({
       name: 'rating-feedback-layout.png',
       mimeType: 'image/png',
       buffer: await sharp({
@@ -1528,6 +1530,7 @@ test('Rating is edited from detail with labeled choices and remains numeric in l
         .png()
         .toBuffer(),
     });
+    await photoDialog.getByRole('button', { name: 'Done', exact: true }).click();
     await page.getByRole('button', { name: 'Save recipe' }).click();
     await expect(page.getByRole('heading', { name: recipeName })).toBeVisible();
     await expect(page.locator('.recipe-photo-feature-image')).toBeVisible();
@@ -1662,9 +1665,9 @@ test('Rating is edited from detail with labeled choices and remains numeric in l
       expect(Math.abs(starButtonBounds.y - ratingBounds.y)).toBeLessThanOrEqual(1);
       expect(Math.abs(heartButtonBounds.y - ratingBounds.y)).toBeLessThanOrEqual(1);
       const palmCenterY = palmBounds.y + palmBounds.height / 2;
-      expect(Math.abs(starIconBounds.y + starIconBounds.height / 2 - palmCenterY)).toBeLessThanOrEqual(
-        1,
-      );
+      expect(
+        Math.abs(starIconBounds.y + starIconBounds.height / 2 - palmCenterY),
+      ).toBeLessThanOrEqual(1);
       expect(
         Math.abs(heartIconBounds.y + heartIconBounds.height / 2 - palmCenterY),
       ).toBeLessThanOrEqual(1);
@@ -1958,11 +1961,7 @@ test('Rating is edited from detail with labeled choices and remains numeric in l
     }
     if (viewport.width <= 640) {
       expect(
-        Math.abs(
-          menuBounds.x +
-            menuBounds.width / 2 -
-            (ratingBounds.x + ratingBounds.width / 2),
-        ),
+        Math.abs(menuBounds.x + menuBounds.width / 2 - (ratingBounds.x + ratingBounds.width / 2)),
       ).toBeLessThanOrEqual(1);
     } else {
       expect(Math.abs(menuBounds.x - ratingBounds.x - 10)).toBeLessThanOrEqual(1);
@@ -2371,7 +2370,9 @@ test('mobile Made status and toolbar order stay aligned with the recipe photo @e
     await page.setViewportSize({ width: 320, height: 844 });
     await page.goto('/recipes/new');
     await page.getByLabel('Name').fill(recipeName);
-    await page.getByLabel('Choose recipe photos').setInputFiles({
+    await page.getByRole('button', { name: 'Manage recipe photos' }).click();
+    const photoDialog = page.getByRole('dialog', { name: 'Manage recipe photos' });
+    await photoDialog.getByLabel('Choose recipe photos').setInputFiles({
       name: 'made-feedback-layout.png',
       mimeType: 'image/png',
       buffer: await sharp({
@@ -2385,6 +2386,7 @@ test('mobile Made status and toolbar order stay aligned with the recipe photo @e
         .png()
         .toBuffer(),
     });
+    await photoDialog.getByRole('button', { name: 'Done', exact: true }).click();
     await page.getByRole('button', { name: 'Save recipe' }).click();
     await expect(page.getByRole('heading', { name: recipeName })).toBeVisible();
     await expect(page.locator('.recipe-photo-feature-image')).toBeVisible();
@@ -7281,13 +7283,11 @@ test('recipe reader sorts transiently and cooks without changing saved rows @e2e
       );
     }
     const desktopIngredientTypography = await measureIngredientTypography();
-    expect(desktopIngredientTypography.name / desktopIngredientTypography.base).toBeCloseTo(
-      1.1,
+    expect(desktopIngredientTypography.name / desktopIngredientTypography.base).toBeCloseTo(1.1, 3);
+    expect(desktopIngredientTypography.specifics / desktopIngredientTypography.base).toBeCloseTo(
+      0.8,
       3,
     );
-    expect(
-      desktopIngredientTypography.specifics / desktopIngredientTypography.base,
-    ).toBeCloseTo(0.8, 3);
     await expect(
       page.locator('.recipe-ingredient-first-table .recipe-reader-specifics').first(),
     ).toHaveCSS('font-weight', '400');
@@ -7371,10 +7371,7 @@ test('recipe reader sorts transiently and cooks without changing saved rows @e2e
     ).toBeVisible();
     await expect(table.locator('.recipe-reader-specifics').first()).toHaveCSS('font-weight', '400');
     const mobileIngredientTypography = await measureIngredientTypography();
-    expect(mobileIngredientTypography.name / mobileIngredientTypography.base).toBeCloseTo(
-      1.1,
-      3,
-    );
+    expect(mobileIngredientTypography.name / mobileIngredientTypography.base).toBeCloseTo(1.1, 3);
     expect(mobileIngredientTypography.specifics / mobileIngredientTypography.base).toBeCloseTo(
       0.8,
       3,

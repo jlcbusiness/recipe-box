@@ -1372,6 +1372,89 @@ test('ingredient sections stay simple across reader, editor, and public views @e
   }
 });
 
+test('Enter keeps focus in the active ingredient section @e2e', async ({ page, request }) => {
+  if ((page.viewportSize()?.width ?? 0) <= 900) {
+    test.skip(true, 'The regression applies to the desktop ingredient grid.');
+  }
+
+  const user = await createTestUser(request);
+
+  try {
+    await page.goto('/');
+    await page.getByLabel('Email').fill(user.email);
+    await page.getByLabel('Password').fill(user.password);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(page).toHaveURL(/\/(?:recipes|publications(?:\/[0-9a-f-]+)?)$/);
+
+    await page.goto('/recipes/new');
+    await page.getByLabel('Name').fill('Enter focus section recipe');
+    await page.setViewportSize({ width: 1024, height: 900 });
+    const editor = page.locator('.recipe-ingredient-desktop');
+    const table = page.getByRole('table', { name: 'Recipe ingredients', exact: true });
+
+    await editor.getByRole('button', { name: 'add section', exact: true }).click();
+    const sectionTitle = editor.locator('input[aria-label="Section 2"]');
+    await sectionTitle.fill('For the later set');
+    await sectionTitle.press('Enter');
+
+    const ingredientRows = table.locator('tbody tr[data-row-id]');
+    await expect(ingredientRows).toHaveCount(2);
+    const firstSetId = await ingredientRows.first().getAttribute('data-ingredient-set-id');
+    const laterSetId = await ingredientRows.last().getAttribute('data-ingredient-set-id');
+    if (!firstSetId || !laterSetId || firstSetId === laterSetId) {
+      throw new Error('The editor must render distinct IDs for the two ingredient sections.');
+    }
+
+    const emptyIngredientCell = (setId: string) =>
+      table.locator(
+        `tbody tr[data-row-id][data-ingredient-set-id="${setId}"] [data-field="ingredientName"][aria-label="Add ingredient row"]`,
+      );
+    const firstSetEmptyCell = emptyIngredientCell(firstSetId);
+    const laterSetEmptyCell = emptyIngredientCell(laterSetId);
+
+    await firstSetEmptyCell.click();
+    const canceledInput = firstSetEmptyCell.getByRole('combobox');
+    await canceledInput.fill('Garlic');
+    await canceledInput.press('Escape');
+    await expect(firstSetEmptyCell).toHaveCount(1);
+
+    await laterSetEmptyCell.click();
+    const tabInput = laterSetEmptyCell.getByRole('combobox');
+    await tabInput.fill('Garlic');
+    await tabInput.press('Tab');
+    await expect(table.locator('[aria-label="Specifics, row 2"]')).toBeFocused();
+
+    const laterSetNextEmptyCell = emptyIngredientCell(laterSetId);
+    await expect(laterSetNextEmptyCell).toHaveCount(1);
+    await laterSetNextEmptyCell.click();
+    const enterInput = laterSetNextEmptyCell.getByRole('combobox');
+    await enterInput.fill('Rosemary');
+    const activeSuggestion = page.getByRole('listbox').getByRole('option').first();
+    await expect(activeSuggestion).toHaveAttribute('aria-selected', 'true');
+    await enterInput.press('Enter');
+    await expect(enterInput).toHaveValue('Rosemary');
+    await expect(enterInput).toBeFocused();
+    await expect(laterSetNextEmptyCell).toHaveAttribute('aria-label', 'Add ingredient row');
+
+    await enterInput.press('Enter');
+    const laterSetTrailingEmptyCell = emptyIngredientCell(laterSetId);
+    await expect(laterSetTrailingEmptyCell).toHaveCount(1);
+    await expect(laterSetTrailingEmptyCell).toHaveAccessibleName('Add ingredient row');
+    await expect(laterSetTrailingEmptyCell).toBeVisible();
+    await expect(laterSetTrailingEmptyCell).toBeFocused();
+    await expect(firstSetEmptyCell).toHaveCount(1);
+    await expect(firstSetEmptyCell).not.toBeFocused();
+    await expect(
+      table.locator(`tbody tr[data-row-id][data-ingredient-set-id="${firstSetId}"]`),
+    ).toHaveCount(1);
+
+    await page.getByRole('button', { name: 'Save recipe', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Enter focus section recipe' })).toBeVisible();
+  } finally {
+    await deleteTestUser(request, user);
+  }
+});
+
 test('mobile grouped ingredient rows reach the table edge when an empty column is hidden @e2e', async ({
   page,
   request,

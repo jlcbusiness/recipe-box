@@ -1,7 +1,6 @@
 import { redirect } from 'next/navigation';
 import {
   getIngredients,
-  getPreparationOptions,
   getPublications,
   getRecipeLinkOptions,
   getRecipePicklists,
@@ -27,15 +26,13 @@ export default async function NewRecipePage({
     redirect('/');
   }
 
-  const [picklists, ingredients, preparationOptions, publications, recipeOptions, tags] =
-    await Promise.all([
-      getRecipePicklists(supabase),
-      getIngredients(supabase),
-      getPreparationOptions(supabase),
-      getPublications(supabase),
-      getRecipeLinkOptions(supabase),
-      getTags(supabase),
-    ]);
+  const [picklists, ingredients, publications, recipeOptions, tags] = await Promise.all([
+    getRecipePicklists(supabase),
+    getIngredients(supabase),
+    getPublications(supabase),
+    getRecipeLinkOptions(supabase),
+    getTags(supabase),
+  ]);
   const initialPublicationId = publications.some(({ id }) => id === requestedPublicationId)
     ? requestedPublicationId
     : (publications.find(({ publication_type }) => publication_type === 'collection')?.id ?? null);
@@ -61,7 +58,6 @@ export default async function NewRecipePage({
         ingredients={ingredients}
         initialPublicationId={initialPublicationId}
         picklists={picklists}
-        preparationOptions={preparationOptions}
         publications={publications}
         recipeOptions={recipeOptions}
         tags={tags}

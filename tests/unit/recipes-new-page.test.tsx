@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const {
   createClient,
   getIngredients,
-  getPreparationOptions,
   getPublications,
   getRecipeLinkOptions,
   getRecipePicklists,
@@ -12,7 +11,6 @@ const {
 } = vi.hoisted(() => ({
   createClient: vi.fn(),
   getIngredients: vi.fn(),
-  getPreparationOptions: vi.fn(),
   getPublications: vi.fn(),
   getRecipeLinkOptions: vi.fn(),
   getRecipePicklists: vi.fn(),
@@ -24,7 +22,6 @@ vi.mock('next/navigation', () => ({ redirect }));
 vi.mock('../../src/lib/supabase/server', () => ({ createClient }));
 vi.mock('../../src/lib/recipes/data', () => ({
   getIngredients,
-  getPreparationOptions,
   getPublications,
   getRecipeLinkOptions,
   getRecipePicklists,
@@ -55,7 +52,6 @@ describe('new recipe page authentication', () => {
     );
     expect(redirect).toHaveBeenCalledWith('/');
     expect(getIngredients).not.toHaveBeenCalled();
-    expect(getPreparationOptions).not.toHaveBeenCalled();
     expect(getPublications).not.toHaveBeenCalled();
     expect(getRecipeLinkOptions).not.toHaveBeenCalled();
     expect(getRecipePicklists).not.toHaveBeenCalled();

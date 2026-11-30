@@ -438,7 +438,7 @@ describe('recipe reader measurement rules', () => {
           serves={2}
           steps={[]}
           volumeSystem="recipe"
-          weightSystem="recipe"
+          weightSystem="metric"
         />
       </RecipeReaderProvider>,
     );
@@ -467,7 +467,7 @@ describe('recipe reader measurement rules', () => {
     expect(screen.getByRole('listitem').textContent).toContain('1 cup / 120 g lemon');
   });
 
-  it('uses the single available equivalent as the initial measurement with Count in its unit list', () => {
+  it('keeps a saved Count measurement under the Recipe preference and allows switching to its equivalent', () => {
     const lemon: RecipeIngredient = {
       ...ingredientRow('single-equivalent-lemon', 'Lemon', 0, [amount('count', 1)]),
       nutrition_equivalent: {
@@ -494,15 +494,103 @@ describe('recipe reader measurement rules', () => {
       </RecipeReaderProvider>,
     );
 
+    expect(screen.getByRole('listitem').textContent).toContain('1 lemon');
+    fireEvent.click(
+      screen.getByRole('combobox', { name: 'Change Lemon quantity measure (currently 1)' }),
+    );
+    fireEvent.click(screen.getByRole('option', { name: 'Units' }));
     expect(screen.getByRole('listitem').textContent).toContain('1 cup lemon');
-    expect(
-      screen.queryByRole('combobox', {
-        name: 'Change Lemon quantity measure (currently 1 cup)',
-      }),
-    ).toBeNull();
     fireEvent.click(screen.getByRole('combobox', { name: 'Change Lemon volume unit' }));
     fireEvent.click(screen.getByRole('option', { name: 'Count' }));
     expect(screen.getByRole('listitem').textContent).toContain('1 lemon');
+  });
+
+  it('initially shows a single equivalent when its dimension is not set to Recipe', () => {
+    const lemon: RecipeIngredient = {
+      ...ingredientRow('customary-equivalent-lemon', 'Lemon', 0, [amount('count', 1)]),
+      nutrition_equivalent: {
+        measurementType: 'count',
+        picklistValueId: null,
+        picklistValue: null,
+        volume: { amount: 1, unitCode: 'cup' },
+        weight: null,
+      },
+      density: null,
+    };
+
+    render(
+      <RecipeReaderProvider serves={2}>
+        <RecipeReader
+          defaultPresentation="standard"
+          ingredients={[lemon]}
+          recipeId="recipe-id"
+          serves={2}
+          steps={[]}
+          volumeSystem="us_customary"
+          weightSystem="metric"
+        />
+      </RecipeReaderProvider>,
+    );
+
+    expect(screen.getByRole('listitem').textContent).toContain('1 cup lemon');
+    expect(screen.getByRole('combobox', { name: 'Change Lemon volume unit' })).toBeDefined();
+  });
+
+  it('keeps a saved Things measurement under Recipe preference and restores it on Reset', () => {
+    const basil: RecipeIngredient = {
+      ...ingredientRow('recipe-things-basil', 'Basil', 0, [amount('informal', 1)]),
+      measurements: [
+        {
+          ...amount('informal', 1),
+          picklist_value_id: 'sprig-id',
+          picklist_value: 'sprig',
+        },
+      ],
+      nutrition_equivalent: {
+        measurementType: 'informal',
+        picklistValueId: 'sprig-id',
+        picklistValue: 'sprig',
+        volume: { amount: 1, unitCode: 'cup' },
+        weight: null,
+      },
+      density: null,
+    };
+
+    render(
+      <RecipeReaderProvider serves={2}>
+        <RecipeReader
+          defaultPresentation="standard"
+          ingredients={[basil]}
+          recipeId="recipe-id"
+          serves={2}
+          steps={[]}
+          volumeSystem="recipe"
+          weightSystem="metric"
+        />
+      </RecipeReaderProvider>,
+    );
+
+    expect(screen.getByRole('listitem').textContent).toContain('1 sprig of basil');
+    fireEvent.click(
+      screen.getByRole('combobox', {
+        name: 'Change Basil quantity measure (currently 1 sprig of)',
+      }),
+    );
+    fireEvent.click(screen.getByRole('option', { name: 'Units' }));
+    expect(screen.getByRole('listitem').textContent).toContain('1 cup basil');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Scale recipe' }));
+    fireEvent.change(screen.getByLabelText('To'), { target: { value: '4' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    expect(screen.getByRole('listitem').textContent).toContain('2 cups basil');
+    fireEvent.click(screen.getByRole('button', { name: 'Scale recipe' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+    expect(screen.getByRole('listitem').textContent).toContain('1 sprig of basil');
+    expect(basil.measurements[0]).toMatchObject({
+      measurement_type: 'informal',
+      amount_min: 1,
+      picklist_value: 'sprig',
+    });
   });
 
   it('uses concise Things labels in both equivalent picklists', () => {
@@ -1111,6 +1199,47 @@ describe('recipe reader measurement rules', () => {
     );
 
     expect(screen.getByRole('listitem').textContent?.replace(/\s+/gu, ' ').trim()).toBe('1 lemon');
+    expect(screen.queryByRole('combobox')).toBeNull();
+  });
+
+  it('preserves saved Things in a public reader without exposing private equivalents', () => {
+    const basil: RecipeIngredient = {
+      ...ingredientRow('public-basil', 'Basil', 0, [amount('informal', 1)]),
+      measurements: [
+        {
+          ...amount('informal', 1),
+          picklist_value_id: 'sprig-id',
+          picklist_value: 'sprig',
+        },
+      ],
+      nutrition_equivalent: {
+        measurementType: 'informal',
+        picklistValueId: 'sprig-id',
+        picklistValue: 'sprig',
+        volume: { amount: 1, unitCode: 'cup' },
+        weight: null,
+      },
+      density: null,
+    };
+
+    render(
+      <RecipeReaderProvider serves={1}>
+        <RecipeReader
+          defaultPresentation="standard"
+          ingredients={[basil]}
+          preserveStoredUnits
+          recipeId="public-recipe-id"
+          serves={1}
+          steps={[]}
+          volumeSystem="us_customary"
+          weightSystem="us_customary"
+        />
+      </RecipeReaderProvider>,
+    );
+
+    expect(screen.getByRole('listitem').textContent?.replace(/\s+/gu, ' ').trim()).toBe(
+      '1 sprig of basil',
+    );
     expect(screen.queryByRole('combobox')).toBeNull();
   });
 

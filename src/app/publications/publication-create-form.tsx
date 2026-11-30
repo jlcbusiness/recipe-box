@@ -1,16 +1,15 @@
 'use client';
 
-import { ImagePlus, X } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useActionState, useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { MAX_IMAGE_UPLOAD_BYTES } from '../../lib/media/rules';
 import { formatIsbnInput, normalizeIsbn } from '../../lib/publications/validation';
 import type { PublicationOption, TagOption } from '../../lib/recipes/data';
 import { uploadMediaFiles } from '../media/upload-files';
 import { TagMultiSelect } from '../tags/tag-controls';
 import { createPublication } from './actions';
+import { PublicationCoverDraftPicker } from './publication-cover-draft-picker';
 
 const publicationTypes = [
   ['book', 'Book'],
@@ -40,6 +39,7 @@ export function PublicationCreateForm({
   const [isbn, setIsbn] = useState('');
   const [isbnError, setIsbnError] = useState('');
   const [coverFile, setCoverFile] = useState<File | null>(null);
+  const [coverPreviewUrl, setCoverPreviewUrl] = useState('');
   const [createdPublication, setCreatedPublication] = useState<PublicationOption | null>(null);
   const [coverUploadPending, setCoverUploadPending] = useState(false);
   const [coverUploadStatus, setCoverUploadStatus] = useState('');
@@ -48,6 +48,17 @@ export function PublicationCreateForm({
   const handledId = useRef('');
   const finishedId = useRef('');
   const router = useRouter();
+
+  useEffect(() => {
+    if (!coverFile) {
+      setCoverPreviewUrl('');
+      return;
+    }
+
+    const previewUrl = URL.createObjectURL(coverFile);
+    setCoverPreviewUrl(previewUrl);
+    return () => URL.revokeObjectURL(previewUrl);
+  }, [coverFile]);
 
   const finishCreation = useCallback(
     (publication: PublicationOption) => {
@@ -101,14 +112,9 @@ export function PublicationCreateForm({
     }
   }, [actionState, coverFile, finishCreation, uploadCoverAndFinish]);
 
-  function selectCoverFile(file: File | null) {
+  function changeCoverFile(file: File | null) {
     setCoverUploadStatus('');
     setCoverUploadError('');
-    if (file && file.size > MAX_IMAGE_UPLOAD_BYTES) {
-      setCoverFile(null);
-      setCoverUploadError(`${file.name}: images must be 20 MiB or smaller.`);
-      return;
-    }
     setCoverFile(file);
   }
 
@@ -129,29 +135,39 @@ export function PublicationCreateForm({
         setIsbnError('');
       }}
     >
-      <fieldset className="publication-type-choice">
-        <legend>Publication type</legend>
-        <div>
-          {publicationTypes.map(([value, label]) => (
-            <label key={value}>
-              <input
-                checked={publicationType === value}
-                name="publication_type"
-                required
-                type="radio"
-                value={value}
-                onChange={() => {
-                  setPublicationType(value);
-                  if (value !== 'book') {
-                    setIsbn('');
-                  }
-                }}
-              />
-              <span>{label}</span>
-            </label>
-          ))}
-        </div>
-      </fieldset>
+      <div className="publication-create-type-row">
+        <fieldset className="publication-type-choice">
+          <legend>Publication type</legend>
+          <div>
+            {publicationTypes.map(([value, label]) => (
+              <label key={value}>
+                <input
+                  checked={publicationType === value}
+                  name="publication_type"
+                  required
+                  type="radio"
+                  value={value}
+                  onChange={() => {
+                    setPublicationType(value);
+                    if (value !== 'book') {
+                      setIsbn('');
+                    }
+                  }}
+                />
+                <span>{label}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <PublicationCoverDraftPicker
+          disabled={coverUploadPending}
+          file={coverFile}
+          onFileChange={changeCoverFile}
+          previewUrl={coverPreviewUrl}
+          publicationName={name}
+          publicationType={publicationType}
+        />
+      </div>
       <label className="publication-field publication-field-full-width" htmlFor="publication-name">
         <span>{publicationType === 'magazine' ? 'Magazine name' : 'Name'}</span>
         <input
@@ -247,33 +263,6 @@ export function PublicationCreateForm({
           />
         </label>
       )}
-      <div className="publication-cover-create">
-        <label className="publication-cover-create-picker">
-          <ImagePlus aria-hidden="true" size={18} />
-          <span>{coverFile?.name ?? 'Add cover image'}</span>
-          <input
-            accept="image/jpeg,.jpg,.jpeg,image/png,image/webp,image/heic,image/heif"
-            aria-label="Add publication cover image"
-            disabled={coverUploadPending}
-            onChange={(event) => {
-              selectCoverFile(event.currentTarget.files?.[0] ?? null);
-              event.currentTarget.value = '';
-            }}
-            type="file"
-          />
-        </label>
-        {coverFile && !coverUploadPending && (
-          <button
-            aria-label="Remove selected cover image"
-            className="publication-cover-create-remove"
-            onClick={() => selectCoverFile(null)}
-            title="Remove selected cover image"
-            type="button"
-          >
-            <X aria-hidden="true" size={16} />
-          </button>
-        )}
-      </div>
       <TagMultiSelect tags={tags} />
       {(isbnError || coverUploadError || actionState?.error) && (
         <p className="publication-form-error" role="alert">

@@ -236,6 +236,12 @@ describe('instruction mention rules', () => {
     expect(updateInstructionMarkdownFromEditor('', 'Stir in +photo37-240.', photos)).toBe(
       'Stir in +photo37-240.',
     );
+    expect(updateInstructionMarkdownFromEditor('', 'Stir in +photo37-w.', photos)).toBe(
+      'Stir in +photo37-w.',
+    );
+    expect(updateInstructionMarkdownFromEditor('', 'Stir in +photo37-left-left.', photos)).toBe(
+      'Stir in +photo37-left-left.',
+    );
     expect(updateInstructionMarkdownFromEditor('', 'Stir in +photo99.', photos)).toBe(
       'Stir in +photo99.',
     );
@@ -251,7 +257,10 @@ describe('instruction mention rules', () => {
     const photos = [{ id: photoId, reference_code: 37 }];
     expect(getInstructionEditorValue(`[[photo:${photoId}]]-240`, photos)).toBe('+photo37-w240');
     expect(updateInstructionMarkdownFromEditor('', '+photo37-w240-left', photos)).toBe(
-      `[[photo:${photoId}]]-left-w240`,
+      `[[photo:${photoId}]]-w240-left`,
+    );
+    expect(getInstructionEditorValue(`[[photo:${photoId}]]-w240-left`, photos)).toBe(
+      '+photo37-w240-left',
     );
   });
 
@@ -290,11 +299,23 @@ describe('instruction mention rules', () => {
       '+photo37-center-w240-steponly',
     );
     expect(updateInstructionMarkdownFromEditor('', '+photo37-w240-center-steponly', photos)).toBe(
-      `[[photo:${photoId}]]-center-w240-steponly`,
+      `[[photo:${photoId}]]-w240-center-steponly`,
     );
     expect(updateInstructionMarkdownFromEditor('', '+photo37-left-nowrap', photos)).toBe(
       `[[photo:${photoId}]]-left-nowrap`,
     );
+    const orderedMarker = updateInstructionMarkdownFromEditor(
+      '',
+      '+photo37-left-nowrap-w700',
+      photos,
+    );
+    expect(orderedMarker).toBe(`[[photo:${photoId}]]-left-nowrap-w700`);
+    expect(getInstructionEditorValue(orderedMarker, photos)).toBe('+photo37-left-nowrap-w700');
+    expect(parseInstructionPhotoModifiers('-left-nowrap-w700')).toEqual({
+      alignment: 'left',
+      width: 700,
+      noWrap: true,
+    });
     expect(unlinkInstructionPhoto(`[[photo:${photoId}]]-center-w240-steponly`, photoId)).toBe('');
   });
 

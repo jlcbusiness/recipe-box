@@ -15,7 +15,8 @@ export type EditorPicklistCategory =
   | 'cuisine'
   | 'equipment'
   | 'informal_unit'
-  | 'time_type';
+  | 'time_type'
+  | 'preparation';
 
 export type RecipePicklistCreateResult = {
   value?: RecipePicklistValue;
@@ -33,6 +34,7 @@ const categories = new Set([
   'informal_unit',
   'unmeasured_phrase',
   'time_type',
+  'preparation',
 ]);
 const editorCategories = new Set<EditorPicklistCategory>([
   'food_type',
@@ -41,6 +43,7 @@ const editorCategories = new Set<EditorPicklistCategory>([
   'equipment',
   'informal_unit',
   'time_type',
+  'preparation',
 ]);
 const actions = new Set(['add', 'rename', 'reorder', 'delete', 'merge']);
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;

@@ -127,6 +127,12 @@
   box-shadow: 0 16px 48px rgb(20 28 24 / 24%);
 }
 
+.recipe-photo-draft-dialog {
+  position: fixed;
+  margin: 0;
+  transform: translate(-50%, -50%);
+}
+
 .media-manager-dialog::backdrop {
   background: rgb(20 28 24 / 48%);
 }
@@ -328,6 +334,8 @@
   color: var(--leaf);
 }
 
+.publication-cover-draft-dialog .media-icon-action input,
+.recipe-photo-draft-dialog .recipe-photo-add-action input,
 .recipes-main .media-manager .media-icon-action input,
 .recipes-main .media-manager .recipe-photo-add-action input {
   position: absolute;
@@ -353,16 +361,6 @@
   margin: 14px 0 0;
   padding: 11px 11px 0 0;
   list-style: none;
-}
-
-.recipe-draft-photo-input {
-  position: absolute;
-  inset: 0 auto auto 0;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
 }
 
 .recipe-photo-draft-grid {

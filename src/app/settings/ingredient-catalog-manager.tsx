@@ -12,7 +12,7 @@ import {
   useState,
   useTransition,
 } from 'react';
-import { parseDecimalInput } from '../../lib/numeric-expression';
+import { parseDecimalOrFractionInput } from '../../lib/numeric-expression';
 import { type IngredientDensity, resolveMeasureEquivalent } from '../../lib/recipes/density-rules';
 import { volumeUnits, weightUnits } from '../../lib/recipes/measurement-rules';
 import type { NutritionEquivalent, NutritionProfile } from '../../lib/recipes/nutrition-rules';
@@ -101,7 +101,7 @@ function IngredientEquivalentPane({
   const hasLegacyPair = Boolean(density && equivalent?.volume && equivalent.weight);
   const selectedThing = thingOptions.find((option) => option.id === picklistValueId);
   const sourceAmount = sourceDimension === 'volume' ? volumeAmount : weightAmount;
-  const parsedSourceAmount = parseDecimalInput(sourceAmount);
+  const parsedSourceAmount = parseDecimalOrFractionInput(sourceAmount);
   const hasValidSourceAmount = parsedSourceAmount !== null && parsedSourceAmount > 0;
   const resolvedEquivalent =
     density && sourceDimension && hasValidSourceAmount
@@ -168,8 +168,8 @@ function IngredientEquivalentPane({
       setError('Choose which existing equivalent to keep as the source before saving.');
       return;
     }
-    const parsedVolume = parseDecimalInput(volumeAmount);
-    const parsedWeight = parseDecimalInput(weightAmount);
+    const parsedVolume = parseDecimalOrFractionInput(volumeAmount);
+    const parsedWeight = parseDecimalOrFractionInput(weightAmount);
     const enteredVolume =
       volumeAmount.trim() && parsedVolume !== null
         ? { amount: parsedVolume, unitCode: volumeUnitCode }
@@ -249,7 +249,7 @@ function IngredientEquivalentPane({
             value={amount}
             onChange={(event) => updateAmount(dimension, event.currentTarget.value)}
             onBlur={() => {
-              const normalized = parseDecimalInput(amount);
+              const normalized = parseDecimalOrFractionInput(amount);
               if (normalized !== null) {
                 updateAmount(dimension, String(normalized));
               }

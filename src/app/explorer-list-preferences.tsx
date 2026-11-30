@@ -207,6 +207,9 @@ export function ExplorerListPreferences({
       if (width !== undefined) {
         return `${Math.min(maxWidth, Math.max(minWidth, width))}px`;
       }
+      if (context === 'recipes-find') {
+        return `${minWidth}px`;
+      }
       if (key === 'score' || key === 'starred' || key === 'hearted') {
         return `${minWidth}px`;
       }

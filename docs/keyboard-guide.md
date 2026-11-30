@@ -48,7 +48,8 @@ Control key.
 - Add `-left` or `-center` to choose alignment. Add `-steponly` to keep text from later instruction steps below
   the photo.
 - Add `-nowrap` to put the photo on its own line so prose does not flow beside it. `-steponly` and `-nowrap` cannot be combined.
-- Photo modifiers can be entered in any order. `-left` and `-center` cannot be combined.
+- Photo modifiers can be entered in any order, and the editor preserves their entered order through save and reopen.
+  `-left` and `-center` cannot be combined.
 - Use `F!400` or `C!200` for temperatures, `!medium low!` for stove heat, and `=10 minutes=` for a duration.
 - In instruction text, type `#` and choose a suggestion to link an ingredient. In Pairs With, choose a recipe
   suggestion to create a recipe link; ordinary text remains unlinked.

@@ -118,13 +118,50 @@ test('Measure equivalents derive the other dimension from trusted density @e2e @
     await calculator.click();
     await expect(dialog.getByRole('tooltip')).toBeVisible();
 
-    await volumeAmount.fill('');
-    await expect(weightAmount).toHaveValue('');
-    await expect(weightAmount).not.toHaveAttribute('readonly');
-    await weightAmount.fill('30');
-    await expect(volumeAmount).toHaveValue('0.25');
-    await expect(volumeAmount).toHaveAttribute('readonly');
+    await volumeAmount.fill('1/0');
     await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(dialog).toBeVisible();
+    await expect(volumeAmount).toHaveValue('1/0');
+    await expect(dialog.getByRole('alert')).toHaveText(
+      'Enter at least one positive average volume or weight, and choose a Thing when needed.',
+    );
+    const invalidSaveResponse = await request.get(
+      `${config.apiUrl}/rest/v1/ingredient_measure_equivalents?select=ingredient_id&ingredient_id=eq.${ingredient.id}`,
+      { headers },
+    );
+    expect(invalidSaveResponse.ok(), await invalidSaveResponse.text()).toBeTruthy();
+    expect(await invalidSaveResponse.json()).toEqual([]);
+
+    await volumeAmount.fill('1/2');
+    await expect(weightAmount).toHaveValue('60');
+    await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(section.getByText('Measure equivalent saved.', { exact: true })).toBeVisible();
+
+    await section.getByRole('button', { name: `Measure equivalent for ${ingredientName}` }).click();
+    const fractionDialog = page.locator('dialog').filter({ hasText: 'Average measures' });
+    const fractionVolumeAmount = fractionDialog.getByLabel('Average volume amount');
+    const fractionWeightAmount = fractionDialog.getByLabel('Average weight amount');
+    await expect(fractionVolumeAmount).toHaveValue('0.5');
+    await expect(fractionWeightAmount).toHaveValue('60');
+    await fractionVolumeAmount.fill('1 1/2');
+    await expect(fractionWeightAmount).toHaveValue('180');
+    await fractionDialog.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(section.getByText('Measure equivalent saved.', { exact: true })).toBeVisible();
+
+    await section.getByRole('button', { name: `Measure equivalent for ${ingredientName}` }).click();
+    const mixedFractionDialog = page.locator('dialog').filter({ hasText: 'Average measures' });
+    const mixedVolumeAmount = mixedFractionDialog.getByLabel('Average volume amount');
+    const mixedWeightAmount = mixedFractionDialog.getByLabel('Average weight amount');
+    await expect(mixedVolumeAmount).toHaveValue('1.5');
+    await expect(mixedWeightAmount).toHaveValue('180');
+
+    await mixedVolumeAmount.fill('');
+    await expect(mixedWeightAmount).toHaveValue('');
+    await expect(mixedWeightAmount).not.toHaveAttribute('readonly');
+    await mixedWeightAmount.fill('30');
+    await expect(mixedVolumeAmount).toHaveValue('0.25');
+    await expect(mixedVolumeAmount).toHaveAttribute('readonly');
+    await mixedFractionDialog.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(section.getByText('Measure equivalent saved.', { exact: true })).toBeVisible();
 
     await section.getByRole('button', { name: `Measure equivalent for ${ingredientName}` }).click();
@@ -173,7 +210,7 @@ test('Measure equivalents derive the other dimension from trusted density @e2e @
       historyAfter.filter(({ event_type }) => event_type === 'ingredient.measure_equivalent_set'),
     ).toHaveLength(
       historySnapshot.filter(({ event_type }) => event_type === 'ingredient.measure_equivalent_set')
-        .length + 1,
+        .length + 3,
     );
 
     const ingredientRowId = randomUUID();
@@ -289,6 +326,207 @@ test('Measure equivalents derive the other dimension from trusted density @e2e @
       () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
     );
     expect(hasHorizontalOverflow).toBe(false);
+  } finally {
+    await deleteTestUser(request, user);
+  }
+});
+
+test('Recipe preference keeps saved Things until switched and Reset @e2e @measurements', async ({
+  page,
+  request,
+}) => {
+  const user = await createTestUser(request);
+  const config = await getLocalSupabaseConfig();
+  const headers = {
+    apikey: config.anonKey,
+    Authorization: `Bearer ${user.accessToken}`,
+  };
+  const ingredientName = `Recipe preference basil ${randomUUID()}`;
+  const ingredientSetId = randomUUID();
+  const recipeIngredientId = randomUUID();
+
+  try {
+    const picklistsResponse = await request.get(
+      `${config.apiUrl}/rest/v1/recipe_picklist_values?select=id,value,display_value&account_id=eq.${user.id}&category=eq.informal_unit&value=eq.Bunch`,
+      { headers },
+    );
+    expect(picklistsResponse.ok(), await picklistsResponse.text()).toBeTruthy();
+    const [bunch] = (await picklistsResponse.json()) as {
+      id: string;
+      value: string;
+      display_value: string;
+    }[];
+    expect(bunch?.id).toBeTruthy();
+
+    const revisionResponse = await request.get(
+      `${config.apiUrl}/rest/v1/ingredient_catalog_revisions?select=revision&account_id=eq.${user.id}`,
+      { headers },
+    );
+    expect(revisionResponse.ok(), await revisionResponse.text()).toBeTruthy();
+    const [catalogRevision] = (await revisionResponse.json()) as { revision: number }[];
+    expect(catalogRevision?.revision).toBeTruthy();
+
+    const addIngredient = await request.post(
+      `${config.apiUrl}/rest/v1/rpc/manage_ingredient_catalog`,
+      {
+        headers,
+        data: {
+          p_action: 'add',
+          p_expected_revision: catalogRevision.revision,
+          p_name: ingredientName,
+        },
+      },
+    );
+    expect(addIngredient.ok(), await addIngredient.text()).toBeTruthy();
+    const ingredientRevision = (await addIngredient.json()) as number;
+
+    const ingredientResponse = await request.get(
+      `${config.apiUrl}/rest/v1/ingredients?select=id,name&account_id=eq.${user.id}`,
+      { headers },
+    );
+    expect(ingredientResponse.ok(), await ingredientResponse.text()).toBeTruthy();
+    const ingredients = (await ingredientResponse.json()) as { id: string; name: string }[];
+    const ingredient = ingredients.find(
+      ({ name }) => name.toLocaleLowerCase() === ingredientName.toLocaleLowerCase(),
+    );
+    if (!ingredient?.id) {
+      throw new Error('Expected the new ingredient to be returned.');
+    }
+
+    const equivalentResponse = await request.post(
+      `${config.apiUrl}/rest/v1/rpc/manage_ingredient_nutrition`,
+      {
+        headers,
+        data: {
+          p_action: 'equivalent_set',
+          p_expected_revision: ingredientRevision,
+          p_ingredient_id: ingredient.id,
+          p_profile: null,
+          p_equivalent: {
+            measurementType: 'informal',
+            picklistValueId: bunch.id,
+            picklistValue: bunch.display_value,
+            volume: { amount: 1, unitCode: 'cup' },
+            weight: null,
+          },
+        },
+      },
+    );
+    expect(equivalentResponse.ok(), await equivalentResponse.text()).toBeTruthy();
+
+    const preferenceResponse = await request.post(
+      `${config.apiUrl}/rest/v1/rpc/update_account_unit_preferences`,
+      {
+        headers,
+        data: { p_volume_system: 'recipe', p_weight_system: 'recipe' },
+      },
+    );
+    expect(preferenceResponse.ok(), await preferenceResponse.text()).toBeTruthy();
+
+    const saveRecipe = await request.post(
+      `${config.apiUrl}/rest/v1/rpc/save_recipe_with_time_entries`,
+      {
+        headers,
+        data: {
+          p_recipe_id: null,
+          p_expected_version: null,
+          p_name: 'Saved Things under Recipe preference',
+          p_food_type_id: null,
+          p_state: 'want_to_try',
+          p_verdict_id: null,
+          p_enthusiasm_id: null,
+          p_occasion_details: null,
+          p_reason: null,
+          p_serves: 1,
+          p_notes_markdown: '',
+          p_meal_type_ids: [],
+          p_cuisine_ids: [],
+          p_equipment_ids: [],
+          p_ingredient_rows: [
+            {
+              recipe_ingredient_id: recipeIngredientId,
+              ingredient_set_id: ingredientSetId,
+              ingredient_id: ingredient.id,
+              ingredient_name: null,
+              is_main: true,
+              detail: '',
+              preparation: '',
+              portion_one_ratio: null,
+              size_value: null,
+              size_unit: null,
+              measurements: [
+                {
+                  measurement_type: 'informal',
+                  amount_min: 1,
+                  amount_max: null,
+                  unit_code: null,
+                  picklist_value_id: bunch.id,
+                },
+              ],
+            },
+          ],
+          p_instruction_steps: [],
+          p_publication_id: null,
+          p_publication_page: null,
+          p_recipe_url: null,
+          p_recipe_relationships: { site_listing: null, pairings: [], references: [] },
+          p_tag_ids: [],
+          p_ingredient_sets: [{ id: ingredientSetId, label: 'Main', position: 0 }],
+          p_score: null,
+          p_makes_quantity: null,
+          p_makes_thing: null,
+          p_nutrition_overrides: {},
+          p_time_entries: [],
+        },
+      },
+    );
+    expect(saveRecipe.ok(), await saveRecipe.text()).toBeTruthy();
+    const [savedRecipe] = (await saveRecipe.json()) as { id: string }[];
+    expect(savedRecipe?.id).toBeTruthy();
+
+    await signIn(page, user.email, user.password);
+    await page.goto(`/recipes/${savedRecipe.id}`);
+    const recipeIngredient = page
+      .locator('.recipe-ingredient-list li, .recipe-ingredient-first-table tbody tr')
+      .filter({ hasText: ingredientName })
+      .first();
+    await expect(recipeIngredient).toContainText('1 bunch');
+    const quantityPicker = page.getByRole('combobox', {
+      name: /quantity measure \(currently 1 bunch/,
+    });
+    await expect(quantityPicker).toBeVisible();
+    await quantityPicker.click();
+    await page.getByRole('option', { name: 'Units', exact: true }).click();
+    await expect(recipeIngredient).toContainText('1 cup');
+
+    await page.getByRole('button', { name: 'Scale recipe' }).click();
+    await page.getByRole('textbox', { name: 'To' }).fill('2');
+    await page.getByRole('button', { name: 'Submit' }).click();
+    await expect(recipeIngredient).toContainText('2 cups');
+    await page.getByRole('button', { name: 'Scale recipe' }).click();
+    await page.getByRole('button', { name: 'Reset' }).click();
+    await expect(recipeIngredient).toContainText('1 bunch');
+
+    const savedIngredientResponse = await request.get(
+      `${config.apiUrl}/rest/v1/recipe_ingredients?select=id&recipe_id=eq.${savedRecipe.id}`,
+      { headers },
+    );
+    expect(savedIngredientResponse.ok(), await savedIngredientResponse.text()).toBeTruthy();
+    const [savedIngredient] = (await savedIngredientResponse.json()) as { id: string }[];
+    expect(savedIngredient?.id).toBeTruthy();
+    const savedMeasurementResponse = await request.get(
+      `${config.apiUrl}/rest/v1/recipe_ingredient_measurements?select=measurement_type,amount_min,amount_max,picklist_value_id&recipe_ingredient_id=eq.${savedIngredient.id}`,
+      { headers },
+    );
+    expect(savedMeasurementResponse.ok(), await savedMeasurementResponse.text()).toBeTruthy();
+    expect(await savedMeasurementResponse.json()).toEqual([
+      {
+        measurement_type: 'informal',
+        amount_min: 1,
+        amount_max: null,
+        picklist_value_id: bunch.id,
+      },
+    ]);
   } finally {
     await deleteTestUser(request, user);
   }

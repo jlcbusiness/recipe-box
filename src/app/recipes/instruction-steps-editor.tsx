@@ -245,32 +245,11 @@ export function InstructionStepsEditor({
     if (range && step) {
       const editorValue = getInstructionEditorValue(step.markdown, photos);
       if (editorValue.slice(range.start, range.end) === '+p') {
-        const markdown = replaceInstructionEditorRange(
-          step.markdown,
-          range.start,
-          range.end,
-          '',
-          photos,
-        );
-        if (newStepIds.current.has(stepId) && !markdown.trim()) {
-          newStepIds.current.delete(stepId);
-          editingSnapshot.current = null;
-          pendingFocus.current = {
-            stepId: placeholder.id,
-            selectionStart: 0,
-            selectionEnd: 0,
-          };
-          onChange(stepsRef.current.filter((item) => item.id !== stepId));
-        } else {
-          onChange(
-            stepsRef.current.map((item) => (item.id === stepId ? { ...item, markdown } : item)),
-          );
-          pendingFocus.current = {
-            stepId,
-            selectionStart: range.start,
-            selectionEnd: range.start,
-          };
-        }
+        pendingFocus.current = {
+          stepId,
+          selectionStart: range.end,
+          selectionEnd: range.end,
+        };
       } else {
         pendingFocus.current = {
           stepId,

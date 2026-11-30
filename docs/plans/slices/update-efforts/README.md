@@ -30,7 +30,7 @@ while retaining the existing single-image viewer without gallery navigation.
 
 ### Phase 0: Repair existing editor workflows
 
-- **DLC 25 (implementation delivered):** [Recipe editor entry and picklist behavior](dlc-25-recipe-editor-entry-and-picklist-behavior.md)
+- **DLC 25 (implementation delivered):** [Recipe editor entry and picklist behavior](dlc-00-recipe-editor-entry-and-picklist-behavior.md)
 
 ### Phase 1: Navigation and authoring foundations
 

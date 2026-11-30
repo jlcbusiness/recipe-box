@@ -286,7 +286,9 @@ test('offline snapshots omit decorative instruction photo URLs @e2e', async ({ p
     await page.getByLabel('Name').fill(recipeName);
     await page.getByLabel('Pre-recipe Prep', { exact: true }).fill('Defrost overnight.');
     await page.getByPlaceholder('Add instruction…').fill('Stir until glossy.');
-    await page.getByLabel('Choose recipe photos').setInputFiles({
+    await page.getByRole('button', { name: 'Manage recipe photos' }).click();
+    const photoDialog = page.getByRole('dialog', { name: 'Manage recipe photos' });
+    await photoDialog.getByLabel('Choose recipe photos').setInputFiles({
       name: 'offline-instruction-photo.png',
       mimeType: 'image/png',
       buffer: await sharp({
@@ -300,6 +302,7 @@ test('offline snapshots omit decorative instruction photo URLs @e2e', async ({ p
         .png()
         .toBuffer(),
     });
+    await photoDialog.getByRole('button', { name: 'Done', exact: true }).click();
     await page.getByRole('button', { name: 'Save recipe' }).click();
     await expect(page.getByRole('heading', { name: recipeName })).toBeVisible();
     await expect(page.locator('.recipe-prep-ahead-callout')).toContainText('Defrost overnight.');

@@ -186,7 +186,7 @@ Count-or-Things average-measure equivalents, recipe-specific field overrides,
 and per-serving recipe estimates. Recipe-level manual values are stored as
 whole-recipe totals. Public and print views may show recipe-level estimates,
 but never expose the ingredient Settings profiles or equivalents. See the
-[DLC 12 brief](slices/dlc/dlc-12-recipe-nutrition.md).
+[DLC 12 brief](slices/update-efforts/dlc-12-recipe-nutrition.md).
 
 Settings holds independent defaults for volume and weight. Each can be US
 customary, Metric, or Recipe. Recipe keeps each measurement in its saved unit
@@ -305,8 +305,10 @@ all-rules-AND filters remain available for on-the-fly lookup. See
 Full-text search covers names, notes, ingredients, instructions, publications,
 and authors.
 
-Settings manages ingredients, tags, food types, meal types, cuisines, equipment, verdicts,
-enthusiasm, informal units, unmeasured phrases, and other picklists.
+Settings manages ingredients, tags, Preparation, food types, meal types,
+cuisines, equipment, verdicts, enthusiasm, informal units, unmeasured phrases,
+and other picklists. Preparation remains text on recipe ingredient rows while
+its account-managed catalog supplies editor suggestions.
 See [comprehensive-reference.md § 8](comprehensive-reference/05-settings-and-taxonomies.md#8-settings-taxonomies-and-picklists).
 Values can be
 added, modified, deleted, or merged. Deleting an in-use value requires choosing
@@ -421,7 +423,7 @@ See [comprehensive-reference.md § 15](comprehensive-reference/00-foundations-an
 - URL, text, photo, and OCR import.
 - Ingredient aliases and normalization.
 - Diet, allergen, and substitution features. User-entered nutrition estimates
-  are defined by [DLC 12](slices/dlc/dlc-12-recipe-nutrition.md); automatic
+  are defined by [DLC 12](slices/update-efforts/dlc-12-recipe-nutrition.md); automatic
   external nutrition lookup remains excluded.
 - Full cooking history, favorites, and per-cook notes; the Made count and
   latest timestamp do not create a date-by-date cooking journal.

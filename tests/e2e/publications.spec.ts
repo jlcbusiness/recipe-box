@@ -141,6 +141,240 @@ test('Site publication covers stay circular on the detail page @e2e', async ({ p
   }
 });
 
+test('publication creation stages clipboard covers until Save @e2e @a11y', async ({
+  page,
+  request,
+}, testInfo) => {
+  test.setTimeout(60_000);
+  const user = await createTestUser(request);
+  const { apiUrl, anonKey } = await getLocalSupabaseConfig();
+  const publicationName = `Pasted cover book ${randomUUID()}`;
+  const canceledPublicationName = `Canceled pasted cover ${randomUUID()}`;
+  const initialCover = await sharp({
+    create: { width: 40, height: 48, channels: 3, background: '#bfd8ab' },
+  })
+    .png()
+    .toBuffer();
+  const pastedCover = await sharp({
+    create: { width: 48, height: 64, channels: 3, background: '#d8ab8b' },
+  })
+    .png()
+    .toBuffer();
+
+  const dispatchTextPaste = async (target: import('@playwright/test').Locator) =>
+    target.evaluate((element) => {
+      const clipboardData = new DataTransfer();
+      clipboardData.setData('text/plain', 'not an image');
+      const event = new ClipboardEvent('paste', {
+        bubbles: true,
+        cancelable: true,
+        clipboardData,
+      });
+      element.dispatchEvent(event);
+      return event.defaultPrevented;
+    });
+  const dispatchImagePaste = async (
+    target: import('@playwright/test').Locator,
+    fileName: string,
+    type: string,
+    image: Buffer,
+  ) =>
+    target.evaluate(
+      (element, payload) => {
+        const clipboardData = new DataTransfer();
+        clipboardData.items.add(
+          new File([new Uint8Array(payload.bytes)], payload.fileName, { type: payload.type }),
+        );
+        const event = new ClipboardEvent('paste', {
+          bubbles: true,
+          cancelable: true,
+          clipboardData,
+        });
+        element.dispatchEvent(event);
+        return event.defaultPrevented;
+      },
+      { fileName, type, bytes: Array.from(image) },
+    );
+  const pasteSupportedCover = async (target: import('@playwright/test').Locator, image: Buffer) => {
+    const wasPrevented = await dispatchImagePaste(target, 'pasted-image-1.png', 'image/png', image);
+    expect(wasPrevented).toBe(true);
+  };
+
+  try {
+    await signIn(page, user.email, user.password);
+    await page.getByRole('link', { name: 'Add publication' }).click();
+    await expect(page.getByRole('heading', { name: 'Add publication' })).toBeVisible();
+    await page.getByRole('radio', { name: 'Book' }).check();
+    await page.getByLabel('Name').fill(publicationName);
+    const form = page.locator('form.publication-form');
+    const typeGroup = form.getByRole('group', { name: 'Publication type' });
+    const coverTrigger = form.getByRole('button', {
+      name: 'Manage publication cover',
+      exact: true,
+    });
+    const coverPane = page.getByRole('dialog', { name: 'Manage publication cover' });
+    const originalViewport = page.viewportSize() ?? { width: 1280, height: 800 };
+    for (const width of new Set([originalViewport.width, 390, 320])) {
+      await page.setViewportSize({ width, height: originalViewport.height });
+      const typeBounds = await typeGroup.boundingBox();
+      const coverBounds = await coverTrigger.boundingBox();
+      const formBounds = await form.boundingBox();
+      if (!typeBounds || !coverBounds || !formBounds) {
+        throw new Error('Expected the publication type and cover controls to be measurable.');
+      }
+      expect(coverBounds.x).toBeGreaterThan(typeBounds.x);
+      expect(Math.abs(coverBounds.y - typeBounds.y)).toBeLessThanOrEqual(1);
+      expect(
+        Math.abs(coverBounds.x + coverBounds.width - (formBounds.x + formBounds.width)),
+      ).toBeLessThanOrEqual(1);
+      await expectNoHorizontalOverflow(page);
+    }
+    await page.setViewportSize(originalViewport);
+    await expect(coverTrigger).toBeVisible();
+    await coverTrigger.click();
+    await expect(coverPane).toBeVisible();
+    const pasteArea = coverPane.getByRole('textbox', {
+      name: 'Paste an image here',
+    });
+    await expect(pasteArea).toBeVisible();
+    await expect(pasteArea).toHaveAttribute(
+      'placeholder',
+      'Paste an image: press Ctrl+V or Command+V, or tap and hold here and choose Paste.',
+    );
+    await expect(
+      coverPane.getByRole('button', {
+        name: 'Paste image from clipboard',
+        exact: true,
+      }),
+    ).toHaveCount(0);
+    await expectNoHorizontalOverflow(page);
+
+    const textPasteWasPrevented = await dispatchTextPaste(coverPane);
+    expect(textPasteWasPrevented).toBe(true);
+    await expect(coverPane.getByRole('alert')).toContainText('does not contain an image');
+    await expect(coverPane.getByRole('button', { name: 'Remove cover image' })).toHaveCount(0);
+
+    await coverPane.getByLabel('Choose cover image').setInputFiles({
+      name: 'initial-cover.png',
+      mimeType: 'image/png',
+      buffer: initialCover,
+    });
+    const coverFileLabel = coverPane.locator('.publication-cover-draft-file-name');
+    await expect(coverFileLabel).toHaveText('initial-cover.png');
+    await expect(coverPane.getByRole('button', { name: 'Remove cover image' })).toBeVisible();
+
+    const unsupportedImageWasPrevented = await dispatchImagePaste(
+      coverPane,
+      'unsupported.gif',
+      'image/gif',
+      Buffer.from('unsupported image'),
+    );
+    expect(unsupportedImageWasPrevented).toBe(true);
+    await expect(coverPane.getByRole('alert')).toContainText(
+      'choose a JPEG, PNG, WebP, or HEIC image',
+    );
+    await expect(coverFileLabel).toHaveText('initial-cover.png');
+    await coverPane.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await coverTrigger.click();
+    await expect(coverPane).toBeVisible();
+    await expect(coverPane.getByRole('button', { name: 'Remove cover image' })).toHaveCount(0);
+    await expect(coverFileLabel).toHaveText('No cover image selected');
+    await coverPane.getByLabel('Choose cover image').setInputFiles({
+      name: 'initial-cover.png',
+      mimeType: 'image/png',
+      buffer: initialCover,
+    });
+
+    await pasteSupportedCover(coverPane, pastedCover);
+    await expect(coverFileLabel).toHaveText('pasted-image-1.png');
+    await expect(coverPane.getByRole('alert')).toHaveCount(0);
+    await coverPane.getByRole('button', { name: 'Done', exact: true }).click();
+    let simulateUploadFailure = true;
+    await page.route('**/api/media/uploads', async (route) => {
+      if (!simulateUploadFailure) {
+        await route.continue();
+        return;
+      }
+      simulateUploadFailure = false;
+      await route.fulfill({
+        status: 500,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: 'Simulated upload failure.' }),
+      });
+    });
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(form.getByRole('alert')).toContainText('Simulated upload failure.');
+    await expect(page.getByRole('button', { name: 'Retry cover upload' })).toBeVisible();
+    await coverTrigger.click();
+    await expect(coverPane).toBeVisible();
+    await expect(coverFileLabel).toHaveText('pasted-image-1.png');
+    const stagedDoneButton = coverPane.getByRole('button', { name: 'Done', exact: true });
+    const stagedDoneBounds = await stagedDoneButton.boundingBox();
+    const coverPaneBounds = await coverPane.boundingBox();
+    expect(stagedDoneBounds).not.toBeNull();
+    expect(coverPaneBounds).not.toBeNull();
+    expect(coverPaneBounds?.x ?? -1).toBeGreaterThanOrEqual(0);
+    expect((coverPaneBounds?.x ?? 0) + (coverPaneBounds?.width ?? 0)).toBeLessThanOrEqual(
+      page.viewportSize()?.width ?? 1280,
+    );
+    expect(coverPaneBounds?.y ?? -1).toBeGreaterThanOrEqual(0);
+    expect((coverPaneBounds?.y ?? 0) + (coverPaneBounds?.height ?? 0)).toBeLessThanOrEqual(
+      page.viewportSize()?.height ?? 800,
+    );
+    expect(stagedDoneBounds?.x ?? -1).toBeGreaterThanOrEqual(0);
+    expect((stagedDoneBounds?.x ?? 0) + (stagedDoneBounds?.width ?? 0)).toBeLessThanOrEqual(
+      page.viewportSize()?.width ?? 1280,
+    );
+    await stagedDoneButton.click();
+    const retryButton = page.getByRole('button', { name: 'Retry cover upload' });
+    if (testInfo.project.name === 'Fold 6') {
+      await retryButton.focus();
+      await retryButton.press('Enter');
+    } else {
+      await retryButton.click();
+    }
+    await expect(page.getByRole('heading', { name: publicationName })).toBeVisible();
+    await page.unroute('**/api/media/uploads');
+    const publicationId = new URL(page.url()).pathname.split('/').at(-1);
+    if (!publicationId) {
+      throw new Error('The saved publication URL must include its ID.');
+    }
+    const savedCoverUrl = new URL(`${apiUrl}/rest/v1/media_assets`);
+    savedCoverUrl.searchParams.set('select', 'id');
+    savedCoverUrl.searchParams.set('publication_id', `eq.${publicationId}`);
+    savedCoverUrl.searchParams.set('asset_type', 'eq.publication_cover');
+    savedCoverUrl.searchParams.set('status', 'eq.ready');
+    const savedCoverResponse = await request.get(savedCoverUrl.toString(), {
+      headers: { apikey: anonKey, Authorization: `Bearer ${user.accessToken}` },
+    });
+    expect(savedCoverResponse.ok(), await savedCoverResponse.text()).toBeTruthy();
+    expect(await savedCoverResponse.json()).toHaveLength(1);
+
+    await page.goto('/publications');
+    await expect(page.getByRole('heading', { name: 'Library' })).toBeVisible();
+    await page.getByRole('link', { name: 'Add publication' }).click();
+    await expect(page.getByRole('heading', { name: 'Add publication' })).toBeVisible();
+    await page.getByLabel('Name').fill(canceledPublicationName);
+    await coverTrigger.click();
+    const canceledCoverPane = page.getByRole('dialog', { name: 'Manage publication cover' });
+    await expect(canceledCoverPane).toBeVisible();
+    await pasteSupportedCover(canceledCoverPane, pastedCover);
+    await canceledCoverPane.getByRole('button', { name: 'Done', exact: true }).click();
+    await page.getByRole('link', { name: 'Cancel', exact: true }).click();
+    await expect(page).toHaveURL(/\/publications$/);
+    const canceledPublicationUrl = new URL(`${apiUrl}/rest/v1/publications`);
+    canceledPublicationUrl.searchParams.set('select', 'id');
+    canceledPublicationUrl.searchParams.set('name', `eq.${canceledPublicationName}`);
+    const canceledPublicationResponse = await request.get(canceledPublicationUrl.toString(), {
+      headers: { apikey: anonKey, Authorization: `Bearer ${user.accessToken}` },
+    });
+    expect(canceledPublicationResponse.ok(), await canceledPublicationResponse.text()).toBeTruthy();
+    expect(await canceledPublicationResponse.json()).toEqual([]);
+  } finally {
+    await deleteTestUser(request, user);
+  }
+});
+
 test('publication actions stay compact and share a keyboard-operable transfer menu @e2e', async ({
   page,
   request,

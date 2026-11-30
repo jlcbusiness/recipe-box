@@ -20,13 +20,13 @@ This inventory consolidates work explicitly deferred by the 36 slice briefs (Sli
 - Introduce a dedicated Yield/Servings model beyond the numeric `serves` value used for scaling. ([Slice 4](../slices/build/4-recipe-card-basics.md), [Slice 13](../slices/build/13-scaling-and-unit-conversion.md))
 - Extend density support with multiple or context-dependent profiles per ingredient, temperature/pressure/packing corrections, derivation for Count/Things/Feel, automatic updates to saved recipe quantities when density changes, and density-derived conversion on public or printed recipes. ([Slice 15](../slices/build/15-trusted-density.md))
 - Build a full-screen or navigation-replacing cooking experience beyond the current temporary reader mode. ([Slice 16](../slices/build/16-cooking-views.md))
-- Add a full-screen image gallery/lightbox, video, and animated-image support. Reversible image framing is delivered separately in [DLC 06](../slices/dlc/dlc-06-image-framing-and-gallery.md); navigable gallery behavior remains deferred. ([Slice 12](../slices/build/12-images.md))
+- Add a full-screen image gallery/lightbox, video, and animated-image support. Reversible image framing is delivered separately in [DLC 06](../slices/update-efforts/dlc-06-image-framing-and-gallery.md); navigable gallery behavior remains deferred. ([Slice 12](../slices/build/12-images.md))
 - Add instruction-step sorting controls beyond manual reordering. ([Slices 7](../slices/build/7-instructions-and-mentions.md), [7.5](../slices/build/7.5-reorder-interaction-polish.md))
 - Add configurable Trash retention periods. ([Slices 8](../slices/build/8-trash-restore-and-print.md), [10B](../slices/build/10b-publication-deletion-and-restore.md))
 - Implement application-generated PDF export beyond browser-native Print-to-PDF. ([Slices 8](../slices/build/8-trash-restore-and-print.md), [20](../slices/build/20-export.md))
 - Revisit ingredient-set and instruction-group organization so matching recipe
   sections can be arranged and presented independently. This remains an
-  unscheduled candidate; the [DLC 27 brief](../slices/dlc/dlc-27-ingredient-instruction-groups.md)
+  unscheduled candidate; the [DLC 27 brief](../slices/update-efforts/dlc-27-ingredient-instruction-groups.md)
   records the decisions required before implementation.
 - Revisit these recipe-editor and mobile-detail polish ideas from
   [dlc2.md](dlc2.md): a Custom option with a standard 16-million-color picker

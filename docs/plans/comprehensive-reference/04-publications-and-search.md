@@ -55,7 +55,19 @@ Publication creation follows the same content-sized form logic as recipe
 metadata: Name and URL fields take a full row; Author, Edition, ISBN, and
 Magazine title fields have widths appropriate to their expected content and wrap as a
 group when space is limited. Type choices use a labeled segmented control with
-an accessible native-radio affordance rather than visible radio dots.
+an accessible native-radio affordance rather than visible radio dots. A
+cover-shaped image control sits at the upper right of the Publication type row.
+Clicking it opens the **Manage publication cover** pane, where the person can
+choose one image from the device, paste an image, or remove the selected draft.
+The pane handles Ctrl+V/Command+V image paste and includes a labeled paste area
+for tapping and holding to choose Paste on mobile; it has no clipboard-paste
+button. The pane's Done action stages its selection in the creation form; only
+the form's Save uploads the cover.
+Cancel in the pane restores the cover draft that was present when it opened.
+Unsupported or unavailable clipboard data and upload failures show visible
+feedback without discarding a valid selection; text-only paste is not
+intercepted, and device selection remains available as a fallback. Canceling
+the creation form does not create a publication or upload its staged cover.
 
 Existing Books, Magazine titles, and Sites can be edited in place from their
 detail page. The detail page shows a static cover and places Edit at the left

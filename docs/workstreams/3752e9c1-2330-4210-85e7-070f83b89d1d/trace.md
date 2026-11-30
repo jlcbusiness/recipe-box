@@ -12,7 +12,7 @@
   The first refused the connection; the second showed only the offline recipe
   list, so no signed-in detail rendering was available.
 - Created this session's checklist/current-work/trace records and updated
-  `docs/plans/slices/dlc/dlc-49-made-counter.md` with a proposed contract,
+  `docs/plans/slices/update-efforts/dlc-49-made-counter.md` with a proposed contract,
   testable acceptance criteria, and decisions awaiting user review. No
   production code or canonical product contract was changed.
 - Last recorded action: updated the DLC 49 draft brief and continuity records

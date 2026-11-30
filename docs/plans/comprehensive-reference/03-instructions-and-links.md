@@ -66,17 +66,21 @@
     separate picker button. Each photo has a unique, persisted two-digit code
     for that recipe, displayed at the thumbnail's lower-right corner; the code
     does not change when photos are reordered. Selecting a thumbnail replaces
-    `+p` at the caret with `+photoNN`, where `NN` is the photo's code. Typing a
-    valid `+photoNN` directly also references that photo. `-w<width>` sets its
+    `+p` at the caret with `+photoNN`, where `NN` is the photo's code, then
+    restores focus to the instruction editor with the collapsed caret after
+    the token. Escape closes the picker without removing `+p` and returns the
+    caret after the trigger so the author can edit or retry. Typing a valid
+    `+photoNN` directly also references that photo. `-w<width>` sets its
     display width in pixels, such as `+photo37-w200`; `-left` aligns it left,
     `-center` centers it, `-steponly` limits text wrapping to that instruction
     step, and `-nowrap` places it on its own line so prose does not flow beside
     it. `-left` and `-center` are mutually exclusive; `-steponly` and `-nowrap`
-    cannot be combined. Authors may enter modifiers in any order. The editor
-    serializes them in alignment, width, step-only, no-wrap order. Without a
-    width suffix, use 200px. Existing saved numeric width suffixes remain
-    readable; new editor input uses the `-w<width>` form. Store the stable asset
-    UUID and optional layout modifiers in instruction content, never a URL,
+    cannot be combined. Authors may enter modifiers in any order, and the editor
+    preserves that order while typing, saving, and reopening. Rendering
+    interprets each modifier independently of its position. Without a width
+    suffix, use 200px. Existing saved numeric width suffixes remain readable;
+    new editor input uses the `-w<width>` form. Store the stable asset UUID and
+    optional layout modifiers in instruction content, never a URL,
     storage path, or image bytes. In readers, the photo is aligned with its exact
     inline reference. Text before the reference uses the full line where it
     fits. A photo marker at the beginning of a new authored line starts on the

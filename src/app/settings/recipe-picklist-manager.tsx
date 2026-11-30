@@ -27,6 +27,7 @@ const categories: { id: PicklistCategory; label: string }[] = [
   { id: 'informal_unit', label: 'Informal Unit' },
   { id: 'unmeasured_phrase', label: 'Unmeasured Phrase' },
   { id: 'time_type', label: 'Time Type' },
+  { id: 'preparation', label: 'Preparation' },
 ];
 
 type ManagedValue = {
@@ -120,6 +121,7 @@ export function RecipePicklistManager({
     (category === 'time_type' && selectedReferences.recipes > 0) ||
     ((category === 'informal_unit' || category === 'unmeasured_phrase') &&
       selectedReferences.measurements > 0);
+  const requiresDeleteResolution = category === 'preparation' && selectedReferences.recipes > 0;
   const preview = reorderDrag.preview;
   const sourceIndex = preview ? rows.findIndex((item) => item.id === preview.sourceId) : -1;
   const targetIndex = preview ? rows.findIndex((item) => item.id === preview.targetId) : -1;
@@ -840,10 +842,14 @@ export function RecipePicklistManager({
             </p>
             {selectedReferences.recipes > 0 && (
               <div className={styles.field}>
-                <span>Replace with</span>
+                <span>
+                  {category === 'preparation' ? 'Replace Preparation in recipes' : 'Replace with'}
+                </span>
                 <Picklist
                   className={styles.replacementPicklist}
-                  label="Replace with"
+                  label={
+                    category === 'preparation' ? 'Replace Preparation in recipes' : 'Replace with'
+                  }
                   measureLabel={categoryLabel}
                   options={rows
                     .filter((item) => item.id !== selectedValue.id && !item.is_protected)
@@ -851,7 +857,10 @@ export function RecipePicklistManager({
                   sizeToContent={false}
                   scope="recipe-picklist-manager"
                   value={replacementId}
-                  onSelect={setReplacementId}
+                  onSelect={(valueId) => {
+                    setReplacementId(valueId);
+                    if (category === 'preparation') setClearOptional(false);
+                  }}
                 >
                   {rows.find((item) => item.id === replacementId)?.display_value ??
                     'Choose replacement'}
@@ -863,18 +872,29 @@ export function RecipePicklistManager({
                 <input
                   checked={clearOptional}
                   type="checkbox"
-                  onChange={(event) => setClearOptional(event.target.checked)}
+                  onChange={(event) => {
+                    setClearOptional(event.target.checked);
+                    if (event.target.checked && category === 'preparation') {
+                      setReplacementId('');
+                    }
+                  }}
                 />
                 <span>
-                  {category === 'meal_type' || category === 'cuisine' || category === 'equipment'
-                    ? 'Remove this optional tag from recipes'
-                    : 'Clear optional recipe references'}
+                  {category === 'preparation'
+                    ? 'Clear Preparation from recipes'
+                    : category === 'meal_type' || category === 'cuisine' || category === 'equipment'
+                      ? 'Remove this optional tag from recipes'
+                      : 'Clear optional recipe references'}
                 </span>
               </label>
             )}
             <button
               className={styles.deleteButton}
-              disabled={isPending || (requiresReplacement && !replacementId)}
+              disabled={
+                isPending ||
+                (requiresReplacement && !replacementId) ||
+                (requiresDeleteResolution && !replacementId && !clearOptional)
+              }
               type="button"
               onClick={() =>
                 submitMutation(
