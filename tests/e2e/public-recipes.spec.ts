@@ -553,10 +553,35 @@ test('shared recipe header distinguishes its account and publication source @e2e
     const publicId = await getPublicId(request, config, recipe.id);
 
     await page.goto(`/r/${publicId}`);
-    await expect(page.locator('.recipe-public-author')).toHaveText(
+    await expect(page.locator('.recipe-public-author')).toHaveText('By unknown author');
+    await expect(page.locator('.recipe-public-context')).toHaveText(
       `In test-${user.id.slice(0, 8)}'s recipes`,
     );
     await expect(page.locator('.recipe-attribution')).toHaveText('From AllRecipes');
+
+    async function setAuthor(author: string | null) {
+      const update = await request.patch(`${config.apiUrl}/rest/v1/recipes?id=eq.${recipe.id}`, {
+        headers: {
+          apikey: config.serviceRoleKey,
+          Authorization: `Bearer ${config.serviceRoleKey}`,
+        },
+        data: { author_override: author },
+      });
+      expect(update.ok(), await update.text()).toBeTruthy();
+    }
+
+    await setAuthor(`test-${user.id.slice(0, 8)}`);
+    await page.reload();
+    await expect(page.locator('.recipe-public-author')).toHaveText(
+      `By test-${user.id.slice(0, 8)}`,
+    );
+    await expect(page.locator('.recipe-public-context')).toHaveCount(0);
+    await setAuthor('Grandma Alice');
+    await page.reload();
+    await expect(page.locator('.recipe-public-author')).toHaveText('By Grandma Alice');
+    await expect(page.locator('.recipe-public-context')).toHaveText(
+      `In test-${user.id.slice(0, 8)}'s recipes`,
+    );
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
     ).toBe(true);
@@ -594,6 +619,11 @@ test('a signed-in user can save one active copy while preserving trashed copies 
       name: 'Public copy source',
       prepAheadMarkdown: 'Soak and chill overnight.',
     });
+    const sourceAuthorUpdate = await request.patch(
+      `${config.apiUrl}/rest/v1/recipes?id=eq.${sourceRecipe.id}`,
+      { headers: serviceHeaders(config), data: { author_override: 'Grandma Alice' } },
+    );
+    expect(sourceAuthorUpdate.ok(), await sourceAuthorUpdate.text()).toBeTruthy();
     const publicId = await getPublicId(request, config, sourceRecipe.id);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`/r/${publicId}`);
@@ -651,6 +681,12 @@ test('a signed-in user can save one active copy while preserving trashed copies 
     const savedRecipeId = savedRecipePath?.split('/').at(-1);
     if (!savedRecipeId) throw new Error('Expected the saved copy to have a recipe ID.');
     if (!destinationUser) throw new Error('Expected the destination account to be available.');
+    const copiedAuthorResponse = await request.get(
+      `${config.apiUrl}/rest/v1/recipes?select=author_override&id=eq.${savedRecipeId}`,
+      { headers: ownerHeaders(config, destinationUser) },
+    );
+    expect(copiedAuthorResponse.ok(), await copiedAuthorResponse.text()).toBeTruthy();
+    expect(await copiedAuthorResponse.json()).toEqual([{ author_override: 'Grandma Alice' }]);
     const copiedTimeEntriesResponse = await request.get(
       `${config.apiUrl}/rest/v1/recipe_time_entries?select=time_type_id,minutes,position&recipe_id=eq.${savedRecipeId}&order=position.asc`,
       { headers: ownerHeaders(config, destinationUser) },
@@ -2632,9 +2668,7 @@ test('multi-page recipe output contains separated instruction photos and creates
           document.querySelectorAll<HTMLElement>('.recipe-output-page'),
         );
         const stepNumbers = Array.from(
-          document.querySelectorAll<HTMLElement>(
-            '.recipe-output-page .recipe-output-step-number',
-          ),
+          document.querySelectorAll<HTMLElement>('.recipe-output-page .recipe-output-step-number'),
           (stepNumber) => Number.parseInt(stepNumber.textContent?.replace(/\.$/u, '') ?? '', 10),
         );
         const ingredientPageTexts = outputPages.map(
@@ -2932,9 +2966,7 @@ test('print expands instruction-only pages after ingredient pagination @e2e', as
           (list) => getComputedStyle(list).listStyleType,
         );
         const visibleStepNumbers = Array.from(
-          document.querySelectorAll<HTMLElement>(
-            '.recipe-output-page .recipe-output-step-number',
-          ),
+          document.querySelectorAll<HTMLElement>('.recipe-output-page .recipe-output-step-number'),
           (stepNumber) => stepNumber.textContent?.trim() ?? '',
         );
         topDocument?.documentElement.setAttribute(
@@ -3614,6 +3646,93 @@ test('Guest public recipes do not expose private measure equivalents @e2e', asyn
   }
 });
 
+test('private recipe details align with the reader below a photo @e2e', async ({
+  page,
+  request,
+}) => {
+  const user = await createTestUser(request);
+  const config = await getLocalSupabaseConfig();
+
+  try {
+    const recipe = await createRecipe(
+      request,
+      config,
+      user,
+      'Photo summary details alignment',
+      undefined,
+      true,
+      [],
+      '',
+      '',
+      undefined,
+      false,
+    );
+    await signIn(page, user);
+    await page.goto(`/recipes/${recipe.id}/edit`);
+    await page.getByRole('button', { name: 'Manage recipe photos' }).click();
+    const photoDialog = page.getByRole('dialog', { name: 'Manage recipe photos' });
+    await photoDialog.getByLabel('Upload from device').setInputFiles({
+      name: 'private-summary-layout.png',
+      mimeType: 'image/png',
+      buffer: await sharp({
+        create: {
+          width: 120,
+          height: 90,
+          channels: 3,
+          background: { r: 126, g: 154, b: 116 },
+        },
+      })
+        .png()
+        .toBuffer(),
+    });
+    await expect(photoDialog.locator('.recipe-photo-grid-item')).toHaveCount(1);
+    await photoDialog.getByRole('button', { name: 'Done', exact: true }).click();
+    await page.goto(`/recipes/${recipe.id}`);
+    await expect(page.locator('.recipe-photo-feature-image')).toBeVisible();
+    await expect(page.locator('.recipe-reading-layout')).toBeVisible();
+
+    await page.setViewportSize({ width: 1600, height: 1000 });
+    const [headingBounds, galleryBounds, detailsBounds, readerBounds] = await Promise.all([
+      page.locator('.recipe-detail-heading').boundingBox(),
+      page.locator('.recipe-photo-gallery').boundingBox(),
+      page
+        .locator('.recipe-summary-layout-with-detail-heading > .recipe-detail-section')
+        .boundingBox(),
+      page.locator('.recipe-reading-layout').boundingBox(),
+    ]);
+    if (!headingBounds || !galleryBounds || !detailsBounds || !readerBounds) {
+      throw new Error('Expected the desktop recipe summary and reader to have layout bounds.');
+    }
+    expect(detailsBounds.x).toBeCloseTo(readerBounds.x, 1);
+    expect(detailsBounds.x + detailsBounds.width).toBeCloseTo(
+      readerBounds.x + readerBounds.width,
+      1,
+    );
+    expect(detailsBounds.y).toBeCloseTo(
+      Math.max(headingBounds.y + headingBounds.height, galleryBounds.y + galleryBounds.height) + 8,
+      0,
+    );
+    await page.setViewportSize({ width: 390, height: 844 });
+    const [mobileDetailsBounds, mobileGalleryBounds, mobileReaderBounds] = await Promise.all([
+      page
+        .locator('.recipe-summary-layout-with-detail-heading > .recipe-detail-section')
+        .boundingBox(),
+      page.locator('.recipe-photo-gallery').boundingBox(),
+      page.locator('.recipe-reading-layout').boundingBox(),
+    ]);
+    if (!mobileDetailsBounds || !mobileGalleryBounds || !mobileReaderBounds) {
+      throw new Error('Expected the mobile recipe summary and reader to have layout bounds.');
+    }
+    expect(mobileDetailsBounds.x).toBeCloseTo(mobileReaderBounds.x, 1);
+    expect(mobileDetailsBounds.y).toBeGreaterThan(mobileGalleryBounds.y);
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
+      .toBe(true);
+  } finally {
+    await deleteTestUser(request, user);
+  }
+});
+
 test('a guest can scale, switch units, and print the public recipe @e2e', async ({
   page,
   request,
@@ -3772,6 +3891,7 @@ test('a guest can scale, switch units, and print the public recipe @e2e', async 
       privateMainBounds,
       privateHeadingBounds,
       privateTitleBounds,
+      privateTitleTextBounds,
       privateActionsBounds,
       privateSummaryBounds,
       privateReaderBounds,
@@ -3781,6 +3901,7 @@ test('a guest can scale, switch units, and print the public recipe @e2e', async 
       page.locator('main.recipes-main').boundingBox(),
       page.locator('.recipe-detail-heading').boundingBox(),
       page.locator('.recipe-detail-title').boundingBox(),
+      page.locator('.recipe-detail-title-row h1').boundingBox(),
       page.locator('.recipe-detail-heading-actions').boundingBox(),
       page.locator('.recipe-summary-layout').boundingBox(),
       page.locator('.recipe-reading-layout').boundingBox(),
@@ -3795,6 +3916,7 @@ test('a guest can scale, switch units, and print the public recipe @e2e', async 
       !privateMainBounds ||
       !privateHeadingBounds ||
       !privateTitleBounds ||
+      !privateTitleTextBounds ||
       !privateActionsBounds ||
       !privateSummaryBounds ||
       !privateReaderBounds ||
@@ -3820,22 +3942,20 @@ test('a guest can scale, switch units, and print the public recipe @e2e', async 
     if (!privateBreadcrumbBounds || !privateFirstMarkerBounds) {
       throw new Error('Expected private breadcrumb and marker geometry.');
     }
-    const privateBreadcrumbCenter =
-      privateBreadcrumbBounds.y + privateBreadcrumbBounds.height / 2;
-    const privateMarkerCenter =
-      privateFirstMarkerBounds.y + privateFirstMarkerBounds.height / 2;
-    expect(Math.abs(privateMarkerCenter - privateBreadcrumbCenter)).toBeLessThanOrEqual(3);
+    expect(Math.abs(privateFirstMarkerBounds.y - privateTitleTextBounds.y)).toBeLessThanOrEqual(1);
     expect(privateActionsBounds.x).toBeGreaterThanOrEqual(
       privateTitleBounds.x + privateTitleBounds.width,
     );
-    expect(privateHeadingBounds.x).toBeCloseTo(privateDetailsBounds.x, 1);
-    expect(privateHeadingBounds.x + privateHeadingBounds.width).toBeCloseTo(
+    expect(privateReaderBounds.x).toBeCloseTo(privateDetailsBounds.x, 1);
+    expect(privateReaderBounds.x + privateReaderBounds.width).toBeCloseTo(
       privateDetailsBounds.x + privateDetailsBounds.width,
       1,
     );
-    expect(
-      Math.abs(privateDetailsBounds.y - (privateHeadingBounds.y + privateHeadingBounds.height) - 8),
-    ).toBeLessThanOrEqual(1);
+    const privateFirstRowBottom = Math.max(
+      privateHeadingBounds.y + privateHeadingBounds.height,
+      privateGalleryBounds.y + privateGalleryBounds.height,
+    );
+    expect(Math.abs(privateDetailsBounds.y - privateFirstRowBottom - 8)).toBeLessThanOrEqual(1);
     expect(privateGalleryBounds.x + privateGalleryBounds.width + 32).toBeLessThanOrEqual(
       privateHeadingBounds.x + 1,
     );

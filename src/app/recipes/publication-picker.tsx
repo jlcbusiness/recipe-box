@@ -1,6 +1,6 @@
 'use client';
 
-import { type KeyboardEvent, useRef, useState } from 'react';
+import { type KeyboardEvent, type ReactNode, useRef, useState } from 'react';
 import type { PublicationOption, TagOption } from '../../lib/recipes/data';
 import { PublicationCreateDialog } from '../publications/publication-create-form';
 
@@ -14,12 +14,16 @@ export function PublicationPicker({
   initialPage,
   initialUrl,
   tags,
+  authorControl,
+  onSelectionChange,
 }: {
   publications: PublicationOption[];
   tags: TagOption[];
+  authorControl: ReactNode;
   initialPublicationId: string | null;
   initialPage: string | null;
   initialUrl: string | null;
+  onSelectionChange: (publication: PublicationOption | null) => void;
 }) {
   const [options, setOptions] = useState(publications);
   const [publicationId, setPublicationId] = useState(initialPublicationId ?? '');
@@ -52,6 +56,7 @@ export function PublicationPicker({
     const previousType = selectedPublication?.publication_type ?? null;
     setPublicationId(publication.id);
     setQuery(publicationLabel(publication));
+    onSelectionChange(publication);
     const nextType = publication.publication_type;
     if (previousType !== nextType) {
       setPage('');
@@ -71,6 +76,7 @@ export function PublicationPicker({
     );
     setPublicationId(publication.id);
     setQuery(publicationLabel(publication));
+    onSelectionChange(publication);
     setPage('');
     setRecipeUrl('');
     setIsOpen(false);
@@ -123,6 +129,7 @@ export function PublicationPicker({
       const fallback = selectedPublication ?? recipeTin;
       setPublicationId(fallback?.id ?? '');
       setQuery(fallback ? publicationLabel(fallback) : 'Recipe Tin');
+      onSelectionChange(fallback ?? null);
     }
   }
 
@@ -145,6 +152,7 @@ export function PublicationPicker({
             const fallback = selectedPublication ?? recipeTin;
             setPublicationId(fallback?.id ?? '');
             setQuery(fallback ? publicationLabel(fallback) : 'Recipe Tin');
+            onSelectionChange(fallback ?? null);
           }
         }}
       >
@@ -172,6 +180,7 @@ export function PublicationPicker({
                 setPublicationId('');
                 setPage('');
                 setRecipeUrl('');
+                onSelectionChange(null);
               }
               setIsOpen(true);
               setActiveIndex(0);
@@ -241,6 +250,9 @@ export function PublicationPicker({
           onCreated={handlePublicationCreated}
         />
       </fieldset>
+      {(selectedPublication?.publication_type === 'site' ||
+        selectedPublication?.publication_type === 'magazine') &&
+        authorControl}
       {selectedPublication?.publication_type === 'book' && (
         <label className="publication-field" htmlFor="recipe-publication-page">
           <span>Page(s)</span>

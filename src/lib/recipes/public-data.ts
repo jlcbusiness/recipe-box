@@ -82,6 +82,7 @@ type PublicRecipeRow = {
   is_private: boolean;
   trashed_at: string | null;
   name: string;
+  author_override: string | null;
   publication_id: string | null;
   publication_page: string | null;
   serves: number | null;
@@ -196,7 +197,7 @@ async function loadPublicRecipePageData(publicId: string): Promise<LoadedPublicR
   const { data: row, error } = await supabase
     .from('recipes')
     .select(
-      'id, account_id, public_id, is_private, trashed_at, name, publication_id, publication_page, serves, makes_quantity, makes_thing, total_time_minutes, prep_ahead_markdown, nutrition_overrides',
+      'id, account_id, public_id, is_private, trashed_at, name, author_override, publication_id, publication_page, serves, makes_quantity, makes_thing, total_time_minutes, prep_ahead_markdown, nutrition_overrides',
     )
     .eq('public_id', publicId)
     .maybeSingle();
@@ -240,7 +241,7 @@ async function loadPublicRecipePageData(publicId: string): Promise<LoadedPublicR
     recipeRow.publication_id
       ? supabase
           .from('publications')
-          .select('name, publication_type')
+          .select('name, publication_type, author')
           .eq('account_id', recipeRow.account_id)
           .eq('id', recipeRow.publication_id)
           .maybeSingle()

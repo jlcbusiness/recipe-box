@@ -31,7 +31,7 @@ already the official image.
 ```json
 {
   "format": "recipe-box-bundle",
-  "schema_version": 16,
+  "schema_version": 17,
   "created_at": "2026-10-15T12:00:00.000Z",
   "app_version": "1.0.0",
   "scope": {
@@ -70,7 +70,7 @@ backslashes, and unexpected ZIP entries.
 ```json
 {
   "format": "recipe-box-data",
-  "schema_version": 16,
+  "schema_version": 17,
   "scope": {
     "type": "database"
   },
@@ -103,7 +103,7 @@ backslashes, and unexpected ZIP entries.
 ```
 
 The `records` keys and each table's fields are fixed versioned allow-lists. Each
-array contains only the normalized product fields selected for v16; future
+array contains only the normalized product fields selected for v17; future
 database columns cannot enter the bundle without a format change. Every v2
 recipe ingredient row includes `ingredient_set_id`, which references a set in
 `recipe_ingredient_sets` for the same recipe. Version 3 also includes
@@ -232,8 +232,15 @@ New duplicates reset Made values to zero/null; duplicating a Tried recipe also
 resets State to Want to try and clears Tried-only conditional values, while
 other duplicate State behavior remains unchanged.
 
+Version 17 adds `author_override` and the computed `effective_author` to recipe
+records. The importer preserves an explicit override and materializes the
+effective Author as an override when the destination publication cannot
+reproduce it. Versions 1 through 16 omit these fields: new recipes derive
+Author from the destination publication or **Unknown author**, while
+same-recipe imports preserve the destination's existing override.
+
 An importer must validate both `schema_version` fields, require them to match,
-accept only versions 1 through 16, verify all file sizes and checksums before
+accept only versions 1 through 17, verify all file sizes and checksums before
 creating records, and reject unknown versions without partially applying the
 bundle. Slice 21 defines transaction and recovery behavior.
 

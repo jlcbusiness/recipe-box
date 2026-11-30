@@ -466,7 +466,8 @@ function validateData(
               !(schemaVersion < 9 && field === 'nutrition_overrides') &&
               !(schemaVersion < 12 && field === 'saved_from_public_id') &&
               !(schemaVersion < 15 && field === 'prep_ahead_markdown') &&
-              !(schemaVersion < 16 && ['made_count', 'last_made_at'].includes(field)),
+              !(schemaVersion < 16 && ['made_count', 'last_made_at'].includes(field)) &&
+              !(schemaVersion < 17 && ['author_override', 'effective_author'].includes(field)),
           )
         : table === 'recipe_ingredients'
           ? portableRecordFields[table].filter(
@@ -502,6 +503,14 @@ function validateData(
       const record = asRecord(item, `The ${table} record at index ${index}`);
       if (Object.keys(record).some((field) => !allowedFields.has(field))) {
         throw new Error(`The ${table} record contains an unsupported field.`);
+      }
+      if (table === 'recipes') {
+        for (const field of ['author_override', 'effective_author']) {
+          const value = record[field];
+          if (value !== undefined && value !== null && typeof value !== 'string') {
+            throw new Error(`A recipe ${field} must be text or null.`);
+          }
+        }
       }
     }
   }

@@ -18,6 +18,7 @@ import {
   getRecipeExplorerColumnValues,
   getRecipeMarkerStates,
   getRecipePicklists,
+  getRecipeTagChipsByRecipe,
   getTags,
   recipeStateLabels,
 } from '../../../lib/recipes/data';
@@ -47,6 +48,7 @@ import { ExplorerStatePersistence } from '../../explorer-state-persistence';
 import { LocalDate } from '../../local-date';
 import { FramedMediaImage } from '../../media/framed-media-image';
 import { RecipeListScroll } from '../../recipe-list-scroll';
+import { TagChips } from '../../tags/tag-controls';
 import { RecipeMarkerFilters } from '../recipe-marker-filters';
 import {
   RecipeGridMarkerIndicators,
@@ -310,6 +312,7 @@ export default async function FindRecipesPage({ searchParams }: FindRecipesPageP
   let mobileColumnFacets: Partial<Record<RecipeSearchColumnKey, RecipeSearchFacetOption[]>> = {};
   let recipeColumnValues = new Map<string, Record<string, string | null>>();
   let recipeMarkerStates: Awaited<ReturnType<typeof getRecipeMarkerStates>> = new Map();
+  let recipeTagChips: Awaited<ReturnType<typeof getRecipeTagChipsByRecipe>> = new Map();
   let searchError: string | null = null;
 
   try {
@@ -354,6 +357,7 @@ export default async function FindRecipesPage({ searchParams }: FindRecipesPageP
       mobileColumnFacets,
       recipeColumnValues,
       recipeMarkerStates,
+      recipeTagChips,
     ] = await Promise.all([
       view === 'grid'
         ? getPrimaryRecipePhotos(
@@ -454,6 +458,12 @@ export default async function FindRecipesPage({ searchParams }: FindRecipesPageP
         : Promise.resolve(new Map<string, Record<string, string | null>>()),
       view !== 'details'
         ? getRecipeMarkerStates(
+            supabase,
+            results.map(({ recipe_id }) => recipe_id),
+          )
+        : Promise.resolve(new Map()),
+      view === 'list'
+        ? getRecipeTagChipsByRecipe(
             supabase,
             results.map(({ recipe_id }) => recipe_id),
           )
@@ -983,6 +993,11 @@ export default async function FindRecipesPage({ searchParams }: FindRecipesPageP
                   <li key={recipe.recipe_id}>
                     <div className="recipe-explorer-simple-list-row">
                       <Link href={`/recipes/${recipe.recipe_id}`}>{recipe.recipe_name}</Link>
+                      {(recipeTagChips.get(recipe.recipe_id)?.length ?? 0) > 0 && (
+                        <div className="recipe-explorer-list-tags">
+                          <TagChips tags={recipeTagChips.get(recipe.recipe_id) ?? []} />
+                        </div>
+                      )}
                       <span className="recipe-explorer-list-signals">
                         {markerState?.score !== null && markerState?.score !== undefined && (
                           <span className="recipe-score-indicator">

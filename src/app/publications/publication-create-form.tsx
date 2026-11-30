@@ -35,6 +35,7 @@ export function PublicationCreateForm({
   const [actionState, formAction, pending] = useActionState(createPublication, undefined);
   const [publicationType, setPublicationType] = useState<PublicationType>('book');
   const [name, setName] = useState(initialName ?? '');
+  const [author, setAuthor] = useState('');
   const [siteUrl, setSiteUrl] = useState('');
   const [isbn, setIsbn] = useState('');
   const [isbnError, setIsbnError] = useState('');
@@ -179,15 +180,17 @@ export function PublicationCreateForm({
           onChange={(event) => setName(event.currentTarget.value)}
         />
       </label>
+      <label className="publication-field publication-field-author" htmlFor="publication-author">
+        <span>Author</span>
+        <input
+          id="publication-author"
+          name="author"
+          value={author}
+          onChange={(event) => setAuthor(event.currentTarget.value)}
+        />
+      </label>
       {publicationType === 'book' && (
         <>
-          <label
-            className="publication-field publication-field-author"
-            htmlFor="publication-author"
-          >
-            <span>Author</span>
-            <input id="publication-author" name="author" />
-          </label>
           <label
             className="publication-field publication-field-edition"
             htmlFor="publication-edition"

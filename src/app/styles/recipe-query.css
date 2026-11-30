@@ -149,6 +149,11 @@
   }
 
   .recipe-form
+    .publication-picker-fieldset:has(#recipe-publication-url):has(.recipe-author-control) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .recipe-form
     .publication-picker-fieldset:has(#recipe-publication-page):not(:has(#recipe-publication-url)) {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;

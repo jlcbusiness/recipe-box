@@ -42,7 +42,7 @@ equivalent.
 
 ## Existing pattern and references
 
-- Parent: [Effort 1](../update-efforts/effort-1-catalog-and-display.md)
+- Parent: [Effort 1](../updates/effort-1-catalog-and-display.md)
 - [First-draft spec: Recipe unit preferences](../../first-draft-spec.md)
 - [Comprehensive reference: unit display preferences and equivalents](../../comprehensive-reference/02-ingredients-and-presentation.md#35-unit-display-preferences)
 - [Data model](../../data-model.md)

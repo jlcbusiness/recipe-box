@@ -12,6 +12,7 @@ const missingPhotoId = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
 
 const recipe: PublicRecipePayload = {
   name: 'Citrus cake',
+  author: 'Grandma Alice',
   serves: 2,
   makes_quantity: 1,
   makes_thing: 'cake',
@@ -192,6 +193,7 @@ describe('public recipe copy payload', () => {
 
     expect(payload.recipe).toMatchObject({
       p_notes_markdown: '',
+      p_author_override: 'Grandma Alice',
     });
     expect(copiedIngredientId).toBeTruthy();
     expect(payload.recipe.p_prep_ahead_markdown).toBe(

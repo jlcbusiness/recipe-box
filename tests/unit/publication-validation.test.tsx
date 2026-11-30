@@ -108,21 +108,24 @@ describe('validatePublicationDetails', () => {
     ).toBe('Enter a valid HTTP(S) Retailer URL.');
   });
 
-  it('requires a valid Site URL and ignores fields from other publication types', () => {
+  it('requires a valid Site URL', () => {
     expect(
       validatePublicationDetails('site', {
         name: 'Kitchen Online',
-        author: 'Ignored',
+        author: '',
         edition: 'Ignored',
         isbn: 'Ignored',
         retailerUrl: 'Ignored',
         siteUrl: '',
       }).error,
     ).toBe('Enter the Site URL.');
+  });
+
+  it('preserves trimmed optional Authors for Magazine and Site publications', () => {
     expect(
       validatePublicationDetails('magazine', {
         name: '  Seasonal Table  ',
-        author: 'Ignored',
+        author: '  Dana Editor  ',
         edition: 'Ignored',
         isbn: 'Ignored',
         retailerUrl: 'Ignored',
@@ -131,7 +134,7 @@ describe('validatePublicationDetails', () => {
     ).toEqual({
       data: {
         name: 'Seasonal Table',
-        author: null,
+        author: 'Dana Editor',
         edition: null,
         isbn: null,
         retailerUrl: null,
@@ -139,5 +142,45 @@ describe('validatePublicationDetails', () => {
       },
       error: null,
     });
+    expect(
+      validatePublicationDetails('site', {
+        name: 'Kitchen Online',
+        author: '  Alex Writer  ',
+        edition: 'Ignored',
+        isbn: 'Ignored',
+        retailerUrl: 'Ignored',
+        siteUrl: ' kitchen.example.test ',
+      }),
+    ).toEqual({
+      data: {
+        name: 'Kitchen Online',
+        author: 'Alex Writer',
+        edition: null,
+        isbn: null,
+        retailerUrl: null,
+        siteUrl: 'https://kitchen.example.test/',
+      },
+      error: null,
+    });
+    expect(
+      validatePublicationDetails('magazine', {
+        name: 'Seasonal Table',
+        author: '  ',
+        edition: '',
+        isbn: '',
+        retailerUrl: '',
+        siteUrl: '',
+      }).data?.author,
+    ).toBeNull();
+    expect(
+      validatePublicationDetails('site', {
+        name: 'Kitchen Online',
+        author: '',
+        edition: '',
+        isbn: '',
+        retailerUrl: '',
+        siteUrl: 'https://kitchen.example.test',
+      }).data?.author,
+    ).toBeNull();
   });
 });

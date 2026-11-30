@@ -163,6 +163,7 @@ const compactOperatorLabels: Record<string, string> = {
 
 const stateOptions: FilterOption[] = [
   { value: 'want_to_try', label: 'Want to Try' },
+  { value: 'when_needed', label: 'When needed' },
   { value: 'tried', label: 'Tried' },
   { value: 'will_not_try', label: 'Will Not Try' },
 ];

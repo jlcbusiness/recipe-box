@@ -27,7 +27,7 @@ Session: [7eb951d8-ade0-4856-a5e7-0b925f4113b0](agent-host-session://ahp-session
 - The user requested two effort briefs and an approval gate before production changes. They confirmed Preparation should be managed in Settings with existing values imported.
 - Opened the corrected shared recipe URL. Its public reader shows the saved Things (Stick) measurement; the separate private recipe route redirected to Sign In, so the private preference behavior remains user-reported rather than independently reproduced.
 - Reviewed the roadmap's slice-preparation and single-demonstration requirements, Settings picklist contracts, reader measurement contracts, and the existing Things brief.
-- Created [Effort 1: Catalog and Display](../../plans/slices/update-efforts/effort-1-catalog-and-display.md) and [Effort 2: Recipe Editing and Media](../../plans/slices/update-efforts/effort-2-editing-and-media.md) as approval drafts. Each identifies its separate demonstrations and says focused slice briefs must precede production changes.
+- Created [Effort 1: Catalog and Display](../../plans/slices/updates/effort-1-catalog-and-display.md) and [Effort 2: Recipe Editing and Media](../../plans/slices/updates/effort-2-editing-and-media.md) as approval drafts. Each identifies its separate demonstrations and says focused slice briefs must precede production changes.
 - Copied the user-provided Find screenshot to session evidence without editing the attachment; `cmp` verified the copy is byte-for-byte identical. Registered it as the “Find hidden-columns screenshot evidence” artifact.
 - Last recorded action: completed the effort-brief drafts and saved the approval checkpoint; no production code changed and no tests were run.
 
@@ -35,19 +35,19 @@ Session: [7eb951d8-ade0-4856-a5e7-0b925f4113b0](agent-host-session://ahp-session
 
 - The user approved Effort 1 and requested that Effort 2 include the photo-width caret jump: typing `-w700` after `+photo37-left-nowrap` can reorder the token while typing and split the width.
 - Reviewed the instruction-photo parser/editor contract. Modifier order is canonicalized, while the editor updates on each keystroke; the reported caret behavior is not yet independently reproduced.
-- Revised [Effort 2](../../plans/slices/update-efforts/effort-2-editing-and-media.md) to cover both `+p` replacement by `+photoNN` and stable caret/text during modifier entry, with focused browser acceptance checks.
+- Revised [Effort 2](../../plans/slices/updates/effort-2-editing-and-media.md) to cover both `+p` replacement by `+photoNN` and stable caret/text during modifier entry, with focused browser acceptance checks.
 - Last recorded action: revised the effort brief; awaiting user approval. No production code changed and no tests were run.
 
 ## 2026-11-29 — Session 7eb951d8-ade0-4856-a5e7-0b925f4113b0 (photo modifier order)
 
 - The user clarified that the desired behavior is to remove modifier resorting and accept `-w###` anywhere after `+photoNN`, preserving the entered order.
 - Verified the cause in the current flow: the controlled editor calls `updateInstructionMarkdownFromEditor` on every change; recognized photo suffixes are parsed and serialized by `instructionPhotoModifierSuffix` in alignment, width, step-only, no-wrap order. The caret is not translated when the visible string changes. Intermediate input triggers this only when it becomes a valid token, explaining why the jump is inconsistent.
-- Revised [Effort 2](../../plans/slices/update-efforts/effort-2-editing-and-media.md) to preserve modifier order through editing and save/reopen, keep `+p` replacement as a separate check, and test the user's `-w700` sequence.
+- Revised [Effort 2](../../plans/slices/updates/effort-2-editing-and-media.md) to preserve modifier order through editing and save/reopen, keep `+p` replacement as a separate check, and test the user's `-w700` sequence.
 - Last recorded action: revised Effort 2 to preserve entered modifier order; approval remains pending. No production code changed and no tests were run.
 
 ## 2026-11-29 — Session 7eb951d8-ade0-4856-a5e7-0b925f4113b0 (approval and refresh)
 
-- Received user approval for revised [Effort 2](../../plans/slices/update-efforts/effort-2-editing-and-media.md).
+- Received user approval for revised [Effort 2](../../plans/slices/updates/effort-2-editing-and-media.md).
 - Read the repository-local Admin Updates endpoint configuration and API guide; confirmed the HTTPS host is in the caller's `ADMIN_UPDATES_API_KEY` credential allowlist and that the key is configured, without displaying the key.
 - Made one read-only `GET /api/admin/updates`; the response contained a valid `updates` array and the current active, non-completed entries, including the difficulty-2 fixes in scope.
 - Inspected `AGENTS.md`, the workstream save point and checklist, and `git status --short --branch`. Existing unrelated changes in `.github/copilot-instructions.md`, `.github/skills/slice/SKILL.md`, and `.github/skills/app-updates/` were preserved.

@@ -51,8 +51,9 @@ type JsonReference =
   | { type: 'printed_citation'; display_text: string };
 export type RecipeJsonRecipe = {
   name: string;
+  author?: string;
   food_type?: string;
-  state?: 'want_to_try' | 'tried' | 'will_not_try';
+  state?: 'want_to_try' | 'when_needed' | 'tried' | 'will_not_try';
   verdict?: string;
   enthusiasm?: string;
   score?: -5 | -3 | -1 | 0 | 1 | 2 | 3 | 4 | 5;
@@ -599,6 +600,7 @@ export function createPortableRecipeJsonData(
     records.recipes.push({
       id: recipeId,
       name: recipe.name.trim(),
+      author_override: recipe.author?.trim() || null,
       food_type_id: foodTypeId,
       state,
       score: state === 'tried' ? (recipe.score ?? null) : null,

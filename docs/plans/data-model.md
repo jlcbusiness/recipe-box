@@ -52,15 +52,15 @@ event. Updates and events are excluded from account reset and database bundles.
 The REST API adds a separate bearer-key-authorized, read-only path to update
 entries only; it does not expose audit events or grant mutation access. Its
 credential lifecycle is defined in
-[DLC 41](slices/update-efforts/dlc-41-admin-updates-api.md).
+[DLC 41](slices/updates/dlc/dlc-41-admin-updates-api.md).
 
 ## Core Entities
 
 | Entity | Responsibility |
 | ------ | -------------- |
-| Recipe | The recipe's metadata, state, optional tried-only signed Score, independent private Star and Heart markers, Made count and nullable last-made timestamp, optional integer Serves count and paired Makes quantity/free text, derived total time, separate Notes and `prep_ahead_markdown` fields, primary publication and location, optional online recipe URL, privacy, public-link ID, and optional `saved_from_public_id` direct-save marker. Tried state requires a Made count of at least one; a legacy date may be unknown. Pre-recipe Prep is unnumbered pre-work content, distinct from Notes and ordered Recipe steps; it defaults to empty text and participates in recipe history. |
+| Recipe | The recipe's metadata, one of `want_to_try`, `when_needed`, `tried`, or `will_not_try` state, nullable Author override; without one, the value follows the linked publication's Author, except Recipe Tin always defaults to **Unknown author** and missing publication Authors also default to **Unknown author**. It also has optional tried-only signed Score, independent private Star and Heart markers, Made count and nullable last-made timestamp, optional integer Serves count and paired Makes quantity/free text, derived total time, separate Notes and `prep_ahead_markdown` fields, primary publication and location, optional online recipe URL, privacy, public-link ID, and optional `saved_from_public_id` direct-save marker. Tried state requires a Made count of at least one; a legacy date may be unknown. Pre-recipe Prep is unnumbered pre-work content, distinct from Notes and ordered Recipe steps; it defaults to empty text and participates in recipe history. |
 | Recipe time entry | An ordered recipe-owned duration in whole minutes linked to one account-managed Time Type. |
-| Publication | A Book, Magazine title, or Site that can be assigned as a primary source. |
+| Publication | A Book, Magazine title, or Site assigned as a primary source, with an optional Author; Books also have optional Edition, ISBN, and retailer URL, and Sites require a root URL. |
 | Ingredient | A canonical account-owned ingredient with optional trusted density, user-entered nutrition profile, and one explicit Count-or-Things average-measure equivalent. |
 | Ingredient set | A recipe-owned, ordered, named grouping for ingredient rows. |
 | Recipe ingredient | An ordered ingredient row assigned to exactly one ingredient set, with persistent manual order, Main flag, specifics, an optional trimmed plain-text alternate note, preparation, measurements, optional two-portion ratio, optional Size for cubed/diced/sliced preparations, an optional recipe-only nutrition serving-size basis, and per-field nutrition overrides with their serving-size basis. |
@@ -91,7 +91,7 @@ are staged, represents deleted slots explicitly, and compacts active rules on
 Apply while updating expression references by ID. The same envelope travels
 through URLs, search/facet RPCs, and account-scoped remembered explorer state.
 Legacy flat filters retain AND semantics. See the
-[DLC 13 brief](slices/update-efforts/dlc-13-advanced-query-groups.md).
+[DLC 13 brief](slices/updates/dlc/dlc-13-advanced-query-groups.md).
 
 Publications retain `created_at` and `updated_at` timestamps. `updated_at`
 advances on each publication update and supports Date Changed sorting in the
@@ -106,11 +106,14 @@ columns.
   replacement, total derivation, and history capture are atomic.
 - A Made action records one mark per current device-local calendar day using a
   validated IANA timezone and server timestamp. It atomically increments the
-  count, sets the last-made timestamp, changes Want to try to Tried under the
-  existing conditional-value rules, and records one recipe history event. The
-  action is unavailable while State is Will not try. A direct transition to
-  Tried initializes a zero count to one and sets the timestamp; it does not
-  increment a positive count. Tried state requires count >= 1; count zero
+  count, sets the last-made timestamp, changes Want to try or When needed to
+  Tried under the existing conditional-value rules, and records one recipe
+  history event. While State is Want to try or When needed, owner-facing views
+  show Made as zero and Last Made as empty without overwriting stored values.
+  The first successful Made action resets them to one and now. The action is
+  unavailable while State is Will not try. A direct transition to Tried
+  initializes a zero count to one and sets the timestamp; it does not increment
+  a positive count. Tried state requires count >= 1; count zero
   requires a null timestamp, while a positive count may have a null timestamp
   only when its legacy date is unknown. A duplicate of a Tried recipe resets
   State to Want to try and starts with zero/null, clearing Tried-only
@@ -165,7 +168,9 @@ columns.
   version 15 includes the field; versions 1 through 14 import it as empty text.
 - `made_count` and `last_made_at` are included in portable schema version 16.
   Versions 1 through 15 default new imports of Tried recipes to a count of one
-  and an unknown timestamp, and other states to zero/null. New duplicates do
+  and an unknown timestamp, and other states, including When needed, to
+  zero/null. The separate recipe-scoped Recipe JSON v1 import accepts
+  `when_needed` and uses the same zero/null Made defaults. New duplicates do
   not inherit Made values; duplicating a Tried recipe also resets State to Want
   to try and clears Tried-only conditional values. Same-recipe restore
   preserves values present in the bundle; when an older bundle omits Made
@@ -307,7 +312,7 @@ measure equivalent per canonical ingredient. Recipe ingredient overrides keep
 their own basis and stale acknowledgement; recipe-level overrides are
 whole-recipe totals. These records participate in account-scoped RLS, catalog
 revision/history, recipe version/history, Trash/restore, bundles, and
-offline snapshots as defined by the [DLC 12 brief](slices/update-efforts/dlc-12-recipe-nutrition.md).
+offline snapshots as defined by the [DLC 12 brief](slices/updates/dlc/dlc-12-recipe-nutrition.md).
 When an equivalent and trusted density coexist, density resolves the
 cross-dimension value without persisting that derived value as another
 equivalent. A legacy two-dimension mapping uses Weight as the compatibility

@@ -19,9 +19,9 @@ omitted.
 
 | Publication Type | Specific Attributes                                                                                                          | Recipe Location Field                                              | Visual Treatment                                                                                                                                                                                                                                                             |
 | ---------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Book**         | Name, Author, Edition (optional), ISBN (optional), Retailer Lookup URL (Amazon, B&N, AbeBooks, etc. - optional), Cover image | Page number or page range                                          | Postage-stamp cover thumbnail. Without an image, show a light-blue book-shaped rectangle with a dark-blue border and italic title text sized to fit. ISBN-10 and ISBN-13 accept pasted separators and format with registered ISBN range hyphens while preserving validation. |
-| **Magazine**     | Magazine title and optional cover image                                                                                      | Per-recipe issue, volume, edition/date, and optional page citation | Postage-stamp cover thumbnail. Without an image, show a white magazine-shaped rectangle with a black border and normal title text sized to fit.                                                                                                                              |
-| **Website**      | Site Display Name, Site Root URL, Site Logo/Favicon (optional)                                                               | Full recipe URL                                                    | Minimalist site icon / badge.                                                                                                                                                                                                                                                |
+| **Book**         | Name, optional Author, Edition (optional), ISBN (optional), Retailer Lookup URL (Amazon, B&N, AbeBooks, etc. - optional), Cover image | Page number or page range                                          | Postage-stamp cover thumbnail. Without an image, show a light-blue book-shaped rectangle with a dark-blue border and italic title text sized to fit. ISBN-10 and ISBN-13 accept pasted separators and format with registered ISBN range hyphens while preserving validation. |
+| **Magazine**     | Magazine title, optional Author, and optional cover image                                                                     | Per-recipe issue, volume, edition/date, and optional page citation | Postage-stamp cover thumbnail. Without an image, show a white magazine-shaped rectangle with a black border and normal title text sized to fit.                                                                                                                              |
+| **Website**      | Site Display Name, optional Author, Site Root URL, Site Logo/Favicon (optional)                                               | Full recipe URL                                                    | Minimalist site icon / badge.                                                                                                                                                                                                                                                |
 | **Collection**   | Reserved Recipe Tin, one per account                                                                                         | None                                                               | Sign-in illustration as decorative cover artwork; cannot be created, edited, or deleted by the User.                                                                                                                                                                         |
 
 ### 6.2 Magazine Titles, Recipe Locations, and Online URLs
@@ -52,9 +52,10 @@ Publications can be created from three locations:
 3. **Import:** Automatic creation or matching during ZIP bundle imports.
 
 Publication creation follows the same content-sized form logic as recipe
-metadata: Name and URL fields take a full row; Author, Edition, ISBN, and
-Magazine title fields have widths appropriate to their expected content and wrap as a
-group when space is limited. Type choices use a labeled segmented control with
+metadata: Name and URL fields take a full row; the optional Author field is
+available for Book, Magazine, and Site, while Edition, ISBN, and Magazine title
+fields have widths appropriate to their expected content and wrap as a group
+when space is limited. Type choices use a labeled segmented control with
 an accessible native-radio affordance rather than visible radio dots. A
 cover-shaped image control sits at the upper right of the Publication type row.
 Clicking it opens the **Manage publication cover** pane, where the person can
@@ -74,12 +75,13 @@ detail page. The detail page shows a static cover and places Edit at the left
 of the action row, opposite the compact Add Recipe link. The edit pane places
 the cover image and its pencil control beside a standard labeled Name field;
 the spacing preserves a consistent gap beyond the pencil overhang. Publication
-type remains fixed, and the editor shows only the fields for that type. Book
-Author, Edition, ISBN, and Retailer URL are optional; a non-empty ISBN must be
-valid and is stored without separators. Magazine names are unique within an
-account after trimming and case-folding, while recipe issue and page citations
-remain on their recipes. Site URL is required. URL fields accept HTTP(S) and
-normalize a scheme-less host to HTTPS. Empty optional values are stored as null.
+type remains fixed, and the editor shows only the fields for that type. Author
+is optional for Books, Magazine titles, and Sites; Book Edition, ISBN, and
+Retailer URL are also optional. A non-empty ISBN must be valid and is stored
+without separators. Magazine names are unique within an account after trimming
+and case-folding, while recipe issue and page citations remain on their recipes.
+Site URL is required. URL fields accept HTTP(S) and normalize a scheme-less
+host to HTTPS. Empty optional values are stored as null.
 The 48px Edit action uses the page-paper background and the same leaf-green
 border as Add Recipe.
 
@@ -252,8 +254,9 @@ Recipe and publication discovery is optimized for quick, occasional lookup:
   or an unknown legacy date; Made count distinguishes those cases except while
   State is Will not try. In that state, Made is absent and matches no numeric
   comparison, while Last Made is empty, regardless of preserved stored values.
-  While State is Want to try, treat Made as zero and Last Made as empty even
-  when stored values are retained; the first successful Made tap resets them.
+  While State is Want to try or When needed, treat Made as zero and Last Made
+  as empty even when stored values are retained; the first successful Made tap
+  resets them.
 - **Query columns and Details sorting:** In Details only, applying Query
   automatically selects visible List columns corresponding to its fields
   unless the user checks **Don't auto-select columns** for that application.
@@ -286,14 +289,19 @@ Recipe and publication discovery is optimized for quick, occasional lookup:
   the local date only in the Last Made column, using the current device
   timezone for date comparisons. While State is Will not try, leave both Made
   columns blank and treat the values as absent without clearing them; show
-  preserved values again if State returns to Tried. While State is Want to try,
-  show Made as zero and Last Made as blank, and sort as zero and empty,
-  regardless of preserved values. The first successful Made tap resets them to
-  one and now. Sort Will not try values as absent, never by stored values.
+  preserved values again if State returns to Tried. While State is Want to try
+  or When needed, show Made as zero and Last Made as blank, and sort as zero and
+  empty, regardless of preserved values. The first successful Made tap resets
+  them to one and now. Sort Will not try values as absent, never by stored
+  values.
   Publication-list filters remain scoped to their publication. A User's saved
   visibility choice
   overrides the default for that exact account and explorer context. Makes and
-  nutrition columns are hidden by default. Active custom stamp indicators
+  nutrition columns are hidden by default. In private desktop simple Lists in
+  Find and publication recipe explorers, show assigned alphabetized tag chips
+  beneath the recipe link; omit them for untagged recipes and hide them at
+  720px and below. Public views, mobile Lists, Details, and Grid do not show
+  these chips. Active custom stamp indicators
   align right in List and stack at the top-right of
   Grid cards; show an available numeric Rating below the Grid marker icons.
   Inactive markers are not drawn. These preferences are not part of

@@ -69,7 +69,7 @@ clipboard, regardless of the image's source application.
 
 ## Existing pattern and references
 
-- Parent: [Effort 2](../update-efforts/effort-2-editing-and-media.md)
+- Parent: [Effort 2](../updates/effort-2-editing-and-media.md)
 - [First-draft spec: recipe photos and accessibility](../../first-draft-spec.md)
 - [Comprehensive reference: recipe photos](../../comprehensive-reference/01-recipe-card-and-metadata.md#23-recipe-photos)
 - [Comprehensive reference: interaction and accessibility](../../comprehensive-reference/08-interaction-and-accessibility.md#13-interaction-keyboard-first-design-and-accessibility)

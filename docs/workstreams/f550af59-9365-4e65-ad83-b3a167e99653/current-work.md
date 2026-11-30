@@ -43,7 +43,7 @@
 - Goal: Deliver the reviewed DLC 39 behavior in `jlcbusiness/recipe-box`.
 - Status: DLC 39 behavior, including the approved metric-only ratio display in both
   reader views, is implemented and verified. See the
-  [DLC 39 brief](../../plans/slices/update-efforts/dlc-39-division-and-fractional-size.md).
+  [DLC 39 brief](../../plans/slices/updates/dlc/dlc-39-division-and-fractional-size.md).
 - Repository/branch: `/home/joshlamont/Code/recipe-box`, `main`.
 - Current step: Complete.
 - Last verified result: All six supported ratios simplify for metric displayed pairs in

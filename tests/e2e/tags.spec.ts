@@ -62,6 +62,7 @@ async function saveRecipeWithTags(
   expectedVersion: number | null,
   name: string,
   tagIds: string[],
+  publicationId: string | null = null,
 ) {
   return request.post(`${config.apiUrl}/rest/v1/rpc/save_recipe_with_relationships`, {
     headers: ownerHeaders(config, user),
@@ -92,7 +93,7 @@ async function saveRecipeWithTags(
       p_equipment_ids: [],
       p_ingredient_rows: [],
       p_instruction_steps: [],
-      p_publication_id: null,
+      p_publication_id: publicationId,
       p_publication_page: null,
       p_recipe_url: null,
       p_recipe_relationships: { site_listing: null, pairings: [], references: [] },
@@ -587,6 +588,214 @@ test('recipes can assign, edit, and remove private tags @e2e @a11y', async ({ pa
     await page.getByRole('button', { name: 'Save recipe' }).click();
     await expect(page.getByRole('heading', { name: 'Tagged supper' })).toBeVisible();
     await expect(page.getByText('Replacement', { exact: true })).toHaveCount(0);
+  } finally {
+    await deleteTestUser(request, user);
+  }
+});
+
+test('private recipe Lists show tags on desktop and keep them private @e2e @a11y', async ({
+  page,
+  request,
+}) => {
+  const user = await createTestUser(request);
+  const config = await getLocalSupabaseConfig();
+
+  try {
+    const tagNames = Array.from(
+      { length: 6 },
+      (_, index) => `List tag ${index + 1} ${'ingredient'.repeat(2)}`,
+    );
+    const tags = [];
+    for (const tagName of tagNames) {
+      tags.push(await addTag(request, config, user, tagName));
+    }
+
+    const publicationResponse = await request.post(
+      `${config.apiUrl}/rest/v1/rpc/create_publication`,
+      {
+        headers: ownerHeaders(config, user),
+        data: {
+          p_name: 'Private List tag source',
+          p_publication_type: 'book',
+          p_author: null,
+          p_edition: null,
+          p_isbn: null,
+          p_retailer_url: null,
+          p_issue: null,
+          p_site_url: null,
+          p_tag_ids: [],
+        },
+      },
+    );
+    expect(publicationResponse.ok(), await publicationResponse.text()).toBeTruthy();
+    const publicationId = (await publicationResponse.json()) as string;
+    const taggedName = 'Tagged List recipe';
+    const untaggedName = 'Untagged List recipe';
+    const taggedResponse = await saveRecipeWithTags(
+      request,
+      config,
+      user,
+      null,
+      null,
+      taggedName,
+      tags.map(({ id }) => id).reverse(),
+      publicationId,
+    );
+    expect(taggedResponse.ok(), await taggedResponse.text()).toBeTruthy();
+    const [taggedRecipe] = (await taggedResponse.json()) as Array<{
+      id: string;
+      version: number;
+    }>;
+    if (!taggedRecipe) throw new Error('Expected the tagged recipe to be saved.');
+    const markerResponse = await request.post(`${config.apiUrl}/rest/v1/rpc/set_recipe_marker`, {
+      headers: ownerHeaders(config, user),
+      data: {
+        p_recipe_id: taggedRecipe.id,
+        p_expected_version: taggedRecipe.version,
+        p_marker: 'star',
+        p_enabled: true,
+      },
+    });
+    expect(markerResponse.ok(), await markerResponse.text()).toBeTruthy();
+
+    const untaggedResponse = await saveRecipeWithTags(
+      request,
+      config,
+      user,
+      null,
+      null,
+      untaggedName,
+      [],
+      publicationId,
+    );
+    expect(untaggedResponse.ok(), await untaggedResponse.text()).toBeTruthy();
+
+    await signIn(page, user.email, user.password);
+    const listViews = [
+      { path: '/recipes/find?view=list', selector: '.recipe-explorer-simple-list' },
+      {
+        path: `/publications/${publicationId}?view=list`,
+        selector: '.publication-recipe-simple-list',
+      },
+    ];
+
+    for (const { path, selector } of listViews) {
+      await page.setViewportSize({ width: 1280, height: 900 });
+      await page.goto(path);
+      const list = page.locator(selector);
+      const taggedRow = list
+        .getByRole('link', { name: taggedName, exact: true })
+        .locator('xpath=../..');
+      const untaggedRow = list
+        .getByRole('link', { name: untaggedName, exact: true })
+        .locator('xpath=../..');
+      await expect(taggedRow.locator('.recipe-explorer-simple-list-row > a')).toHaveText(
+        taggedName,
+      );
+      const tagList = taggedRow.getByRole('list', { name: 'Tags' });
+      await expect(tagList).toBeVisible();
+      await expect(tagList.locator('li')).toHaveText(tagNames);
+      await expect(untaggedRow.getByRole('list', { name: 'Tags' })).toHaveCount(0);
+      const signals = taggedRow.locator('.recipe-explorer-list-signals');
+      await expect(signals).toBeVisible();
+      const [titleBounds, tagBounds, signalBounds] = await Promise.all([
+        taggedRow.locator('.recipe-explorer-simple-list-row > a').boundingBox(),
+        tagList.boundingBox(),
+        signals.boundingBox(),
+      ]);
+      if (!titleBounds || !tagBounds || !signalBounds) {
+        throw new Error('Expected tagged recipe List layout geometry.');
+      }
+      expect(Math.abs(signalBounds.x - (tagBounds.x + tagBounds.width) - 12)).toBeLessThanOrEqual(
+        1,
+      );
+      const tallestChip = await tagList
+        .locator('li')
+        .evaluateAll((chips) =>
+          Math.max(...chips.map((chip) => chip.getBoundingClientRect().height)),
+        );
+      expect(tallestChip).toBeLessThanOrEqual(titleBounds.height);
+      const previousRow = taggedRow.locator('xpath=preceding-sibling::li[1]');
+      const previousRowCount = await previousRow.count();
+      const [listBounds, itemBounds, previousRowBounds] = await Promise.all([
+        list.boundingBox(),
+        taggedRow.boundingBox(),
+        previousRowCount > 0 ? previousRow.boundingBox() : Promise.resolve(null),
+      ]);
+      if (!listBounds || !itemBounds || (previousRowCount > 0 && !previousRowBounds)) {
+        throw new Error('Expected tagged row padding geometry.');
+      }
+      const [topSeparatorWidth, bottomSeparatorWidth] = await Promise.all([
+        previousRowCount > 0
+          ? previousRow.evaluate((element) => getComputedStyle(element).borderBottomWidth)
+          : list.evaluate((element) => getComputedStyle(element).borderTopWidth),
+        taggedRow.evaluate((element) => getComputedStyle(element).borderBottomWidth),
+      ]);
+      const topBoundary =
+        previousRowCount > 0 && previousRowBounds
+          ? previousRowBounds.y + previousRowBounds.height - Number.parseFloat(topSeparatorWidth)
+          : listBounds.y;
+      const topGap = tagBounds.y - topBoundary;
+      const bottomGap =
+        itemBounds.y +
+        itemBounds.height -
+        Number.parseFloat(bottomSeparatorWidth) -
+        (tagBounds.y + tagBounds.height);
+      expect(Math.abs(topGap - bottomGap)).toBeLessThanOrEqual(0.5);
+
+      await page.setViewportSize({ width: 720, height: 900 });
+      await expect(tagList).toBeHidden();
+      await page.setViewportSize({ width: 721, height: 900 });
+      await expect(tagList).toBeVisible();
+      await page.setViewportSize({ width: 900, height: 900 });
+      const chipRows = await tagList.locator('li').evaluateAll((chips) => {
+        const tops = chips.map((chip) => Math.round(chip.getBoundingClientRect().top));
+        return new Set(tops).size;
+      });
+      expect(chipRows).toBeGreaterThan(1);
+      const dimensions = await page.evaluate(() => ({
+        viewport: document.documentElement.clientWidth,
+        content: document.documentElement.scrollWidth,
+      }));
+      expect(dimensions.content).toBeLessThanOrEqual(dimensions.viewport);
+    }
+
+    const recipeResponse = await request.get(
+      `${config.apiUrl}/rest/v1/recipes?select=public_id,version&id=eq.${taggedRecipe.id}`,
+      { headers: ownerHeaders(config, user) },
+    );
+    expect(recipeResponse.ok(), await recipeResponse.text()).toBeTruthy();
+    const [recipe] = (await recipeResponse.json()) as Array<{
+      public_id: string;
+      version: number;
+    }>;
+    if (!recipe) throw new Error('Expected the tagged recipe record.');
+    const username = `tag-list-${user.id.slice(0, 8)}`;
+    const usernameResponse = await request.post(
+      `${config.apiUrl}/rest/v1/rpc/set_public_username`,
+      {
+        headers: ownerHeaders(config, user),
+        data: { p_public_username: username },
+      },
+    );
+    expect(usernameResponse.ok(), await usernameResponse.text()).toBeTruthy();
+    const privacyResponse = await request.post(`${config.apiUrl}/rest/v1/rpc/set_recipe_privacy`, {
+      headers: ownerHeaders(config, user),
+      data: {
+        p_recipe_id: taggedRecipe.id,
+        p_expected_version: recipe.version,
+        p_is_private: false,
+        p_public_username: username,
+      },
+    });
+    expect(privacyResponse.ok(), await privacyResponse.text()).toBeTruthy();
+    await page.goto(`/r/${recipe.public_id}`);
+    await expect(page.getByRole('heading', { name: taggedName })).toBeVisible();
+    const publicText = (await page.locator('body').textContent()) ?? '';
+    for (const tagName of tagNames) expect(publicText).not.toContain(tagName);
+
+    const accessibility = await new AxeBuilder({ page }).analyze();
+    expect(accessibility.violations).toEqual([]);
   } finally {
     await deleteTestUser(request, user);
   }

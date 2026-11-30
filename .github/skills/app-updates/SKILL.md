@@ -1,7 +1,7 @@
 ---
 name: app-updates
 description: "Research, implement, and verify Recipe Box app changes from Admin Updates entries. Use when asked to work on an app update."
-disable-model-invocation: true
+disable-model-invocation: false # (why was this true before...?)
 argument-hint: "Admin Updates entry or requested change"
 ---
 
@@ -76,11 +76,13 @@ security, accessibility, or scope. Proceed independently on routine details.
 
 ## Pause for review
 
-Before implementation, present the selected entry or entries, the relevant
+Before implementation, write everything you've discovered and worked out as a
+brief, presenting the selected entry or entries, the relevant
 requirements and evidence, proposed scope and exclusions, dependencies, risks,
 and acceptance checks. Identify assumptions and unresolved decisions
-explicitly. Ask the user to confirm the approach before changing production
-code; revise the brief or plan based on their feedback.
+explicitly. Save it as an effort in `docs/plans/slices/updates/`, and ask the
+user to confirm the approach before changing production code; revise the brief
+or plan based on their feedback.
 
 ## Implement and verify
 

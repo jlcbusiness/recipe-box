@@ -43,6 +43,19 @@ export default async function EditRecipePage({ params, searchParams }: EditRecip
     notFound();
   }
   const recipeOptions = await getRecipeLinkOptions(supabase, recipe.id);
+  const { data: authData } = await supabase.auth.getUser();
+  let publicUsername: string | null = null;
+  if (authData.user) {
+    const { data: account, error: accountError } = await supabase
+      .from('accounts')
+      .select('public_username')
+      .eq('id', authData.user.id)
+      .maybeSingle();
+    if (accountError) {
+      throw new Error('Unable to load account settings.');
+    }
+    publicUsername = account?.public_username ?? null;
+  }
 
   return (
     <main
@@ -78,6 +91,7 @@ export default async function EditRecipePage({ params, searchParams }: EditRecip
         mediaAssets={photos}
         picklists={picklists}
         publications={publications}
+        publicUsername={publicUsername}
         recipeOptions={recipeOptions}
         tags={tags}
         initialSaveNotice={saved === 'shortcut'}

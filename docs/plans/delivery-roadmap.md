@@ -76,7 +76,7 @@ retains the expression. Mobile Find controls honor both hand settings. Parser,
 database, browser, responsive, accessibility, type, lint, and production-build
 checks cover the revised contract. The migration was applied locally without reset;
 hosted deployment and physical mobile-keyboard acceptance remain unverified.
-See the [DLC 13 brief](slices/update-efforts/dlc-13-advanced-query-groups.md).
+See the [DLC 13 brief](slices/updates/dlc/dlc-13-advanced-query-groups.md).
 
 DLC 24's account content reset is implemented and accepted locally and in
 production. The 29-assertion database test and four Chromium/Fold 6 browser
@@ -89,7 +89,7 @@ including that ZIP backups omit recipe and publication history. Managed-object
 cleanup is intentionally queued for the
 daily job; confirming a successful hosted cleanup invocation remains an
 operational follow-up. See the
-[DLC 24 brief](slices/update-efforts/dlc-24-account-content-reset.md).
+[DLC 24 brief](slices/updates/dlc/dlc-24-account-content-reset.md).
 
 ## Mandatory Slice Preparation
 
@@ -168,7 +168,7 @@ question. Its output is a decision-log entry, not shipped code.
 | 14C. Ingredient catalog management — implemented | A person can add, rename, search, merge, and delete canonical ingredients in Settings. Names are normalized and displayed alphabetically; a merge explicitly chooses which name survives. | Delivered with owner-derived revisions and catalog history, case-folded per-account uniqueness, case-insensitive live search with trailing-space whole-word matching, and responsive Settings controls. Merge preserves separate recipe rows, measurements, Main flags, details, preparation, and instruction mentions while updating affected recipe history. See [Slice 14C brief](slices/build/14c-ingredient-catalog-management.md). Slice 15's density registry depends on this catalog workflow. |
 | 14D. Tags and assignment — complete | A person can create or reuse flat tags inline on recipes and publications, remove an assignment from one entity, and manage shared names and pastel colors in Settings. | Delivered with account-owned catalog revisions and history, a searchable inline picker, 16 shared translucent pastel colors, transactional pairwise merge/replacement and recoloring, version-checked entity assignment/history, owner isolation, and responsive accessible controls. Chromium and Fold 6 acceptance, API/history, and axe checks pass. See [Slice 14D brief](slices/build/14d-tags-and-assignment.md). |
 | 15. Trusted densities — complete | A person can define an ingredient's density and see volume and weight auto-fill with a tinted amount field and calculator icon, override it, and have it re-fill when cleared. | Delivered with normalized density storage and history, a collapsed Trusted densities Settings section, bidirectional editor derivation, transient derived/manual state, and responsive accessible UI. Density browser/accessibility tests passed 6/6 on Chromium and Fold 6; density unit tests passed 8/8; the recipe E2E file passed 37 tests with 1 skipped. TypeScript and Biome passed; Biome reports 13 existing CSS specificity warnings. See [Slice 15 brief](slices/build/15-trusted-density.md). |
-| DLC 12. Recipe nutrition — acceptance in progress | Owners enter ingredient nutrition and explicit Count/Things equivalents, see calculated or manually overridden per-serving estimates, and retain the same privacy and formatting rules across private, public, print, offline, and bundle workflows. | Implemented against the [DLC 12 brief](slices/update-efforts/dlc-12-recipe-nutrition.md); finish its documented acceptance coverage and local-data preservation checks before marking complete. |
+| DLC 12. Recipe nutrition — acceptance in progress | Owners enter ingredient nutrition and explicit Count/Things equivalents, see calculated or manually overridden per-serving estimates, and retain the same privacy and formatting rules across private, public, print, offline, and bundle workflows. | Implemented against the [DLC 12 brief](slices/updates/dlc/dlc-12-recipe-nutrition.md); finish its documented acceptance coverage and local-data preservation checks before marking complete. |
 | 16. Cooking views — complete | A person can switch Standard and Ingredient-first, sort ingredients four ways, and use mobile cook mode with check-off and wake lock. | Delivered with the saved presentation preference, four transient sort modes, temporary check-off, best-effort wake lock, and active-view printing. Verified with 145 unit tests, 160 E2E passes and 2 skips, 61 accessibility passes and 1 skip on Chromium and Fold 6, TypeScript, Biome, and an isolated production build. Biome exits successfully with 22 non-blocking CSS specificity warnings. See [Slice 16 brief](slices/build/16-cooking-views.md). |
 | 17. Find recipes — implemented | A person can search full text, filter, and sort recipes and publications. Recipes within a publication have the same recipe filters and List/Grid views, with default recipe photos shown in Grid when available. | Delivered with indexed search, typed filters, fixed recipe List fields, sorting and pagination, and a publication-scoped recipe explorer. Responsive List/Grid presentation, row striping, and image-backed card titles have browser regression coverage. See [Slice 17 brief](slices/build/17-find-recipes.md). |
 | 18. Explorer state — complete | A person returns to each explorer with their last-used filters, sort, direction, and List/Grid choice restored; a publication recipe explorer retains its publication scope. | Delivered with per-account `explorer_state` records, validated owner-derived writes, URL precedence, stale or missing scope recovery, blank free-text search restoration, and Chromium/Fold 6, unit, and RLS coverage. See [Slice 18 brief](slices/build/18-explorer-state.md). |
@@ -185,7 +185,7 @@ question. Its output is a decision-log entry, not shipped code.
 
 ### Phase 11: Ingredient measure conversion
 
-- **DLC 35 (implemented in app version 1.9.0):** [Count and Things measure equivalents](slices/update-efforts/dlc-35-count-things-measure-equivalents.md)
+- **DLC 35 (implemented in app version 1.9.0):** [Count and Things measure equivalents](slices/updates/dlc/dlc-35-count-things-measure-equivalents.md)
   provides transient private-recipe switching between Count/Things and
   configured volume/weight equivalents. A saved trusted density derives the
   missing measure dimension; without one, both measures may be explicit.
@@ -194,7 +194,7 @@ question. Its output is a decision-log entry, not shipped code.
 ### Phase 12: Recipe copying
 
 - **DLC 36 (implemented in app version 1.10.0):**
-  [Duplicate recipes](slices/update-efforts/dlc-36-duplicate-recipes.md) adds an
+  [Duplicate recipes](slices/updates/dlc/dlc-36-duplicate-recipes.md) adds an
   authenticated private-copy workflow with an editable name and destination.
   Protected source attribution remains distinct from the direct-public-save
   marker.
@@ -202,14 +202,14 @@ question. Its output is a decision-log entry, not shipped code.
 ### Phase 13: Recipe editor entry
 
 - **DLC 37 (implemented in app version 1.11.0):**
-  [Recipe metadata typeahead and ingredient Size](slices/update-efforts/dlc-37-recipe-metadata-picklist-typeahead.md)
+  [Recipe metadata typeahead and ingredient Size](slices/updates/dlc/dlc-37-recipe-metadata-picklist-typeahead.md)
   adds searchable explicit-add metadata suggestions, Size for Cubed, Diced,
   and Sliced preparations, and populated-dimension selection for divided rows.
 
 ### Phase 14: Separate Divide from Preparation
 
 - **DLC 38 (implemented in app version 1.12.0):**
-  [Separate Divide from Preparation](slices/update-efforts/dlc-38-separate-divide-from-preparation.md)
+  [Separate Divide from Preparation](slices/updates/dlc/dlc-38-separate-divide-from-preparation.md)
   makes division independent from Preparation, adds a conditional desktop
   Divide column, and gives mobile a compact labeled second line without adding
   another column.
@@ -217,7 +217,7 @@ question. Its output is a decision-log entry, not shipped code.
 ### Phase 15: Division and preparation refinements
 
 - **DLC 39 (implemented in app version 1.13.1):**
-  [Division and Fractional Size](slices/update-efforts/dlc-39-division-and-fractional-size.md)
+  [Division and Fractional Size](slices/updates/dlc/dlc-39-division-and-fractional-size.md)
   applies six common ratio shorthands to metric measures in both reader
   presentations, adds a whole-ingredient mention option for divided rows, and
   accepts fractional inch sizes for Cubed, Diced, and Sliced ingredients.
@@ -225,48 +225,48 @@ question. Its output is a decision-log entry, not shipped code.
 ### Phase 16: Admin Updates classification
 
 - **DLC 40 (implemented in app version 1.14.0):**
-  [Admin Update Change Classification](slices/update-efforts/dlc-40-admin-update-change-type.md)
+  [Admin Update Change Classification](slices/updates/dlc/dlc-40-admin-update-change-type.md)
   adds Change as a third required classification alongside Fix and Feature.
 
 ### Phase 17: Programmatic access to Admin Updates
 
 - **DLC 41 (implemented; production API verified):**
-  [Programmatic Access to Admin Updates](slices/update-efforts/dlc-41-admin-updates-api.md)
+  [Programmatic Access to Admin Updates](slices/updates/dlc/dlc-41-admin-updates-api.md)
   provides a read-only, API-key-authenticated REST endpoint for people,
   scripts, and Copilot, without making the tracker public.
 
 ### Phase 18: Admin Updates and recipe experience follow-ups
 
 - **DLC 42 (implemented; app version 1.15.1):**
-  [Admin Update Text Reflow](slices/update-efforts/dlc-42-admin-update-text-reflow.md)
+  [Admin Update Text Reflow](slices/updates/dlc/dlc-42-admin-update-text-reflow.md)
   keeps update text readable in narrow containers.
 - **DLC 43 (implemented; app version 1.16.0):**
-  [Rating Labels and Detail Control](slices/update-efforts/dlc-43-rating-scale-guidance.md)
+  [Rating Labels and Detail Control](slices/updates/dlc/dlc-43-rating-scale-guidance.md)
   adds labeled Rating choices and an immediate private detail control without
   changing numeric score storage.
 - **DLC 44 (implemented; app version 1.17.0):**
-  [Recipe Detail Metadata and Rating](slices/update-efforts/dlc-44-recipe-detail-metadata-and-rating.md)
+  [Recipe Detail Metadata and Rating](slices/updates/dlc/dlc-44-recipe-detail-metadata-and-rating.md)
   reduces private detail metadata while preserving private-output preferences
   and DLC 43's Rating behavior.
 - **DLC 45 (implemented; app version 1.17.1):**
-  [Prevent Saving an Own Public Recipe](slices/update-efforts/dlc-45-prevent-own-public-recipe-copy.md)
+  [Prevent Saving an Own Public Recipe](slices/updates/dlc/dlc-45-prevent-own-public-recipe-copy.md)
   prevents redundant private copies of one's own public recipe.
 - **DLC 46 (implemented; app version 1.18.0):**
-  [Nested Library Breadcrumbs](slices/update-efforts/dlc-46-nested-library-breadcrumbs.md)
+  [Nested Library Breadcrumbs](slices/updates/dlc/dlc-46-nested-library-breadcrumbs.md)
   shows private parent paths when the parent is not directly reachable from
   navigation, without adding breadcrumbs to public pages.
 - **DLC 47 (implemented; app version 1.19.0):**
-  [Publication Type Themes](slices/update-efforts/dlc-47-publication-type-themes.md)
+  [Publication Type Themes](slices/updates/dlc/dlc-47-publication-type-themes.md)
   applies restrained role-matched tints to Book, Magazine, and Site
   publication workflows and associated private recipe pages, while preserving
   the Recipe Tin and unrelated-route palettes, mixed-type Library cues, and
   normal publication covers.
 - **DLC 48 (implemented; app version 1.20.0):**
-  [Pre-Recipe Preparation Instructions](slices/update-efforts/dlc-48-pre-recipe-prep-instructions.md)
+  [Pre-Recipe Preparation Instructions](slices/updates/dlc/dlc-48-pre-recipe-prep-instructions.md)
   adds a separate Markdown field for advance work, with safe private/public
   rendering and first-page-only paginated output.
 - **DLC 49 (implemented; app version 1.21.0):**
-  [Made Counter and Last-Made Stamp](slices/update-efforts/dlc-49-made-counter.md)
+  [Made Counter and Last-Made Stamp](slices/updates/dlc/dlc-49-made-counter.md)
   records the Made action and State invariants, owner backups, Find Search and
   Query filters, hidden-by-default columns in Find and publication recipe
   lists, output/privacy boundaries, and toolbar behavior. It shifts the
@@ -274,7 +274,7 @@ question. Its output is a decision-log entry, not shipped code.
 
 ### Phase 19: Text-only recipe import
 
-- **DLC 50 (implemented locally):** [Text-only Recipe JSON Import](slices/update-efforts/dlc-50-recipe-json-import.md)
+- **DLC 50 (implemented locally):** [Text-only Recipe JSON Import](slices/updates/dlc/dlc-50-recipe-json-import.md)
   imports one or more name-only or fully authored recipes into the publication
   currently open. It adds downloadable JSON template and schema files to the
   publication transfer menu and uses add-only conflict choices.
@@ -282,7 +282,7 @@ question. Its output is a decision-log entry, not shipped code.
 ### Phase 20: Admin Update UI polish
 
 - **DLC 51 (implemented; app version 1.22.3):**
-  [Admin Update UI Polish](slices/update-efforts/dlc-51-admin-update-ui-polish.md)
+  [Admin Update UI Polish](slices/updates/dlc/dlc-51-admin-update-ui-polish.md)
   renders Amount Type labels in lowercase, reduces reader Specifics
   to 0.90em, and orders the existing publication Transfer, Edit, and Add Recipe
   actions.

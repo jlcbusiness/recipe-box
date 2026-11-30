@@ -15,6 +15,7 @@ import {
   RecipeReader,
   RecipeReaderProvider,
 } from '../../app/recipes/recipe-reader';
+import { formatRecipeByline } from '../../lib/recipes/author-rules';
 import type { RecipeIngredient } from '../../lib/recipes/data';
 import {
   type InstructionInlineToken,
@@ -327,7 +328,10 @@ export default function PublicRecipePage(props: PublicRecipePageProps) {
               </h1>
               <PrepAheadTitleIndicator markdown={recipe.prep_ahead_markdown} />
             </div>
-            <p className="recipe-public-author">In {authorUsername}'s recipes</p>
+            <p className="recipe-public-author">{formatRecipeByline(recipe.author)}</p>
+            {recipe.author !== authorUsername && (
+              <p className="recipe-public-context">In {authorUsername}&apos;s recipes</p>
+            )}
             {recipe.attribution && (
               <p className="recipe-attribution">
                 From <cite>{recipe.attribution.publication_name}</cite>

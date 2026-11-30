@@ -1,6 +1,6 @@
 import { formatGroupedInteger, formatQuantity, parseGroupedInteger } from './measurement-rules';
 
-export type RecipeState = 'want_to_try' | 'tried' | 'will_not_try';
+export type RecipeState = 'want_to_try' | 'when_needed' | 'tried' | 'will_not_try';
 
 export const recipeScoreValues = [-5, -3, -1, 0, 1, 2, 3, 4, 5] as const;
 export type RecipeScore = (typeof recipeScoreValues)[number];

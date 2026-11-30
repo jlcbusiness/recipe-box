@@ -7,7 +7,7 @@ import { STANDARD_NUTRIENT_KEYS } from './nutrition-rules';
 export type RecipeSearchResult = {
   recipe_id: string;
   recipe_name: string;
-  state: 'want_to_try' | 'tried' | 'will_not_try';
+  state: 'want_to_try' | 'when_needed' | 'tried' | 'will_not_try';
   total_time_minutes: number | null;
   publication_name: string | null;
   rank: number;

@@ -125,7 +125,7 @@ export async function createPublication(
 
   const name = formText(formData, 'name');
   const publicationType = formText(formData, 'publication_type');
-  const author = publicationType === 'book' ? optionalText(formData, 'author') : null;
+  const author = optionalText(formData, 'author');
   const edition = publicationType === 'book' ? optionalText(formData, 'edition') : null;
   const isbnValue = publicationType === 'book' ? optionalText(formData, 'isbn') : null;
   const isbn = isbnValue ? normalizeIsbn(isbnValue) : null;

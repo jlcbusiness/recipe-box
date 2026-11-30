@@ -604,8 +604,17 @@ test('publication metadata edits preserve type, support all source fields, and d
 
   try {
     const bookId = await createPublication('Edit Book', 'book', 'Original Author');
-    const magazineId = await createPublication('Edit Magazine', 'magazine');
-    const siteId = await createPublication('Edit Site', 'site', null, 'https://old.example.test');
+    const magazineId = await createPublication(
+      'Edit Magazine',
+      'magazine',
+      'Original Magazine Author',
+    );
+    const siteId = await createPublication(
+      'Edit Site',
+      'site',
+      'Original Site Author',
+      'https://old.example.test',
+    );
     await signIn(page, user.email, user.password);
     await page.setViewportSize({ width: 1024, height: 900 });
     await page.goto(`/publications/${bookId}`);
@@ -777,17 +786,19 @@ test('publication metadata edits preserve type, support all source fields, and d
     await page.getByRole('button', { name: 'Edit publication' }).click();
     dialog = page.getByRole('dialog', { name: 'Edit publication' });
     await expect(dialog.getByLabel('Magazine name')).toHaveValue('Edit Magazine');
-    await expect(dialog.getByLabel('Author')).toHaveCount(0);
+    await expect(dialog.getByLabel('Author')).toHaveValue('Original Magazine Author');
     await expect(dialog.getByLabel('Site URL')).toHaveCount(0);
     await dialog.getByLabel('Magazine name').fill('Updated Magazine');
+    await dialog.getByLabel('Author').fill('Updated Magazine Author');
     await dialog.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Updated Magazine' })).toBeVisible();
+    await expect(page.locator('.publication-detail-meta')).toHaveText('Updated Magazine Author');
 
     await page.goto(`/publications/${siteId}`);
     await page.getByRole('button', { name: 'Edit publication' }).click();
     dialog = page.getByRole('dialog', { name: 'Edit publication' });
     await expect(dialog.getByLabel('Site URL')).toHaveValue('https://old.example.test');
-    await expect(dialog.getByLabel('Author')).toHaveCount(0);
+    await expect(dialog.getByLabel('Author')).toHaveValue('Original Site Author');
     const siteCoverBounds = await page
       .locator('.publication-detail-heading .publication-cover-site')
       .boundingBox();
@@ -795,6 +806,7 @@ test('publication metadata edits preserve type, support all source fields, and d
     if (!siteCoverBounds) throw new Error('Expected the Site cover to be measurable');
     expect(siteCoverBounds.width).toBeCloseTo(siteCoverBounds.height, 0);
     await dialog.getByLabel('Name', { exact: true }).fill('Updated Site');
+    await dialog.getByLabel('Author').fill('Updated Site Author');
     await dialog.getByLabel('Site URL').fill('');
     await dialog.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(dialog.locator('.publication-form-error')).toHaveText('Enter the Site URL.');
@@ -805,6 +817,7 @@ test('publication metadata edits preserve type, support all source fields, and d
       'href',
       'https://recipes.example.test/',
     );
+    await expect(page.locator('.publication-detail-meta')).toHaveText('Updated Site Author');
 
     await page.goto(`/publications/${bookId}`);
     await page.getByRole('button', { name: 'Edit publication' }).click();
@@ -1759,7 +1772,7 @@ test('an owner can create a publication, assign a recipe, and return it to the R
     const breadcrumb = page.getByRole('navigation', { name: 'Breadcrumb' });
     const recipeLink = breadcrumb.getByRole('link', { name: 'The Home Cook' });
     await expect(recipeLink).toBeVisible();
-    const attribution = page.locator('.recipe-detail-title > .recipe-attribution');
+    const attribution = page.locator('.recipe-detail-title-supporting > .recipe-attribution');
     await expect(attribution).toContainText('p. 142-145');
     await expect(attribution).not.toContainText('The Home Cook');
     await recipeLink.click();
@@ -2144,6 +2157,32 @@ test('publication recipe URLs show the host on desktop and truncate on mobile @e
     await expect(desktopSourceLink).toHaveCSS('text-decoration-line', 'none');
     await desktopSourceLink.hover();
     await expect(desktopSourceLink).toHaveCSS('text-decoration-line', 'underline');
+    const desktopHeading = page.locator('.recipe-detail-heading');
+    const desktopTitle = page.locator('.recipe-detail-title-row h1');
+    const desktopMarker = page
+      .locator('.recipe-detail-heading-actions .recipe-marker-toggle')
+      .first();
+    const desktopAttribution = page.locator('.recipe-attribution');
+    const [headingBounds, titleBounds, markerBounds, attributionBounds, urlLineCount] =
+      await Promise.all([
+        desktopHeading.boundingBox(),
+        desktopTitle.boundingBox(),
+        desktopMarker.boundingBox(),
+        desktopAttribution.boundingBox(),
+        desktopSourceLink
+          .locator('.recipe-source-url-full')
+          .evaluate((element) => element.getClientRects().length),
+      ]);
+    if (!headingBounds || !titleBounds || !markerBounds || !attributionBounds) {
+      throw new Error('Expected desktop recipe heading and attribution bounds.');
+    }
+    await expect(desktopHeading).toHaveAttribute('data-actions-stacked', 'false');
+    expect(
+      Math.abs(markerBounds.y + markerBounds.height - (titleBounds.y + titleBounds.height)),
+    ).toBeLessThanOrEqual(1);
+    expect(attributionBounds.x).toBeCloseTo(headingBounds.x, 0);
+    expect(attributionBounds.width).toBeCloseTo(headingBounds.width, 0);
+    expect(urlLineCount).toBe(1);
     await page.goto(`/publications/${sitePublicationId}`);
     await page.getByRole('button', { name: 'Choose List columns' }).click();
     await page.getByRole('checkbox', { name: 'URL', exact: true }).check();
@@ -2312,7 +2351,7 @@ test('publication records and creation history stay private to their owner @e2e'
   }
 });
 
-test('publication forms show only the fields for their selected type @e2e @a11y', async ({
+test('publication forms expose optional Authors for Magazine and Site @e2e @a11y', async ({
   page,
   request,
 }) => {
@@ -2324,9 +2363,17 @@ test('publication forms show only the fields for their selected type @e2e @a11y'
     await page.getByRole('link', { name: 'Add publication' }).click();
     await page.waitForLoadState('networkidle');
 
+    await expect(page.getByLabel('Author')).toBeVisible();
     await page.getByRole('radio', { name: 'Magazine' }).check();
     await page.getByLabel('Name').fill('Bon Appetit');
-    await expect(page.getByLabel('Author')).toHaveCount(0);
+    await expect(page.getByLabel('Author')).toBeVisible();
+    await page.getByLabel('Author').fill('  Magazine Author  ');
+    const desktopNameBounds = await page.getByLabel('Name').boundingBox();
+    const desktopAuthorBounds = await page.getByLabel('Author').boundingBox();
+    if (!desktopNameBounds || !desktopAuthorBounds) {
+      throw new Error('Desktop publication fields must be measurable.');
+    }
+    expect(desktopAuthorBounds.y).toBeGreaterThan(desktopNameBounds.y);
     await expect(page.getByLabel('Site URL')).toHaveCount(0);
     await expect(page.getByLabel('Issue / edition / date')).toHaveCount(0);
     const magazineA11y = await new AxeBuilder({ page }).analyze();
@@ -2334,23 +2381,89 @@ test('publication forms show only the fields for their selected type @e2e @a11y'
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Bon Appetit' })).toBeVisible();
     await expect(page.locator('.publication-cover-magazine')).toBeVisible();
+    await expect(page.locator('.publication-detail-meta')).toHaveText('Magazine Author');
+    await page.getByRole('button', { name: 'Edit publication' }).click();
+    const magazineDialog = page.getByRole('dialog', { name: 'Edit publication' });
+    await expect(magazineDialog.getByLabel('Author')).toHaveValue('Magazine Author');
+    await magazineDialog.getByLabel('Author').fill('');
+    await magazineDialog.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(magazineDialog).toBeHidden();
     await expect(page.locator('.publication-detail-meta')).toHaveCount(0);
     await expectNoHorizontalOverflow(page);
 
+    await page.setViewportSize({ width: 390, height: 844 });
     await page.getByRole('link', { name: 'Library', exact: true }).click();
     await page.getByRole('link', { name: 'Add publication' }).click();
     await page.waitForLoadState('networkidle');
     await page.getByRole('radio', { name: 'Site' }).check();
     await page.getByLabel('Name').fill('Example Cooking');
-    await expect(page.getByLabel('Author')).toHaveCount(0);
+    await expect(page.getByLabel('Author')).toBeVisible();
+    await page.getByLabel('Author').fill('Site Author');
     await expect(page.getByLabel('Issue / edition / date')).toHaveCount(0);
+    const mobileAuthorBounds = await page.getByLabel('Author').boundingBox();
+    const mobileSiteUrlBounds = await page.getByLabel('Site URL').boundingBox();
+    if (!mobileAuthorBounds || !mobileSiteUrlBounds) {
+      throw new Error('Mobile publication fields must be measurable.');
+    }
+    expect(mobileAuthorBounds.x + mobileAuthorBounds.width).toBeLessThanOrEqual(390);
+    expect(mobileSiteUrlBounds.x + mobileSiteUrlBounds.width).toBeLessThanOrEqual(390);
+    expect(mobileSiteUrlBounds.y).toBeGreaterThan(mobileAuthorBounds.y);
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.locator('.publication-form-error')).toHaveText('Enter the Site URL.');
+    await expect(page.getByLabel('Author')).toHaveValue('Site Author');
     await page.getByLabel('Site URL').fill('https://cooking.example.test');
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Example Cooking' })).toBeVisible();
     await expect(page.locator('.publication-cover-site')).toBeVisible();
+    await expect(page.locator('.publication-detail-meta')).toHaveText('Site Author');
     await expectNoHorizontalOverflow(page);
+  } finally {
+    await deleteTestUser(request, user);
+  }
+});
+
+test('a Site Author can be updated and cleared in its editor @e2e', async ({ page, request }) => {
+  const user = await createTestUser(request);
+  const config = await getLocalSupabaseConfig();
+
+  try {
+    const response = await request.post(`${config.apiUrl}/rest/v1/rpc/create_publication`, {
+      headers: {
+        apikey: config.anonKey,
+        Authorization: `Bearer ${user.accessToken}`,
+      },
+      data: {
+        p_name: 'Site Author Edit',
+        p_publication_type: 'site',
+        p_author: 'Original Site Author',
+        p_edition: null,
+        p_isbn: null,
+        p_retailer_url: null,
+        p_issue: null,
+        p_site_url: 'https://site-author.example.test',
+      },
+    });
+    expect(response.ok(), await response.text()).toBeTruthy();
+    const siteId = (await response.json()) as string;
+
+    await signIn(page, user.email, user.password);
+    await page.goto(`/publications/${siteId}`);
+    await page.getByRole('button', { name: 'Edit publication' }).click();
+    let dialog = page.getByRole('dialog', { name: 'Edit publication' });
+    let authorInput = dialog.getByRole('textbox', { name: 'Author', exact: true });
+    await expect(authorInput).toHaveValue('Original Site Author');
+    await authorInput.fill('Updated Site Author');
+    await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.locator('.publication-detail-meta')).toHaveText('Updated Site Author');
+
+    await page.getByRole('button', { name: 'Edit publication' }).click();
+    dialog = page.getByRole('dialog', { name: 'Edit publication' });
+    authorInput = dialog.getByRole('textbox', { name: 'Author', exact: true });
+    await authorInput.fill('');
+    await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.locator('.publication-detail-meta')).toHaveCount(0);
   } finally {
     await deleteTestUser(request, user);
   }

@@ -42,7 +42,7 @@ Biome and Markdown checks passed.
 
 ## Existing pattern and references
 
-- Parent: [Effort 1](../update-efforts/effort-1-catalog-and-display.md)
+- Parent: [Effort 1](../updates/effort-1-catalog-and-display.md)
 - [Comprehensive reference: Settings picklists](../../comprehensive-reference/05-settings-and-taxonomies.md#81-centralized-picklist-management)
 - [Data model](../../data-model.md)
 - [Design philosophy](../../design-philosophy.md)

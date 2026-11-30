@@ -12,7 +12,7 @@ import { STANDARD_NUTRIENT_KEYS } from './nutrition-rules';
 import type { RecipeScore } from './recipe-rules';
 import type { TagColorKey } from './tag-colors';
 
-export type RecipeState = 'want_to_try' | 'tried' | 'will_not_try';
+export type RecipeState = 'want_to_try' | 'when_needed' | 'tried' | 'will_not_try';
 
 export type PublicationType = 'book' | 'magazine' | 'site' | 'collection';
 
@@ -154,6 +154,7 @@ export type RecipeRecord = {
   public_id: string;
   is_private: boolean;
   name: string;
+  author_override: string | null;
   publication_id: string;
   publication_page: string | null;
   recipe_url: string | null;
@@ -412,7 +413,7 @@ export async function getRecipe(
   const { data, error } = await supabase
     .from('recipes')
     .select(
-      'id, public_id, is_private, name, publication_id, publication_page, recipe_url, food_type_id, state, verdict_id, enthusiasm_id, score, is_starred, is_hearted, made_count, last_made_at, occasion_details, reason, serves, makes_quantity, makes_thing, total_time_minutes, prep_ahead_markdown, notes_markdown, nutrition_overrides, version, created_at, updated_at',
+      'id, public_id, is_private, name, author_override, publication_id, publication_page, recipe_url, food_type_id, state, verdict_id, enthusiasm_id, score, is_starred, is_hearted, made_count, last_made_at, occasion_details, reason, serves, makes_quantity, makes_thing, total_time_minutes, prep_ahead_markdown, notes_markdown, nutrition_overrides, version, created_at, updated_at',
     )
     .eq('id', recipeId)
     .is('trashed_at', null)
@@ -687,6 +688,47 @@ export async function getRecipe(
   } as RecipeRecord;
 }
 
+export async function getRecipeTagChipsByRecipe(
+  supabase: RecipeSupabaseClient,
+  recipeIds: string[],
+): Promise<Map<string, TagOption[]>> {
+  if (recipeIds.length === 0) return new Map();
+
+  const { data: assignments, error: assignmentError } = await supabase
+    .from('recipe_tags')
+    .select('recipe_id, tag_id')
+    .in('recipe_id', recipeIds);
+
+  if (assignmentError) {
+    throw new Error('Unable to load recipe tags.');
+  }
+
+  const tagIds = [...new Set((assignments ?? []).map(({ tag_id }) => tag_id))];
+  if (tagIds.length === 0) return new Map();
+
+  const { data: tagRows, error: tagsError } = await supabase
+    .from('tags')
+    .select('id, name, color_key')
+    .in('id', tagIds);
+
+  if (tagsError) {
+    throw new Error('Unable to load recipe tags.');
+  }
+
+  const tagById = new Map((tagRows ?? []).map((tag) => [tag.id, tag as TagOption]));
+  const tagsByRecipe = new Map<string, TagOption[]>();
+  for (const assignment of assignments ?? []) {
+    const tag = tagById.get(assignment.tag_id);
+    if (!tag) continue;
+
+    const tags = tagsByRecipe.get(assignment.recipe_id) ?? [];
+    tags.push(tag);
+    tagsByRecipe.set(assignment.recipe_id, tags);
+  }
+
+  return new Map([...tagsByRecipe].map(([recipeId, tags]) => [recipeId, sortTagOptions(tags)]));
+}
+
 export async function getRecipeExplorerColumnValues(
   supabase: RecipeSupabaseClient,
   recipeIds: string[],
@@ -698,10 +740,10 @@ export async function getRecipeExplorerColumnValues(
     recipesResult,
     ingredientsResult,
     assignmentsResult,
-    tagsResult,
     pairingsResult,
     citationsResult,
     nutritionResult,
+    recipeTagsByRecipe,
   ] = await Promise.all([
     supabase
       .from('recipes')
@@ -719,7 +761,6 @@ export async function getRecipeExplorerColumnValues(
       .from('recipe_picklist_assignments')
       .select('recipe_id, category, picklist_value_id')
       .in('recipe_id', recipeIds),
-    supabase.from('recipe_tags').select('recipe_id, tag_id').in('recipe_id', recipeIds),
     supabase
       .from('recipe_pairings')
       .select('source_recipe_id, display_text, position')
@@ -734,13 +775,13 @@ export async function getRecipeExplorerColumnValues(
     includeNutrition
       ? supabase.rpc('recipe_explorer_nutrition', { p_recipe_ids: recipeIds })
       : Promise.resolve({ data: [], error: null }),
+    getRecipeTagChipsByRecipe(supabase, recipeIds),
   ]);
 
   if (
     recipesResult.error ||
     ingredientsResult.error ||
     assignmentsResult.error ||
-    tagsResult.error ||
     pairingsResult.error ||
     citationsResult.error ||
     nutritionResult.error
@@ -757,9 +798,7 @@ export async function getRecipeExplorerColumnValues(
     ).map(({ recipe_id, nutrition_values }) => [recipe_id, nutrition_values]),
   );
   const mainIngredients = ingredientsResult.data ?? [];
-  const tagAssignments = tagsResult.data ?? [];
   const ingredientIds = [...new Set(mainIngredients.map(({ ingredient_id }) => ingredient_id))];
-  const tagIds = [...new Set(tagAssignments.map(({ tag_id }) => tag_id))];
   const publicationIds = [
     ...new Set(
       recipesResult.data
@@ -767,26 +806,22 @@ export async function getRecipeExplorerColumnValues(
         .filter((id): id is string => id !== null) ?? [],
     ),
   ];
-  const [ingredientNamesResult, tagNamesResult, publicationNamesResult] = await Promise.all([
+  const [ingredientNamesResult, publicationNamesResult] = await Promise.all([
     ingredientIds.length
       ? supabase.from('ingredients').select('id, name').in('id', ingredientIds)
-      : Promise.resolve({ data: [], error: null }),
-    tagIds.length
-      ? supabase.from('tags').select('id, name').in('id', tagIds)
       : Promise.resolve({ data: [], error: null }),
     publicationIds.length
       ? supabase.from('publications').select('id, name').in('id', publicationIds)
       : Promise.resolve({ data: [], error: null }),
   ]);
 
-  if (ingredientNamesResult.error || tagNamesResult.error || publicationNamesResult.error) {
+  if (ingredientNamesResult.error || publicationNamesResult.error) {
     throw new Error('Unable to load recipe list details.');
   }
 
   const ingredientNameById = new Map(
     (ingredientNamesResult.data ?? []).map(({ id, name }) => [id, name]),
   );
-  const tagNameById = new Map((tagNamesResult.data ?? []).map(({ id, name }) => [id, name]));
   const publicationNameById = new Map(
     (publicationNamesResult.data ?? []).map(({ id, name }) => [id, name]),
   );
@@ -832,13 +867,6 @@ export async function getRecipeExplorerColumnValues(
     if (name) values.push(name);
     ingredientsByRecipe.set(ingredient.recipe_id, values);
   }
-  const tagsByRecipe = new Map<string, string[]>();
-  for (const assignment of tagAssignments) {
-    const values = tagsByRecipe.get(assignment.recipe_id) ?? [];
-    const name = tagNameById.get(assignment.tag_id);
-    if (name) values.push(name);
-    tagsByRecipe.set(assignment.recipe_id, values);
-  }
   const pairingsByRecipe = new Map<string, string[]>();
   for (const pairing of pairingsResult.data ?? []) {
     const values = pairingsByRecipe.get(pairing.source_recipe_id) ?? [];
@@ -867,7 +895,9 @@ export async function getRecipeExplorerColumnValues(
           ? enthusiasm
           : recipe.state === 'tried'
             ? verdict
-            : recipe.reason;
+            : recipe.state === 'will_not_try'
+              ? recipe.reason
+              : null;
       const values: Record<string, string | null> = {
         publication: recipe.publication_id
           ? (publicationNameById.get(recipe.publication_id) ?? null)
@@ -890,7 +920,7 @@ export async function getRecipeExplorerColumnValues(
         food_type: recipe.food_type_id ? (picklistById.get(recipe.food_type_id) ?? null) : null,
         meal_type: sortedDisplayValues(assignments?.get('meal_type')),
         cuisine: sortedDisplayValues(assignments?.get('cuisine')),
-        tags: sortedDisplayValues(tagsByRecipe.get(recipe.id)),
+        tags: sortedDisplayValues(recipeTagsByRecipe.get(recipe.id)?.map(({ name }) => name)),
         main_ingredients: ingredientsByRecipe.get(recipe.id)?.join(', ') ?? null,
         total_time_minutes: optionalValue(recipe.total_time_minutes),
         score: optionalValue(recipe.score),
@@ -899,11 +929,13 @@ export async function getRecipeExplorerColumnValues(
         made_count:
           recipe.state === 'will_not_try'
             ? null
-            : recipe.state === 'want_to_try'
+            : recipe.state === 'want_to_try' || recipe.state === 'when_needed'
               ? '0'
               : optionalValue(recipe.made_count),
         last_made_at:
-          recipe.state === 'will_not_try' || recipe.state === 'want_to_try'
+          recipe.state === 'will_not_try' ||
+          recipe.state === 'want_to_try' ||
+          recipe.state === 'when_needed'
             ? null
             : recipe.last_made_at,
         created_at: recipe.created_at,
@@ -978,6 +1010,7 @@ export async function getTrashedPublications(
 
 export const recipeStateLabels: Record<RecipeState, string> = {
   want_to_try: 'Want to try',
+  when_needed: 'When needed',
   tried: 'Tried',
   will_not_try: 'Will not try',
 };

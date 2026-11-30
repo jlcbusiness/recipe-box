@@ -15,6 +15,49 @@
   width: 100%;
 }
 
+.recipe-author-control {
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.recipe-author-control > .recipe-field {
+  width: 100%;
+}
+
+.recipe-form input.recipe-author-inherited {
+  color: color-mix(in srgb, var(--ink) 65%, white 35%);
+}
+
+.recipe-author-hint,
+.recipe-author-username-help {
+  max-width: 100%;
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.recipe-author-by-username {
+  display: inline-flex;
+  min-height: 32px;
+  align-items: center;
+  gap: 7px;
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.recipe-author-by-username input {
+  width: 16px;
+  min-width: 16px;
+  min-height: 16px;
+  margin: 0;
+}
+
 .recipe-pre-instruction-section > legend {
   color: var(--tomato);
 }

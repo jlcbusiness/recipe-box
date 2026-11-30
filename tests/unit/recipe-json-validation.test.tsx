@@ -39,6 +39,31 @@ describe('recipe JSON validation', () => {
     );
   });
 
+  it('accepts When needed and rejects its incompatible conditional fields', () => {
+    const whenNeeded = {
+      ...minimalRecipeJson,
+      recipes: [{ name: 'Keep for later', state: 'when_needed' }],
+    };
+    expect(() => parse(JSON.stringify(whenNeeded))).not.toThrow();
+
+    const withEnthusiasm = {
+      ...minimalRecipeJson,
+      recipes: [{ name: 'Keep for later', state: 'when_needed', enthusiasm: 'Maybe' }],
+    };
+    expect(() => parse(JSON.stringify(withEnthusiasm))).toThrow(
+      'Enthusiasm is only valid when state is want_to_try.',
+    );
+  });
+
+  it('rejects unsupported recipe states', () => {
+    const unsupported = {
+      ...minimalRecipeJson,
+      recipes: [{ name: 'Unknown state', state: 'planned' }],
+    };
+
+    expect(() => parse(JSON.stringify(unsupported))).toThrow(RecipeJsonValidationError);
+  });
+
   it.each([
     ['comments in .json', `// Not JSON\n${JSON.stringify(minimalRecipeJson)}`, 'recipes.json'],
     [

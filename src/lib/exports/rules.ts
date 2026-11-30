@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto';
+import { resolveRecipeAuthor } from '../recipes/author-rules';
+import type { PublicationType } from '../recipes/data';
 
-export const EXPORT_SCHEMA_VERSION = 16;
+export const EXPORT_SCHEMA_VERSION = 17;
 export const EXPORT_DATA_BYTES_LIMIT = 64 * 1024 * 1024;
 export const EXPORT_MEDIA_BYTES_LIMIT = 1024 * 1024 * 1024;
 export const DATABASE_EXPORT_REMINDER_DAYS = 30;
@@ -210,6 +212,8 @@ export const portableRecordFields: Record<ExportTableName, readonly string[]> = 
   recipes: [
     'id',
     'name',
+    'author_override',
+    'effective_author',
     'food_type_id',
     'state',
     'score',
@@ -575,6 +579,11 @@ function makeRecordSet(
 
 export function buildPortableData(snapshot: ExportSnapshot, scope: ExportScope): PortableData {
   const records = makeRecordSet(snapshot, scope);
+  const publicationsById = new Map(
+    records.publications.flatMap((publication) =>
+      typeof publication.id === 'string' ? [[publication.id, publication] as const] : [],
+    ),
+  );
   const preferences =
     scope.type === 'database'
       ? Object.fromEntries(
@@ -592,7 +601,34 @@ export function buildPortableData(snapshot: ExportSnapshot, scope: ExportScope):
     records: Object.fromEntries(
       exportTableNames.map((table) => [
         table,
-        records[table].map((record) => portableRecord(table, record)),
+        records[table].map((record) => {
+          if (table !== 'recipes') {
+            return portableRecord(table, record);
+          }
+          const publication =
+            typeof record.publication_id === 'string'
+              ? publicationsById.get(record.publication_id)
+              : undefined;
+          const publicationType = publication?.publication_type;
+          const authorPublication =
+            publication &&
+            (publicationType === 'book' ||
+              publicationType === 'magazine' ||
+              publicationType === 'site' ||
+              publicationType === 'collection')
+              ? {
+                  publication_type: publicationType as PublicationType,
+                  author: typeof publication.author === 'string' ? publication.author : null,
+                }
+              : null;
+          return portableRecord(table, {
+            ...record,
+            effective_author: resolveRecipeAuthor(
+              typeof record.author_override === 'string' ? record.author_override : null,
+              authorPublication,
+            ),
+          });
+        }),
       ]),
     ) as Record<ExportTableName, ExportRecord[]>,
   };

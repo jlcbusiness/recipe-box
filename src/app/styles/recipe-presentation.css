@@ -14,7 +14,7 @@
 
 .recipe-page-heading.recipe-detail-heading {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) max-content;
+  grid-template-columns: minmax(max-content, 1fr) max-content;
   align-items: start;
   gap: 8px;
 }

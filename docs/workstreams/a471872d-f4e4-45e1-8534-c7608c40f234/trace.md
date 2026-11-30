@@ -5,7 +5,7 @@
 - Read the slice workflow, reader/editor design contracts, DLC 04 and DLC 37,
   the data model, and the current reader/editor division paths and tests.
 - Created and revised the proposed
-  [DLC 38 brief](../../plans/slices/update-efforts/dlc-38-separate-divide-from-preparation.md)
+  [DLC 38 brief](../../plans/slices/updates/dlc/dlc-38-separate-divide-from-preparation.md)
   following user feedback.
 - Verified the brief with targeted Markdown lint; all referenced repository
   files exist. The repository-wide Markdown lint also ran and reported existing

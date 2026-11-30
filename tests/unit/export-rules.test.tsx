@@ -52,6 +52,7 @@ function createSnapshot() {
           id: firstRecipeId,
           account_id: ownerId,
           publication_id: firstPublicationId,
+          author_override: null,
           publication_page: 'Spring 2026',
           name: 'Lemon cake',
           state: 'tried',
@@ -78,6 +79,7 @@ function createSnapshot() {
           id: secondRecipeId,
           account_id: ownerId,
           publication_id: secondPublicationId,
+          author_override: 'Recipe Tin author',
           name: 'Tomato soup',
           state: 'tried',
           total_time_minutes: 20,
@@ -103,8 +105,20 @@ function createSnapshot() {
         },
       ],
       publications: [
-        { id: firstPublicationId, account_id: ownerId, name: 'Cakes' },
-        { id: secondPublicationId, account_id: ownerId, name: 'Soups' },
+        {
+          id: firstPublicationId,
+          account_id: ownerId,
+          publication_type: 'book',
+          name: 'Cakes',
+          author: 'Baker',
+        },
+        {
+          id: secondPublicationId,
+          account_id: ownerId,
+          publication_type: 'collection',
+          name: 'Soups',
+          author: null,
+        },
       ],
       recipe_picklist_values: [
         { id: 'food-type-cake', account_id: ownerId, category: 'food_type' },
@@ -287,10 +301,10 @@ function createSnapshot() {
 }
 
 describe('export rules', () => {
-  it('exports Made values with the recipe graph in schema version 16', () => {
+  it('exports effective recipe authors with the recipe graph in schema version 17', () => {
     const output = buildPortableData(createSnapshot(), { type: 'recipe', id: firstRecipeId });
 
-    expect(output.schema_version).toBe(16);
+    expect(output.schema_version).toBe(17);
     expect(output.records.recipe_ingredients[0]).toMatchObject({
       alternate_note: 'or half and half',
     });
@@ -300,6 +314,10 @@ describe('export rules', () => {
       display_text: 'Stovetop Chicken & Broccoli Casserole',
     });
     expect(output.records.recipes[0]).toMatchObject({ saved_from_public_id: sourcePublicId });
+    expect(output.records.recipes[0]).toMatchObject({
+      author_override: null,
+      effective_author: 'Baker',
+    });
     expect(output.records.recipes[0]).toMatchObject({
       total_time_minutes: 40,
       prep_ahead_markdown: 'Soak overnight.',
@@ -491,7 +509,7 @@ describe('export rules', () => {
       { type: 'database' },
     );
 
-    expect(output.schema_version).toBe(16);
+    expect(output.schema_version).toBe(17);
     expect(output.account_preferences).toMatchObject({
       volume_system: 'recipe',
       weight_system: 'recipe',
@@ -511,7 +529,7 @@ describe('export rules', () => {
       new Date('2026-10-15T12:00:00.000Z'),
     );
 
-    expect(manifest.schema_version).toBe(16);
+    expect(manifest.schema_version).toBe(17);
     expect(manifest.scope).toEqual({ type: 'recipe', id: firstRecipeId });
     expect(manifest.files).toEqual([
       {

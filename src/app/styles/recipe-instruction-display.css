@@ -753,8 +753,15 @@
   margin-top: 8px;
 }
 
-.recipe-public-author {
+.recipe-public-author,
+.recipe-detail-author {
   margin: 5px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.recipe-public-context {
+  margin: 3px 0 0;
   color: var(--muted);
   font-size: 14px;
 }

@@ -122,8 +122,8 @@
   .recipe-summary-layout-with-photos.recipe-summary-layout-with-detail-heading {
     grid-template-areas:
       "photo heading"
-      "photo details";
-    --recipe-detail-toolbar-width: 444px;
+      "details details";
+    --recipe-detail-toolbar-width: 476px;
     grid-template-columns:
       minmax(
         0,
@@ -136,7 +136,7 @@
   .recipe-summary-layout-with-photos.recipe-summary-layout-with-detail-heading:has(
     .recipe-rating-action-form
   ) {
-    --recipe-detail-toolbar-width: 480px;
+    --recipe-detail-toolbar-width: 524px;
   }
 
   .recipe-summary-layout-with-photos.recipe-summary-layout-with-detail-heading
@@ -165,9 +165,17 @@
 
   .recipe-summary-layout-with-detail-heading
     > .recipe-page-heading.recipe-detail-heading
-    > .recipe-detail-tags-row {
+    > .recipe-detail-title-supporting {
     grid-column: 1 / -1;
     grid-row: 3;
+    min-width: 0;
+  }
+
+  .recipe-summary-layout-with-detail-heading
+    > .recipe-page-heading.recipe-detail-heading
+    > .recipe-detail-tags-row {
+    grid-column: 1 / -1;
+    grid-row: 4;
     margin: 8px 0 0;
   }
 
@@ -187,8 +195,14 @@
 
   .recipe-summary-layout-with-detail-heading
     > .recipe-page-heading.recipe-detail-heading:not(:has(> .private-breadcrumbs))
-    > .recipe-detail-tags-row {
+    > .recipe-detail-title-supporting {
     grid-row: 2;
+  }
+
+  .recipe-summary-layout-with-detail-heading
+    > .recipe-page-heading.recipe-detail-heading:not(:has(> .private-breadcrumbs))
+    > .recipe-detail-tags-row {
+    grid-row: 3;
   }
 }
 
@@ -206,15 +220,63 @@
   .recipe-summary-layout-with-detail-heading
     > .recipe-page-heading.recipe-detail-heading
     > .recipe-detail-heading-actions {
-    grid-row: 1;
-    align-self: center;
+    grid-row: 2;
+    align-self: start;
+    margin: 0;
+    padding-top: 0;
+    transform: none;
   }
 
   .recipe-summary-layout-with-detail-heading
-    > .recipe-page-heading.recipe-detail-heading:has(> .private-breadcrumbs)
+    > .recipe-page-heading.recipe-detail-heading:not(:has(> .private-breadcrumbs))
     > .recipe-detail-heading-actions {
-    margin-bottom: -16px;
-    transform: translateY(-24px);
+    grid-row: 1;
+  }
+
+  .recipe-summary-layout-with-detail-heading
+    > .recipe-page-heading.recipe-detail-heading[data-actions-stacked="false"]
+    > .recipe-detail-heading-actions {
+    transform: translateY(-14px);
+  }
+
+  .recipe-summary-layout-with-detail-heading
+    > .recipe-page-heading.recipe-detail-heading[data-actions-stacked="false"]
+    > .recipe-detail-title-supporting {
+    margin-top: -14px;
+  }
+
+  .recipe-summary-layout-with-detail-heading
+    > .recipe-page-heading.recipe-detail-heading[data-actions-stacked="true"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .recipe-summary-layout-with-detail-heading
+    > .recipe-page-heading.recipe-detail-heading[data-actions-stacked="true"]
+    > .recipe-detail-heading-actions {
+    grid-column: 1;
+    grid-row: auto;
+    align-self: start;
+    justify-self: end;
+    margin: 8px 0 0;
+    padding-top: 0;
+    transform: none;
+  }
+
+  .recipe-summary-layout-with-detail-heading
+    > .recipe-page-heading.recipe-detail-heading[data-actions-stacked="true"]
+    .recipe-made-last-made {
+    position: static;
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-self: end;
+    margin: 4px 0 0;
+  }
+
+  .recipe-summary-layout-with-photos.recipe-summary-layout-with-detail-heading
+    > .recipe-page-heading.recipe-detail-heading[data-actions-stacked="false"]
+    > .recipe-detail-heading-actions
+    .recipe-made-last-made {
+    top: -20px;
   }
 }
 
@@ -231,64 +293,13 @@
     grid-column: 1;
     grid-row: auto;
     margin-top: 8px;
+    padding-top: 0;
+    transform: none;
   }
 
   .recipe-summary-layout-with-photos.recipe-summary-layout-with-detail-heading
     > .recipe-photo-gallery {
     margin-top: 16px;
-  }
-}
-
-@media screen and (min-width: 761px) {
-  @container recipe-summary (max-width: 1272px) {
-    .recipe-summary-layout-with-photos:has(.recipe-rating-action-form)
-      > .recipe-page-heading.recipe-detail-heading {
-      grid-template-columns: minmax(0, 1fr);
-    }
-
-    .recipe-summary-layout-with-photos:has(.recipe-rating-action-form)
-      > .recipe-page-heading.recipe-detail-heading
-      > .recipe-detail-heading-actions {
-      grid-column: 1;
-      grid-row: auto;
-      margin-top: 8px;
-      margin-bottom: 0;
-      transform: none;
-    }
-  }
-
-  @container recipe-summary (max-width: 1200px) {
-    .recipe-summary-layout-with-photos:not(:has(.recipe-rating-action-form))
-      > .recipe-page-heading.recipe-detail-heading {
-      grid-template-columns: minmax(0, 1fr);
-    }
-
-    .recipe-summary-layout-with-photos:not(:has(.recipe-rating-action-form))
-      > .recipe-page-heading.recipe-detail-heading
-      > .recipe-detail-heading-actions {
-      grid-column: 1;
-      grid-row: auto;
-      margin-top: 8px;
-      margin-bottom: 0;
-      transform: none;
-    }
-  }
-
-  @container recipe-summary (max-width: 960px) {
-    .recipe-summary-layout-with-detail-heading:not(.recipe-summary-layout-with-photos)
-      > .recipe-page-heading.recipe-detail-heading {
-      grid-template-columns: minmax(0, 1fr);
-    }
-
-    .recipe-summary-layout-with-detail-heading:not(.recipe-summary-layout-with-photos)
-      > .recipe-page-heading.recipe-detail-heading
-      > .recipe-detail-heading-actions {
-      grid-column: 1;
-      grid-row: auto;
-      margin-top: 8px;
-      margin-bottom: 0;
-      transform: none;
-    }
   }
 }
 

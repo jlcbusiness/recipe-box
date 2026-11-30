@@ -59,7 +59,7 @@ export function validatePublicationDetails(
     return {
       data: {
         name,
-        author: null,
+        author: input.author?.trim() || null,
         edition: null,
         isbn: null,
         retailerUrl: null,
@@ -72,7 +72,7 @@ export function validatePublicationDetails(
   return {
     data: {
       name,
-      author: null,
+      author: input.author?.trim() || null,
       edition: null,
       isbn: null,
       retailerUrl: null,

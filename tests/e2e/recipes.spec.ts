@@ -20,6 +20,278 @@ async function signIn(page: import('@playwright/test').Page, email: string, pass
   await expect(page).toHaveURL(/\/(?:app|recipes|publications(?:\/[0-9a-f-]+)?)(?:\?.*)?$/);
 }
 
+function relativeLuminance(color: string) {
+  const channels = color
+    .match(/\d+(?:\.\d+)?/g)
+    ?.slice(0, 3)
+    .map(Number);
+  if (!channels || channels.length !== 3) throw new Error(`Unexpected computed color: ${color}`);
+  const isSrgb = color.startsWith('color(srgb ');
+  const linear = channels.map((channel) => {
+    const value = isSrgb ? channel : channel / 255;
+    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  });
+  return linear[0] * 0.2126 + linear[1] * 0.7152 + linear[2] * 0.0722;
+}
+
+function contrastRatio(first: string, second: string) {
+  const values = [relativeLuminance(first), relativeLuminance(second)].sort((a, b) => b - a);
+  return (values[0] + 0.05) / (values[1] + 0.05);
+}
+
+test('recipe Author follows publication defaults and stages Recipe Tin bylines @e2e @a11y', async ({
+  page,
+  request,
+}) => {
+  const user = await createTestUser(request);
+  const config = await getLocalSupabaseConfig();
+  const userHeaders = {
+    apikey: config.anonKey,
+    Authorization: `Bearer ${user.accessToken}`,
+  };
+
+  try {
+    await signIn(page, user.email, user.password);
+    await page.goto('/recipes/new');
+    const author = page.getByRole('textbox', { name: 'Author' });
+    await expect(author).toHaveValue('Unknown author');
+    const inheritedColors = await author.evaluate((element) => {
+      const styles = getComputedStyle(element);
+      return { background: styles.backgroundColor, text: styles.color };
+    });
+    await author.fill('Temporary Author Override');
+    const overrideColor = await author.evaluate((element) => getComputedStyle(element).color);
+    expect(contrastRatio(inheritedColors.text, overrideColor)).toBeGreaterThanOrEqual(3);
+    expect(contrastRatio(inheritedColors.text, inheritedColors.background)).toBeGreaterThanOrEqual(
+      4.5,
+    );
+    await author.fill('');
+    await page.getByLabel('Name').focus();
+    await expect(author).toHaveValue('Unknown author');
+    await expect(page.locator('.recipe-author-by-username')).toHaveCount(0);
+    await expect(
+      page.getByText('Set a public username in Settings to use this option.'),
+    ).toBeVisible();
+    await expect(
+      page.locator('#recipe-form').getByRole('link', { name: 'Settings' }),
+    ).toHaveAttribute('href', '/account/username');
+    const authorControlAccessibility = await new AxeBuilder({ page })
+      .include('.recipe-author-control')
+      .analyze();
+    expect(authorControlAccessibility.violations).toEqual([]);
+
+    async function createPublication(
+      name: string,
+      publicationAuthor: string,
+      publicationType: 'book' | 'site' = 'book',
+    ) {
+      const response = await request.post(`${config.apiUrl}/rest/v1/rpc/create_publication`, {
+        headers: userHeaders,
+        data: {
+          p_name: name,
+          p_publication_type: publicationType,
+          p_author: publicationAuthor,
+          p_edition: null,
+          p_isbn: null,
+          p_retailer_url: null,
+          p_issue: null,
+          p_site_url: publicationType === 'site' ? 'https://example.test/recipes' : null,
+          p_tag_ids: [],
+        },
+      });
+      expect(response.ok(), await response.text()).toBeTruthy();
+      const publicationId = await response.json();
+      if (typeof publicationId !== 'string') {
+        throw new Error('Expected publication creation to return its ID.');
+      }
+      return publicationId;
+    }
+
+    const firstPublicationId = await createPublication(
+      `Author source A ${user.id.slice(0, 8)}`,
+      'Ada Baker',
+    );
+    const secondPublicationId = await createPublication(
+      `Author source B ${user.id.slice(0, 8)}`,
+      'Grace Cook',
+    );
+    await page.goto(`/recipes/new?publication=${firstPublicationId}`);
+    await expect(author).toHaveValue('Ada Baker');
+    await expect(page.locator('#recipe-author-hint')).toHaveText(
+      `Default from Author source A ${user.id.slice(0, 8)}: Ada Baker.`,
+    );
+    const publication = page.getByRole('combobox', { name: 'Publication' });
+    await publication.fill(`Author source B ${user.id.slice(0, 8)}`);
+    await page
+      .getByRole('option', { name: new RegExp(`Author source B ${user.id.slice(0, 8)}`) })
+      .click();
+    await expect(author).toHaveValue('Grace Cook');
+    await author.fill('Grandma Alice');
+    await publication.fill(`Author source A ${user.id.slice(0, 8)}`);
+    await page
+      .getByRole('option', { name: new RegExp(`Author source A ${user.id.slice(0, 8)}`) })
+      .click();
+    await expect(author).toHaveValue('Grandma Alice');
+    await author.fill('');
+    await page.getByLabel('Name').focus();
+    await expect(author).toHaveValue('Ada Baker');
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    ).toBe(true);
+
+    const sitePublicationId = await createPublication(
+      `Author site ${user.id.slice(0, 8)}`,
+      'Site Author',
+      'site',
+    );
+    await page.goto(`/recipes/new?publication=${sitePublicationId}`);
+    await expect(author).toHaveValue('Site Author');
+    await author.fill('Custom Site Author');
+    await expect(page.getByRole('button', { name: 'Use default', exact: true })).toHaveCount(0);
+
+    await author.fill('');
+    await page.getByLabel('Name').focus();
+    await expect(author).toHaveValue('Site Author');
+    await expect(page.getByRole('button', { name: 'Use default', exact: true })).toHaveCount(0);
+
+    async function expectAuthorUrlVerticalSpacing(viewportWidth: number) {
+      const publicationBounds = await page
+        .getByRole('combobox', { name: 'Publication' })
+        .boundingBox();
+      const authorHintBounds = await page.locator('#recipe-author-hint').boundingBox();
+      const urlLabelBounds = await page
+        .locator('label[for="recipe-publication-url"]')
+        .boundingBox();
+      const urlBounds = await page.getByRole('textbox', { name: 'Url' }).boundingBox();
+      const stateFieldsBounds = await page.locator('.recipe-state-fields').boundingBox();
+      if (
+        !publicationBounds ||
+        !authorHintBounds ||
+        !urlLabelBounds ||
+        !urlBounds ||
+        !stateFieldsBounds
+      ) {
+        throw new Error('Expected the Author, Url, and State fields to be visible.');
+      }
+
+      const topGap =
+        viewportWidth > 640
+          ? urlLabelBounds.y - publicationBounds.y - publicationBounds.height
+          : urlLabelBounds.y - authorHintBounds.y - authorHintBounds.height;
+      const expectedTopGap = viewportWidth > 640 ? 8 : 2;
+      expect(Math.abs(topGap - expectedTopGap)).toBeLessThan(1);
+      expect(Math.abs(stateFieldsBounds.y - urlBounds.y - urlBounds.height - 8)).toBeLessThan(1);
+      expect(urlBounds.y - authorHintBounds.y - authorHintBounds.height).toBeGreaterThanOrEqual(-1);
+    }
+
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await expectAuthorUrlVerticalSpacing(1280);
+    const publicationInput = page.getByRole('combobox', { name: 'Publication' });
+    const urlInput = page.getByRole('textbox', { name: 'Url' });
+    const publicationBounds = await publicationInput.boundingBox();
+    const authorBounds = await author.boundingBox();
+    const urlBounds = await urlInput.boundingBox();
+    if (!publicationBounds || !authorBounds || !urlBounds) {
+      throw new Error('Expected Publication, Author, and Url fields to be visible.');
+    }
+    expect(authorBounds.x).toBeGreaterThan(publicationBounds.x);
+    expect(Math.abs(authorBounds.y - publicationBounds.y)).toBeLessThan(1);
+    expect(urlBounds.y).toBeGreaterThan(authorBounds.y);
+
+    await page.setViewportSize({ width: 641, height: 844 });
+    await expectAuthorUrlVerticalSpacing(641);
+    const boundaryPublicationBounds = await publicationInput.boundingBox();
+    const boundaryAuthorBounds = await author.boundingBox();
+    const boundaryUrlBounds = await urlInput.boundingBox();
+    if (!boundaryPublicationBounds || !boundaryAuthorBounds || !boundaryUrlBounds) {
+      throw new Error('Expected the fields to remain visible above the mobile breakpoint.');
+    }
+    expect(boundaryAuthorBounds.x).toBeGreaterThan(boundaryPublicationBounds.x);
+    expect(Math.abs(boundaryAuthorBounds.y - boundaryPublicationBounds.y)).toBeLessThan(1);
+    expect(boundaryUrlBounds.y).toBeGreaterThan(boundaryAuthorBounds.y);
+
+    await page.setViewportSize({ width: 640, height: 844 });
+    await expectAuthorUrlVerticalSpacing(640);
+    const stackedPublicationBounds = await publicationInput.boundingBox();
+    const stackedAuthorBounds = await author.boundingBox();
+    const stackedUrlBounds = await urlInput.boundingBox();
+    if (!stackedPublicationBounds || !stackedAuthorBounds || !stackedUrlBounds) {
+      throw new Error('Expected the fields to remain visible at the mobile breakpoint.');
+    }
+    expect(stackedAuthorBounds.x).toBe(stackedPublicationBounds.x);
+    expect(stackedAuthorBounds.y).toBeGreaterThan(stackedPublicationBounds.y);
+    expect(stackedUrlBounds.y).toBeGreaterThan(stackedAuthorBounds.y);
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expectAuthorUrlVerticalSpacing(390);
+    const mobilePublicationBounds = await publicationInput.boundingBox();
+    const mobileAuthorBounds = await author.boundingBox();
+    const mobileUrlBounds = await urlInput.boundingBox();
+    if (!mobilePublicationBounds || !mobileAuthorBounds || !mobileUrlBounds) {
+      throw new Error('Expected mobile Publication, Author, and Url fields to be visible.');
+    }
+    expect(mobileAuthorBounds.x).toBe(mobilePublicationBounds.x);
+    expect(mobileAuthorBounds.y).toBeGreaterThan(mobilePublicationBounds.y);
+    expect(mobileUrlBounds.y).toBeGreaterThan(mobileAuthorBounds.y);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    ).toBe(true);
+
+    const username = `test-${user.id.slice(0, 8)}`;
+    const usernameResponse = await request.post(
+      `${config.apiUrl}/rest/v1/rpc/set_public_username`,
+      {
+        headers: userHeaders,
+        data: { p_public_username: username },
+      },
+    );
+    expect(usernameResponse.ok(), await usernameResponse.text()).toBeTruthy();
+    await page.goto('/recipes/new');
+    await expect(author).toHaveValue('Unknown author');
+    const byUsername = page.getByRole('checkbox', { name: `By ${username}` });
+    await expect(byUsername).not.toBeChecked();
+    const usernameControlAccessibility = await new AxeBuilder({ page })
+      .include('.recipe-author-control')
+      .analyze();
+    expect(usernameControlAccessibility.violations).toEqual([]);
+    await byUsername.focus();
+    await page.keyboard.press('Space');
+    await expect(author).toHaveValue(username);
+    await page.keyboard.press('Space');
+    await expect(author).toHaveValue('Unknown author');
+    await page.keyboard.press('Space');
+    await author.fill('Grandma Alice');
+    await expect(byUsername).not.toBeChecked();
+    await page.getByLabel('Name').fill('Recipe author persistence');
+    await page.getByRole('button', { name: 'Save recipe' }).click();
+    await expect(page).toHaveURL(/\/recipes\/[0-9a-f-]+$/);
+
+    const recipeId = new URL(page.url()).pathname.split('/')[2];
+    if (!recipeId) {
+      throw new Error('Expected the saved recipe route to include its ID.');
+    }
+    const savedRecipeResponse = await request.get(
+      `${config.apiUrl}/rest/v1/recipes?select=author_override&id=eq.${recipeId}`,
+      {
+        headers: {
+          apikey: config.serviceRoleKey,
+          Authorization: `Bearer ${config.serviceRoleKey}`,
+        },
+      },
+    );
+    expect(savedRecipeResponse.ok(), await savedRecipeResponse.text()).toBeTruthy();
+    await expect(savedRecipeResponse.json()).resolves.toMatchObject([
+      { author_override: 'Grandma Alice' },
+    ]);
+
+    await page.goto(`/recipes/${recipeId}/edit`);
+    await expect(page.getByRole('textbox', { name: 'Author' })).toHaveValue('Grandma Alice');
+    await expect(page.getByRole('checkbox', { name: `By ${username}` })).not.toBeChecked();
+  } finally {
+    await deleteTestUser(request, user);
+  }
+});
+
 async function getVisibleInkBounds(locator: Locator) {
   const bounds = await locator.boundingBox();
   if (!bounds) {
@@ -199,6 +471,148 @@ async function getPicklistId(
   if (!picklistValue) throw new Error(`Expected the ${value} ${category} picklist value.`);
   return picklistValue.id;
 }
+
+test('private recipe detail aligns actions by title width and stacks Last made below controls @e2e', async ({
+  page,
+  request,
+}) => {
+  const user = await createTestUser(request);
+  const shortTitle = 'Crisp Chickpea Flatbread';
+  const longTitle = 'Crisp Chickpea Flatbread with Roasted Garlic, Lemon, and Herbed Yogurt';
+
+  try {
+    await signIn(page, user.email, user.password);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/recipes/new');
+    await page.getByLabel('Name').fill(shortTitle);
+    await page.getByRole('button', { name: 'Manage recipe photos' }).click();
+    const photoDialog = page.getByRole('dialog', { name: 'Manage recipe photos' });
+    await photoDialog.getByLabel('Choose recipe photos').setInputFiles({
+      name: 'title-width-layout.png',
+      mimeType: 'image/png',
+      buffer: await sharp({
+        create: {
+          width: 120,
+          height: 180,
+          channels: 3,
+          background: { r: 126, g: 154, b: 116 },
+        },
+      })
+        .png()
+        .toBuffer(),
+    });
+    await photoDialog.getByRole('button', { name: 'Done', exact: true }).click();
+    await page.getByRole('button', { name: 'Save recipe' }).click();
+    await expect(page.getByRole('heading', { name: shortTitle })).toBeVisible();
+    await expect(page.locator('.recipe-photo-feature-image')).toBeVisible();
+
+    const title = page.locator('.recipe-detail-title h1');
+    const byline = page.locator('.recipe-detail-author');
+    const actions = page.locator('.recipe-detail-heading-actions .recipe-marker-actions');
+    const lastMade = page.locator('.recipe-made-last-made');
+    await expect(byline).toHaveText('By unknown author');
+    await page.locator('.recipe-made-action-trigger').click();
+    await expect(page.locator('.recipe-made-count')).toHaveText('1');
+    await expect(lastMade).toContainText('Last made:');
+
+    const [titleBounds, bylineBounds, actionsBounds, initialLastMadeBounds] = await Promise.all([
+      title.boundingBox(),
+      byline.boundingBox(),
+      actions.boundingBox(),
+      lastMade.boundingBox(),
+    ]);
+    if (!titleBounds || !bylineBounds || !actionsBounds || !initialLastMadeBounds) {
+      throw new Error(
+        'Expected the private title, byline, marker actions, and Last made to have bounds.',
+      );
+    }
+    expect(actionsBounds.x).toBeGreaterThan(titleBounds.x + titleBounds.width);
+    expect(
+      Math.abs(actionsBounds.y + actionsBounds.height - (titleBounds.y + titleBounds.height)),
+    ).toBeLessThanOrEqual(1);
+    expect(initialLastMadeBounds.y).toBeLessThan(actionsBounds.y);
+    const heading = page.locator('.recipe-detail-heading');
+    await expect(heading).toHaveAttribute('data-actions-stacked', 'false');
+    await page.setViewportSize({ width: 872, height: 900 });
+    await expect(heading).toHaveAttribute('data-actions-stacked', 'true');
+    const [narrowTitleBounds, narrowToolbarBounds, narrowTitleLineCount] = await Promise.all([
+      title.boundingBox(),
+      page.locator('.recipe-detail-heading-actions').boundingBox(),
+      title.evaluate((element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        return range.getClientRects().length;
+      }),
+    ]);
+    if (!narrowTitleBounds || !narrowToolbarBounds) {
+      throw new Error('Expected the narrow title and toolbar to have bounds.');
+    }
+    expect(narrowTitleLineCount).toBe(1);
+    expect(narrowToolbarBounds.y).toBeGreaterThanOrEqual(
+      narrowTitleBounds.y + narrowTitleBounds.height,
+    );
+    await page.setViewportSize({ width: 614, height: 900 });
+    await expect(heading).toHaveAttribute('data-actions-stacked', 'true');
+    await page.setViewportSize({ width: 872, height: 900 });
+    await expect(heading).toHaveAttribute('data-actions-stacked', 'true');
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await expect(heading).toHaveAttribute('data-actions-stacked', 'false');
+    const inlineBylineGap = bylineBounds.y - titleBounds.y - titleBounds.height;
+    expect(inlineBylineGap).toBeGreaterThanOrEqual(0);
+    expect(inlineBylineGap).toBeLessThanOrEqual(8);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    ).toBe(true);
+
+    await page.getByRole('link', { name: 'Edit' }).click();
+    await expect(page.getByLabel('Name')).toHaveValue(shortTitle);
+    await page.getByLabel('Name').fill(longTitle);
+    await page.getByRole('button', { name: 'Save recipe', exact: true }).click();
+    await expect(page.getByRole('heading', { name: longTitle })).toBeVisible();
+
+    const [longTitleBounds, longBylineBounds, stackedToolbarBounds, lastMadeBounds] =
+      await Promise.all([
+        title.boundingBox(),
+        byline.boundingBox(),
+        page.locator('.recipe-detail-heading-actions').boundingBox(),
+        lastMade.boundingBox(),
+      ]);
+    if (!longTitleBounds || !longBylineBounds || !stackedToolbarBounds || !lastMadeBounds) {
+      throw new Error('Expected the long-title recipe header and Last made text to have bounds.');
+    }
+    expect(longBylineBounds.y).toBeGreaterThanOrEqual(longTitleBounds.y + longTitleBounds.height);
+    expect(longBylineBounds.y - (longTitleBounds.y + longTitleBounds.height)).toBeLessThanOrEqual(
+      8,
+    );
+    expect(stackedToolbarBounds.y).toBeGreaterThanOrEqual(
+      longBylineBounds.y + longBylineBounds.height,
+    );
+
+    const visibleActions = page.locator(
+      '.recipe-detail-heading-actions button:visible, .recipe-detail-heading-actions a:visible',
+    );
+    const visibleActionBottoms = await visibleActions.evaluateAll((elements) =>
+      elements.map((element) => element.getBoundingClientRect().bottom),
+    );
+    expect(visibleActionBottoms.length).toBeGreaterThan(0);
+    expect(lastMadeBounds.y).toBeGreaterThanOrEqual(Math.max(...visibleActionBottoms) - 1);
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    ).toBe(true);
+    const mobileLastMadeBounds = await lastMade.boundingBox();
+    const mobileActionBottoms = await visibleActions.evaluateAll((elements) =>
+      elements.map((element) => element.getBoundingClientRect().bottom),
+    );
+    if (!mobileLastMadeBounds || mobileActionBottoms.length === 0) {
+      throw new Error('Expected mobile actions and Last made text to have bounds.');
+    }
+    expect(mobileLastMadeBounds.y).toBeGreaterThanOrEqual(Math.max(...mobileActionBottoms) - 1);
+  } finally {
+    await deleteTestUser(request, user);
+  }
+});
 
 test('recipe time entries calculate, validate, and save in order @e2e', async ({
   page,
@@ -545,6 +959,17 @@ test('recipe save shortcuts keep create and edit forms open @e2e', async ({ page
     const nameField = page.getByLabel('Name');
 
     await nameField.fill('');
+    const controlSavePrevented = await nameField.evaluate((input) => {
+      const event = new KeyboardEvent('keydown', {
+        key: 's',
+        ctrlKey: true,
+        bubbles: true,
+        cancelable: true,
+      });
+      input.dispatchEvent(event);
+      return event.defaultPrevented;
+    });
+    expect(controlSavePrevented).toBe(false);
     await page.keyboard.press('Control+s');
     await expect(page).toHaveURL(/\/recipes\/new$/);
     expect(
@@ -552,10 +977,22 @@ test('recipe save shortcuts keep create and edit forms open @e2e', async ({ page
         (element) => element instanceof HTMLInputElement && !element.validity.valid,
       ),
     ).toBe(true);
+    const metaSavePrevented = await nameField.evaluate((input) => {
+      const event = new KeyboardEvent('keydown', {
+        key: 's',
+        metaKey: true,
+        bubbles: true,
+        cancelable: true,
+      });
+      input.dispatchEvent(event);
+      return event.defaultPrevented;
+    });
+    expect(metaSavePrevented).toBe(false);
+    await page.keyboard.press('Meta+s');
 
     await nameField.fill('Keyboard shortcut recipe');
     const recipeSection = page.locator('.recipe-metadata-section');
-    await page.keyboard.press('Control+s');
+    await page.keyboard.press('Control+Alt+Shift+s');
     await expect(page).toHaveURL(/\/recipes\/[0-9a-f-]+\/edit(?:\?[^#]*)?$/);
     await expect(page.getByRole('heading', { name: 'Edit Recipe' })).toBeVisible();
     const saveStatus = page.locator('.recipe-form-save-status');
@@ -584,14 +1021,19 @@ test('recipe save shortcuts keep create and edit forms open @e2e', async ({ page
       throw new Error('Expected the recipe section after the status clears.');
     }
     expect(Math.abs(sectionAfterNoticeClears.y - sectionAfterSave.y)).toBeLessThanOrEqual(1);
-    await page.keyboard.press('Meta+s');
+    await page.getByPlaceholder('Add instruction…').fill('Stir until combined.');
+    const sectionBeforeRepeatSave = await recipeSection.boundingBox();
+    if (!sectionBeforeRepeatSave) {
+      throw new Error('Expected the recipe section after changing an instruction.');
+    }
+    await page.keyboard.press('Meta+Alt+Shift+s');
     await expect(page).toHaveURL(new RegExp(`/recipes/${recipeId}/edit(?:\\?[^#]*)?$`));
     await expect(saveStatus).toHaveText('Saved.');
     const sectionAfterRepeatSave = await recipeSection.boundingBox();
     if (!sectionAfterRepeatSave) {
       throw new Error('Expected the recipe section after the repeat save.');
     }
-    expect(Math.abs(sectionAfterRepeatSave.y - sectionAfterSave.y)).toBeLessThanOrEqual(1);
+    expect(Math.abs(sectionAfterRepeatSave.y - sectionBeforeRepeatSave.y)).toBeLessThanOrEqual(1);
 
     const savedRecipes = await request.get(
       `${config.apiUrl}/rest/v1/recipes?select=id,name,version&id=eq.${recipeId}`,
@@ -1023,29 +1465,31 @@ test('an owner can create, view, edit, and reload a Recipe Tin recipe @e2e', asy
     const desktopTitleBounds = await page
       .getByRole('heading', { name: 'Sunday tomato soup' })
       .boundingBox();
-    const desktopBreadcrumbBounds = await page
-      .getByRole('navigation', { name: 'Breadcrumb' })
-      .boundingBox();
     const desktopFirstMarkerBounds = await page
       .locator('.recipe-detail-heading-actions .recipe-marker-toggle')
       .first()
       .boundingBox();
     const desktopActionsBounds = await page.locator('.recipe-detail-heading-actions').boundingBox();
+    const desktopActionsStacked = await page
+      .locator('.recipe-detail-heading')
+      .getAttribute('data-actions-stacked');
     const desktopTitleContentBounds = await page.locator('.recipe-detail-title').boundingBox();
     expect(desktopDetailHeadingBounds).not.toBeNull();
     expect(desktopDetailsBounds).not.toBeNull();
     expect(desktopEditBounds?.height).toBe(36);
     expect(desktopTitleBounds).not.toBeNull();
-    expect(desktopBreadcrumbBounds).not.toBeNull();
     expect(desktopFirstMarkerBounds).not.toBeNull();
     expect(desktopActionsBounds).not.toBeNull();
+    expect(desktopActionsStacked).toMatch(/^(true|false)$/);
+    expect(desktopTitleBounds).not.toBeNull();
     expect(desktopTitleContentBounds).not.toBeNull();
     if (
       desktopDetailHeadingBounds &&
       desktopDetailsBounds &&
-      desktopBreadcrumbBounds &&
       desktopFirstMarkerBounds &&
       desktopActionsBounds &&
+      desktopActionsStacked &&
+      desktopTitleBounds &&
       desktopTitleContentBounds
     ) {
       expect(
@@ -1055,14 +1499,25 @@ test('an owner can create, view, edit, and reload a Recipe Tin recipe @e2e', asy
             8,
         ),
       ).toBeLessThanOrEqual(1);
-      const desktopBreadcrumbCenter =
-        desktopBreadcrumbBounds.y + desktopBreadcrumbBounds.height / 2;
-      const desktopFirstMarkerCenter =
-        desktopFirstMarkerBounds.y + desktopFirstMarkerBounds.height / 2;
-      expect(Math.abs(desktopFirstMarkerCenter - desktopBreadcrumbCenter)).toBeLessThanOrEqual(3);
-      expect(desktopActionsBounds.x).toBeGreaterThanOrEqual(
-        desktopTitleContentBounds.x + desktopTitleContentBounds.width,
-      );
+      if (desktopActionsStacked === 'true') {
+        expect(desktopActionsBounds.y).toBeGreaterThanOrEqual(
+          desktopTitleContentBounds.y + desktopTitleContentBounds.height,
+        );
+        expect(desktopActionsBounds.x + desktopActionsBounds.width).toBeCloseTo(
+          desktopDetailHeadingBounds.x + desktopDetailHeadingBounds.width,
+          0,
+        );
+      } else {
+        expect(desktopFirstMarkerBounds.y).toBeLessThan(
+          desktopTitleBounds.y + desktopTitleBounds.height,
+        );
+        expect(desktopFirstMarkerBounds.y + desktopFirstMarkerBounds.height).toBeGreaterThan(
+          desktopTitleBounds.y,
+        );
+        expect(desktopActionsBounds.x).toBeGreaterThanOrEqual(
+          desktopTitleContentBounds.x + desktopTitleContentBounds.width,
+        );
+      }
     }
     const detailTitleSize = Number.parseFloat(
       await page
@@ -2397,20 +2852,23 @@ test('mobile Made status and toolbar order stay aligned with the recipe photo @e
     const status = feedback.getByRole('status');
     await expect(status).toHaveText('Made recorded for today.');
 
-    const [toolbarBounds, feedbackBounds, photoBounds, visibleControlBottom] = await Promise.all([
-      toolbar.boundingBox(),
-      feedback.boundingBox(),
-      page.locator('.recipe-photo-feature-image').boundingBox(),
-      toolbar
-        .locator('button:visible, a:visible')
-        .evaluateAll((elements) =>
-          Math.max(...elements.map((element) => element.getBoundingClientRect().bottom)),
-        ),
-    ]);
+    const [toolbarBounds, feedbackBounds, photoBounds, lastMadeBounds, visibleControlBottom] =
+      await Promise.all([
+        toolbar.boundingBox(),
+        feedback.boundingBox(),
+        page.locator('.recipe-photo-feature-image').boundingBox(),
+        toolbar.locator('.recipe-made-last-made').boundingBox(),
+        toolbar
+          .locator('button:visible, a:visible')
+          .evaluateAll((elements) =>
+            Math.max(...elements.map((element) => element.getBoundingClientRect().bottom)),
+          ),
+      ]);
     expect(toolbarBounds).not.toBeNull();
     expect(feedbackBounds).not.toBeNull();
     expect(photoBounds).not.toBeNull();
-    if (!toolbarBounds || !feedbackBounds || !photoBounds) {
+    expect(lastMadeBounds).not.toBeNull();
+    if (!toolbarBounds || !feedbackBounds || !photoBounds || !lastMadeBounds) {
       throw new Error('Expected the mobile toolbar, Made status, and recipe photo to be visible.');
     }
 
@@ -2424,7 +2882,10 @@ test('mobile Made status and toolbar order stay aligned with the recipe photo @e
     expect(Math.abs(feedbackBounds.x - toolbarBounds.x)).toBeLessThanOrEqual(1);
     expect(Math.abs(feedbackBounds.x + feedbackBounds.width - toolbarRight)).toBeLessThanOrEqual(1);
     expect(Math.abs(statusTextBounds.right - toolbarRight)).toBeLessThanOrEqual(1);
-    expect(Math.abs(statusTextBounds.top - visibleControlBottom - 4)).toBeLessThanOrEqual(1);
+    expect(lastMadeBounds.y).toBeGreaterThanOrEqual(visibleControlBottom);
+    expect(statusTextBounds.top).toBeGreaterThanOrEqual(
+      lastMadeBounds.y + lastMadeBounds.height - 1,
+    );
     expect(
       statusTextBounds.bottom,
       `Made status text ends at ${statusTextBounds.bottom}px; ` +
@@ -3730,6 +4191,51 @@ test('State controls conditional fields and clears old draft values @e2e', async
   }
 });
 
+test('When needed saves, hides the Made history, and transitions to Tried @e2e', async ({
+  page,
+  request,
+}) => {
+  const user = await createTestUser(request);
+
+  try {
+    await signIn(page, user.email, user.password);
+    await page.goto('/recipes/new');
+    await page.getByLabel('Name').fill('A recipe kept for later');
+    await selectSinglePicklist(page, 'State', 'When needed');
+    await expect(page.getByLabel('Enthusiasm')).toBeHidden();
+    await expect(page.getByLabel('Verdict')).toBeHidden();
+    await expect(page.getByLabel('Reason')).toBeHidden();
+    await page.getByRole('button', { name: 'Save recipe', exact: true }).click();
+    await expect(page).toHaveURL(/\/recipes\/[0-9a-f-]+$/);
+    await expect(page.getByRole('heading', { name: 'A recipe kept for later' })).toBeVisible();
+    await expect(page.locator('.recipe-made-count')).toHaveText('0');
+    await expect(page.locator('.recipe-made-last-made')).toHaveCount(0);
+
+    const madeAction = page.locator('.recipe-made-action-trigger');
+    await expect(madeAction).toBeEnabled();
+    await madeAction.click();
+    await expect(page.locator('.recipe-made-count')).toHaveText('1');
+    await expect(page.locator('.recipe-made-last-made')).toContainText('Last made:');
+    await expect(madeAction).toBeDisabled();
+    await page.reload();
+    await expect(page.locator('.recipe-made-count')).toHaveText('1');
+    await page.getByRole('link', { name: 'Edit' }).click();
+    await expect(page.locator('input[name="state"]')).toHaveValue('tried');
+
+    await page.goto('/recipes/new');
+    await page.getByLabel('Name').fill('A recipe promoted manually');
+    await selectSinglePicklist(page, 'State', 'When needed');
+    await page.getByRole('button', { name: 'Save recipe', exact: true }).click();
+    await page.getByRole('link', { name: 'Edit' }).click();
+    await selectSinglePicklist(page, 'State', 'Tried');
+    await page.getByRole('button', { name: 'Save recipe', exact: true }).click();
+    await expect(page.locator('.recipe-made-count')).toHaveText('1');
+    await expect(page.locator('.recipe-made-last-made')).toContainText('Last made:');
+  } finally {
+    await deleteTestUser(request, user);
+  }
+});
+
 test('stale recipe versions are rejected without overwriting the first save @e2e', async ({
   browser,
   request,
@@ -3759,7 +4265,7 @@ test('stale recipe versions are rejected without overwriting the first save @e2e
 
     await secondPage.getByLabel('Name').fill('Stale writer must not win');
     await secondPage.locator('#prep-ahead-markdown').fill('Stale writer pre-work.');
-    await secondPage.keyboard.press('Control+s');
+    await secondPage.keyboard.press('Control+Alt+Shift+s');
     await expect(secondPage.locator('.recipe-form-error')).toHaveText(
       'This recipe changed in another session. Reload before saving again.',
     );

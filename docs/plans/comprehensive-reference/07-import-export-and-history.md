@@ -9,7 +9,7 @@
 ### 11.1 ZIP Bundle Formats
 
 Export is built for disaster recovery and migration. The app's ZIP export is the
-user-facing backup mechanism; Supabase backups are not used. Version 16 archives
+user-facing backup mechanism; Supabase backups are not used. Version 17 archives
 contain:
 
 - `manifest.json`: Format and schema versions, UTC creation time, scope, app
@@ -19,7 +19,8 @@ contain:
   ingredient sets and each row's set
   membership, portion ratio, Size value/unit, mention ordinal, protected
   source-reference identity, ordered time entries, and the optional
-  `saved_from_public_id` direct-save marker. Account
+  `saved_from_public_id` direct-save marker, nullable `author_override`, and
+  computed `effective_author`. Account
   IDs, Auth user IDs, admin and
   sign-in-method fields, signed URLs, private Storage paths, and export
   timestamps are omitted. Media rows include nullable normalized crop framing
@@ -54,7 +55,7 @@ contract and compatibility rules are defined in
 
 ### 11.3 Import Conflict Resolution
 
-Imports accept supported v1 through v16 bundles only after validating archive
+Imports accept supported v1 through v17 bundles only after validating archive
 integrity, scope, and required graph data. Versions 1 through 3 default media
 framing to null (Fit/contain); version 4 preserves each media asset's nullable
 normalized crop rectangle at 0-degree rotation, and version 5 preserves its
@@ -75,6 +76,20 @@ Tried recipes default to a Made count of one with an unknown last-made
 timestamp; other States default to zero and null. Same-recipe imports restore
 values present in the bundle, and when an older bundle omits the Made fields
 they preserve the destination's current values.
+
+Version 17 adds `author_override` and the computed `effective_author` to recipe
+records. The importer preserves an explicit override; when the effective value
+cannot be reproduced from the destination publication, it becomes the imported
+recipe's override. Versions 1 through 16 omit these fields: new recipes derive
+Author from the destination publication or **Unknown author**, while same-recipe
+imports preserve the destination's existing override.
+
+The separate recipe-scoped Recipe JSON v1 import format accepts
+`state: "when_needed"` and an optional `author`; omitted State still defaults
+to Want to try, and omitted Author derives from the destination publication or
+**Unknown author**. A When needed import starts with Made count zero and no
+last-made timestamp. See the
+[Recipe JSON v1 schema](../../../schemas/recipe-json-v1.schema.json).
 Version 1 recipes receive a synthesized `Main` set and their ingredient rows
 are assigned to it. Version 2
 preserves the included set records and row membership. Versions 1 and 2 default

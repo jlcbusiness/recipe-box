@@ -50,7 +50,7 @@ earlier set.
 
 ## Existing pattern and references
 
-- Parent: [Effort 2](../update-efforts/effort-2-editing-and-media.md)
+- Parent: [Effort 2](../updates/effort-2-editing-and-media.md)
 - [First-draft spec: ingredient sets and Enter behavior](../../first-draft-spec.md)
 - [Comprehensive reference: ingredient editing and keyboard behavior](../../comprehensive-reference/02-ingredients-and-presentation.md#43-manual-reordering)
 - [Design philosophy](../../design-philosophy.md)

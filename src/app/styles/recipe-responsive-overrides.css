@@ -119,12 +119,20 @@
     display: grid;
     width: 100%;
     flex: 0 0 auto;
-    padding-top: 20px;
+    padding-top: 0;
     justify-self: start;
     justify-content: start;
     grid-template-columns: 36px 72px 36px minmax(36px, max-content) 36px 36px;
     column-gap: 4px;
     row-gap: 4px;
+  }
+
+  .recipe-detail-heading-actions .recipe-made-last-made {
+    position: static;
+    grid-column: 1 / -1;
+    grid-row: 3;
+    justify-self: end;
+    margin: 4px 0 0;
   }
 
   .recipe-detail-heading-actions > .recipe-share-copy-action {

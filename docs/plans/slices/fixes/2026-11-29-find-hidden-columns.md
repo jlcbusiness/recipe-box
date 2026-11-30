@@ -44,7 +44,7 @@ defined minimum widths, and overflow scrolls inside the table container.
 
 ## Existing pattern and references
 
-- Parent: [Effort 1](../update-efforts/effort-1-catalog-and-display.md)
+- Parent: [Effort 1](../updates/effort-1-catalog-and-display.md)
 - [Comprehensive reference: Find and List columns](../../comprehensive-reference/04-publications-and-search.md#7-queries-search-and-library-explorer)
 - [Design philosophy](../../design-philosophy.md)
 - [Visual design guide: explorer columns](../../visual-design.md)

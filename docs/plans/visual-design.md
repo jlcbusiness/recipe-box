@@ -125,6 +125,23 @@ Edit-form metadata and time controls keep compact row spacing as they wrap.
 View-mode metadata uses consistent 11px vertical spacing between wrapped rows
 and full-width metadata groups.
 
+The recipe Author field uses the standard labeled text-input pattern. Show the
+current publication-derived default or **Unknown author** as the actual field
+value in a lighter style that remains distinct from an override (at least a
+3:1 contrast ratio between the text colors) and retains at least 4.5:1 contrast
+against the field background. Include a visible hint identifying the source. Recipe
+Tin starts at **Unknown author** and offers an unchecked **By <username>**
+checkbox only when the account has a public username; toggling it fills or
+restores the default. For Site and Magazine recipes, place Author beside
+Publication. For Site recipes above 640px, float the default hint beneath
+Author so it does not increase the row height; align the URL row beneath
+Publication and keep its top and bottom gaps equal. At 640px and below, return
+the hint to the flow and stack the fields in reading order. Magazine Citation
+and URL share the row below. Retain a 12px horizontal gap between fields sharing
+a row. Clearing the Author field and leaving it restores the current default;
+do not add a separate reset action. Keep the helper and field usable without
+horizontal overflow on narrow screens.
+
 ### Guiding concepts
 
 - **Text-fit, not equal-width:** Single-choice selects fit their longest option.
@@ -136,9 +153,10 @@ and full-width metadata groups.
   not checkboxes or selectable text. One single- or multi-picklist menu is open
   at a time; Escape closes it and returns focus to the trigger.
 - **State is explicit:** Name occupies the first row. State defaults to Want to
-  try; its active Enthusiasm, Verdict, Reason, or Occasion Details
-  field shares the next row with State, followed by Serves and the paired Makes
-  controls under one heading.
+  try; Want to try shows Enthusiasm, Tried shows Verdict, Will not try shows
+  Reason, and When needed has no response field. The active response or
+  Occasion Details field shares the next row with State, followed by Serves and
+  the paired Makes controls under one heading.
   Tried recipes show Verdict in the editor. Rating is changed only from its
   private detail toolbar control, immediately after Heart and before Share.
   The following row holds Food Type, Meal Type, and Cuisine. Equipment follows
@@ -285,6 +303,15 @@ group, without horizontal page overflow. In mobile Details, show Rating only
 beside the title-side markers; do not duplicate it in a metadata cell.
 On narrow desktop recipe details, let the featured image shrink only as needed
 to keep the action bar within the available heading width.
+Private recipe details show the resolved Author as a muted `By {author}` line
+directly beneath the title. In both private and public bylines, render the
+fallback as `By unknown author`; keep **Unknown author** in the editable field
+and default data. On desktop, keep the action bar to the right of the
+title when the title and toolbar fit in the available heading width; determine
+fit from their rendered widths rather than a fixed title-length assumption.
+Place breadcrumbs above and tags below the title. Stack the actions below the
+title/byline when they do not fit, and place **Last made** below all toolbar
+controls in that stacked layout. Keep the existing narrow-screen action layout.
 Recipe detail uses a distinct view order and omits Verdict, Enthusiasm, Reason,
 Occasion Details, Food Type, Meal Type, and Cuisine, except that a **Will not
 try** recipe shows State and Reason together. Keep all other fields in their
@@ -347,11 +374,11 @@ and show no count or latest date/time.
 This is a state cue, not an available action; preserve the accessible
 disabled-state and Reason information, and do not rely on color alone. Do not
 clear the stored Made values; show them again if State returns to Tried.
-While State is **Want to try**, show a count of zero and no Last Made date,
-regardless of preserved values. Keep those values until the first successful
-Made tap, which changes State to Tried and resets the count to one and the
-timestamp to now. If State returns to Tried before that tap, show the
-preserved values again.
+While State is **Want to try** or **When needed**, show a count of zero and no
+Last Made date, regardless of preserved values. Keep those values until the
+first successful Made tap, which changes State to Tried and resets the count
+to one and the timestamp to now. If State returns to Tried before that tap,
+show the preserved values again.
 Otherwise, show the latest date and time in the current device timezone as
 visible, unobtrusive italic text right-aligned immediately above the action
 toolbar; do not make a tooltip the only source. Reserve its space so the toolbar
@@ -442,8 +469,17 @@ On Add Recipe, replace the
 generic collection eyebrow with the breadcrumb, align it with the page title,
 and keep it slightly closer to the heading. The adjacent heading already names
 the current page.
-On recipe detail, align the action toolbar vertically with the breadcrumb so
-the section divider can sit closer to the page heading.
+On private recipe detail, align the bottom of the action controls with the
+bottom of the title text when the rendered title and controls fit; otherwise,
+stack the controls after the heading content without shrinking or wrapping the
+title beside them.
+Keep inline Last made out of layout flow so it cannot separate the title from
+the byline; keep the byline close beneath the title rather than letting the
+inline controls' row height create extra space. When stacked, place Last made
+below all controls. Put the byline and source URL on full-width rows beneath the
+title/action row so the URL can use the full header width. In photo layouts,
+place Recipe details in a full-width row below the photo and heading, aligned
+to the same left edge as the recipe reader.
 
 Do not show breadcrumbs on public pages, direct destinations (Library, Find,
 Trash, Help, Settings, or Account-menu pages), or Settings tab changes. A
@@ -465,7 +501,7 @@ Settings retains the existing Preferences and Recipe data tabs for all
 signed-in users. The former Account & data tab is removed. Admins additionally
 see **App admin** and **Updates** tabs; non-admins see neither tab nor its
 content. Each tab retains full-width, unframed sections rather than a compact
-menu panel or card. Follow [DLC 34](slices/update-efforts/dlc-34-account-and-admin-settings.md)
+menu panel or card. Follow [DLC 34](slices/updates/dlc/dlc-34-account-and-admin-settings.md)
 for section assignment, URL state, and access behavior. Preserve the existing
 tab keyboard interaction, visible focus, and direct section divider. All four
 labels must fit on mobile without horizontal overflow, and tab hit areas remain
@@ -747,8 +783,15 @@ Save. Private detail views place alphabetized chips beneath the entity heading,
 using translucent pastel fills and borders with readable text. Chips are text,
 not links. Publication detail omits its tag line when no tags are assigned;
 recipe detail retains its tag/action line for Print/Edit controls after the chips.
-Public recipe views continue to omit tags. On mobile, the Settings palette
-stays within its content width and remains operable without horizontal overflow.
+Private desktop simple recipe Lists in Find and publication explorers also show
+assigned alphabetized tag chips in the title row, right-aligned immediately
+before any rating, Star, or Heart signals. Keep each chip no taller than the
+recipe title text, with the text visually centered inside each chip. Balance
+the visible top and bottom space around tagged rows; omit the chips when no tags
+are assigned and hide them at 720px and below. Public recipe views, mobile
+Lists, Details, and Grid do not show these List chips. On mobile, the Settings
+palette stays within its content width and remains operable without horizontal
+overflow.
 
 ## Trusted Densities (Slice 15)
 
@@ -1046,8 +1089,10 @@ type-ahead refines the prefix and repeated characters cycle matching options
 without selecting. Tab accepts an active option before advancing. Enter in an
 amount or Specifics input commits the row when no suggestion is open.
 Non-submit Enter does not submit the recipe form. The visible Save recipe
-button keeps its current redirect; `Ctrl+S` (`Cmd+S` on macOS) saves and stays
-in the editor. Neither path introduces autosave. Show the successful-save
+button keeps its current redirect; `Ctrl+Alt+Shift+S`
+(`Cmd+Option+Shift+S` on macOS) saves and stays in the editor. Do not intercept
+the browser's native `Ctrl+S`/`Cmd+S` behavior. Neither app save path
+introduces autosave. Show the successful-save
 status in the gap between the edit heading and first form section without
 changing the form's vertical layout. Committing focuses the trailing Add
 ingredient row cell on desktop and submits the row popover on mobile. Escape
@@ -1566,7 +1611,7 @@ Print omits gallery photos and controls, reflects the visible inline-photo and
 emphasis states, and requests landscape. Public metadata and reading content
 use the available width with outer gutters capped at 96 CSS pixels per side
 and aligned section-group edges. See [Slice 22](slices/build/22-public-links-and-privacy.md)
-for the public data and interaction contract and [DLC 08](slices/update-efforts/dlc-08-recipe-public-and-print-layout.md)
+for the public data and interaction contract and [DLC 08](slices/updates/dlc/dlc-08-recipe-public-and-print-layout.md)
 for the print and responsive-width contract. On desktop, public recipe actions
 form a compact grid: Save to Recipe Tin, Download, and Print occupy the first
 row in that order; Page Settings sits below Print at the right edge. Print is
@@ -1577,9 +1622,12 @@ directly below that menu. Keep each mobile icon visually 36px square with a
 48px hit area. Private recipe output controls retain their existing Print &
 Download menu.
 
-DLC 30 adds a plain-text `By {username}` byline directly beneath the recipe
-title. It is not a profile link and appears only on an active, linkable recipe;
-the public projection does not include account identifiers or login email.
+Public pages show the resolved recipe Author as a plain-text `By {author}`
+byline directly beneath the title. It is not a profile link and appears only
+on an active, linkable recipe. If the Author matches the sharing account's
+public username, omit the redundant `In <username>'s recipes` context;
+otherwise retain that context, including for **Unknown author**. The public
+projection does not include account identifiers or login email.
 Public photo URLs use the application-controlled photo endpoint, which checks
 visibility for each request and returns non-cacheable image bytes rather than
 a signed Storage URL.
@@ -1681,6 +1729,10 @@ overflow on narrow mobile. Done stages the selected image or photos in the
 creation form until Save; Cancel restores the previous draft. Clipboard
 validation errors do not replace a valid selection, and paste outside an open
 pane is not intercepted.
+
+Show the same optional, labeled Author field for Book, Magazine, and Site in
+publication creation and editing. Reuse its content-sized field styling and let
+it wrap with the other type-specific fields on narrow screens.
 
 Recipe detail presents the primary photo centered before recipe content,
 preserving the source or saved-crop aspect ratio and capped at 280px high on
@@ -1927,9 +1979,10 @@ remain hidden. While State is **Will not try**, treat Made as absent (blank
 column and no numeric-filter matches) and Last Made as empty in detail, Find,
 and publication lists, without clearing stored values. Sort both as absent
 too. If State returns to Tried, show the preserved values. While State is
-**Want to try**, Made is zero and Last Made is empty in filters and sorting,
-even when prior values remain stored. The first successful Made tap resets
-them to one and now; returning to Tried before that tap restores prior values.
+**Want to try** or **When needed**, Made is zero and Last Made is empty in
+filters and sorting, even when prior values remain stored. The first successful
+Made tap resets them to one and now; returning to Tried before that tap restores
+prior values.
 For Tried recipes, show the local date only in the Last Made column; keep the
 local date and time visible on private detail.
 Publication-list filters remain scoped to their publication.

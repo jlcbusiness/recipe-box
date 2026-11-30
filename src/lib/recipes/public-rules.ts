@@ -1,3 +1,4 @@
+import { resolveRecipeAuthor } from './author-rules';
 import type { PublicationType, RecipeIngredientSet, RecipeRecord } from './data';
 import type { NutrientValues } from './nutrition-rules';
 
@@ -19,7 +20,8 @@ export type PublicRecipeSource = {
   prep_ahead_markdown: string;
   time_entries: Array<{ time_type: string; minutes: number; position: number }>;
   publication_page: string | null;
-  publication: { name: string; publication_type: PublicationType } | null;
+  author_override: string | null;
+  publication: { name: string; publication_type: PublicationType; author: string | null } | null;
   ingredient_sets: RecipeIngredientSet[];
   ingredients: PublicRecipeIngredient[];
   steps: RecipeRecord['steps'];
@@ -37,6 +39,7 @@ export type PublicRecipeReference = {
 
 export type PublicRecipePayload = {
   name: string;
+  author: string;
   serves: number | null;
   makes_quantity: number | null;
   makes_thing: string | null;
@@ -159,6 +162,7 @@ export function buildPublicRecipePayload(
 
   return {
     name: recipe.name,
+    author: resolveRecipeAuthor(recipe.author_override, recipe.publication),
     serves: recipe.serves,
     makes_quantity: recipe.makes_quantity,
     makes_thing: recipe.makes_thing,

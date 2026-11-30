@@ -7,6 +7,7 @@ const privateRecipe = {
   public_id: 'public-recipe-link-id',
   is_private: true,
   name: 'Citrus cake',
+  author_override: null,
   publication_id: 'private-publication-id',
   publication_page: '75',
   recipe_url: 'https://recipe-source.example/cake',
@@ -237,6 +238,24 @@ describe('public recipe projection', () => {
     });
   });
 
+  it('uses the recipe override or linked publication default without exposing override metadata', () => {
+    expect(buildPublicRecipePayload(privateRecipe, []).author).toBe('Private author');
+    expect(
+      buildPublicRecipePayload({ ...privateRecipe, author_override: '  Grandma Alice  ' }, [])
+        .author,
+    ).toBe('Grandma Alice');
+    expect(
+      buildPublicRecipePayload(
+        {
+          ...privateRecipe,
+          author_override: null,
+          publication: { ...privateRecipe.publication, publication_type: 'collection' },
+        },
+        [],
+      ).author,
+    ).toBe('Unknown author');
+  });
+
   it('keeps cooking content and approved attribution while excluding private recipe data', () => {
     const sourceWithMeasurementLink = {
       ...privateRecipe,
@@ -252,6 +271,7 @@ describe('public recipe projection', () => {
 
     expect(payload).toEqual({
       name: 'Citrus cake',
+      author: 'Private author',
       prep_ahead_markdown: 'Marinate overnight',
       serves: 8,
       makes_quantity: 2,
@@ -323,12 +343,12 @@ describe('public recipe projection', () => {
 
     const serialized = JSON.stringify(payload);
     expect(payload).not.toHaveProperty('score');
+    expect(payload).not.toHaveProperty('author_override');
     expect(payload).not.toHaveProperty('is_starred');
     expect(payload).not.toHaveProperty('is_hearted');
     for (const forbiddenValue of [
       'private-recipe-id',
       'private-publication-id',
-      'Private author',
       'private-food-type',
       'private-verdict',
       'private-enthusiasm',

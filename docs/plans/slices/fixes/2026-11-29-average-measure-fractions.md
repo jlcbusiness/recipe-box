@@ -39,7 +39,7 @@ not stored.
 
 ## Existing patterns and references
 
-- Parent: [Effort 1](../update-efforts/effort-1-catalog-and-display.md)
+- Parent: [Effort 1](../updates/effort-1-catalog-and-display.md)
 - [First-draft spec: ingredient numeric values](../../first-draft-spec.md)
 - [Comprehensive reference: ingredient quantities and density](../../comprehensive-reference/02-ingredients-and-presentation.md#3-ingredient-rows-measurements-and-density)
 - [Design philosophy](../../design-philosophy.md)

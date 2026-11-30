@@ -37,6 +37,26 @@ describe('recipe JSON import mapping', () => {
     });
   });
 
+  it('preserves When needed with zero Made values during import', () => {
+    const data = createPortableRecipeJsonData(
+      {
+        format: 'recipe-box-recipe-json',
+        schema_version: 1,
+        recipes: [{ name: 'A later recipe', state: 'when_needed' }],
+      },
+      emptySnapshot(),
+      new Date('2027-01-01T00:00:00.000Z'),
+      'stable-upload-path',
+    );
+
+    expect(data.records.recipes[0]).toMatchObject({
+      name: 'A later recipe',
+      state: 'when_needed',
+      made_count: 0,
+      last_made_at: null,
+    });
+  });
+
   it('maps editable recipe fields, ordered rows, and text-only references', () => {
     const document: RecipeJsonDocument = {
       format: 'recipe-box-recipe-json',
@@ -44,6 +64,7 @@ describe('recipe JSON import mapping', () => {
       recipes: [
         {
           name: 'Complete recipe',
+          author: 'Grandma Alice',
           food_type: 'Snack',
           state: 'tried',
           verdict: 'Excellent',
@@ -103,6 +124,7 @@ describe('recipe JSON import mapping', () => {
 
     expect(data.records.recipes[0]).toMatchObject({
       name: 'Complete recipe',
+      author_override: 'Grandma Alice',
       state: 'tried',
       made_count: 1,
       score: 5,

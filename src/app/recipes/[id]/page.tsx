@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import type { MediaAssetDisplay } from '../../../lib/media/data';
 import { getRecipePhotos } from '../../../lib/media/data';
+import { formatRecipeByline, resolveRecipeAuthor } from '../../../lib/recipes/author-rules';
 import type { RecipeIngredient } from '../../../lib/recipes/data';
 import {
   getPublications,
@@ -38,6 +39,7 @@ import { RecipeActionFeedbackProvider } from '../../recipe-action-feedback';
 import { TagChips } from '../../tags/tag-controls';
 import { InstructionList } from '../instruction-list';
 import { PrepAheadCallout, PrepAheadTitleIndicator } from '../prep-ahead-callout';
+import { RecipeDetailHeadingLayout } from '../recipe-detail-heading-layout';
 import { RecipeDuplicateAction } from '../recipe-duplicate-action';
 import { RecipeMadeAction } from '../recipe-made-action';
 import { RecipeMarkerActions } from '../recipe-marker-actions';
@@ -354,10 +356,12 @@ export default async function RecipeDetailPage({ params }: RecipeDetailPageProps
       ? ['Enthusiasm', valueFor(recipe.enthusiasm_id)]
       : recipe.state === 'tried'
         ? ['Verdict', valueFor(recipe.verdict_id)]
-        : ['Reason', recipe.reason];
+        : recipe.state === 'will_not_try'
+          ? ['Reason', recipe.reason]
+          : null;
   const sections = [
     ['State', recipeStateLabels[recipe.state]],
-    response,
+    ...(response ? [response] : []),
     ['Occasion Details', recipe.occasion_details],
     ['Serves', recipe.serves === null ? null : formatGroupedInteger(recipe.serves)],
     [
@@ -425,7 +429,7 @@ export default async function RecipeDetailPage({ params }: RecipeDetailPageProps
       <OfflineSnapshotCapture recipeId={recipe.id} />
       <RecipeReaderProvider serves={recipe.serves}>
         <RecipeSummaryLayout hasPhotos={photos.length > 0}>
-          <div className="recipe-page-heading recipe-detail-heading">
+          <RecipeDetailHeadingLayout>
             <PrivateBreadcrumbs
               parents={
                 recipe.publication
@@ -445,6 +449,13 @@ export default async function RecipeDetailPage({ params }: RecipeDetailPageProps
                 <h1 id="page-title">{recipe.name}</h1>
                 <PrepAheadTitleIndicator markdown={recipe.prep_ahead_markdown} />
               </div>
+            </div>
+            <div className="recipe-detail-title-supporting">
+              <p className="recipe-detail-author">
+                {formatRecipeByline(
+                  resolveRecipeAuthor(recipe.author_override, recipe.publication),
+                )}
+              </p>
               {recipe.publication &&
                 recipe.publication.publication_type !== 'collection' &&
                 (recipe.publication_page || recipe.recipe_url) && (
@@ -531,7 +542,7 @@ export default async function RecipeDetailPage({ params }: RecipeDetailPageProps
                 </Link>
               </RecipeActionFeedbackProvider>
             </div>
-          </div>
+          </RecipeDetailHeadingLayout>
           <RecipePhotoGallery photos={photos} />
           <section
             aria-labelledby="metadata-title"

@@ -196,20 +196,20 @@ function PublicationEditDialog({
       <form action={formAction} className="publication-form" id={formId}>
         <input name="publication_id" type="hidden" value={publication.id} />
         <input name="expected_version" type="hidden" value={publication.version} />
+        <label
+          className="publication-field publication-field-author"
+          htmlFor={`publication-edit-author-${publication.id}`}
+        >
+          <span>Author</span>
+          <input
+            id={`publication-edit-author-${publication.id}`}
+            name="author"
+            value={draft.author}
+            onChange={(event) => setDraft({ ...draft, author: event.currentTarget.value })}
+          />
+        </label>
         {isBook && (
           <>
-            <label
-              className="publication-field publication-field-author"
-              htmlFor={`publication-edit-author-${publication.id}`}
-            >
-              <span>Author</span>
-              <input
-                id={`publication-edit-author-${publication.id}`}
-                name="author"
-                value={draft.author}
-                onChange={(event) => setDraft({ ...draft, author: event.currentTarget.value })}
-              />
-            </label>
             <label
               className="publication-field publication-field-edition"
               htmlFor={`publication-edit-edition-${publication.id}`}

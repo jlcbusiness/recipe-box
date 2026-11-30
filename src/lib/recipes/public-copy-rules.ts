@@ -99,6 +99,7 @@ export type PublicRecipeCopyPayload = {
     p_makes_thing: string | null;
     p_nutrition_overrides: NutrientValues;
     p_prep_ahead_markdown: string;
+    p_author_override: string;
   };
   photos: Array<{
     id: string;
@@ -276,6 +277,7 @@ export function buildPublicRecipeCopyPayload(
           return mappedId;
         },
       ),
+      p_author_override: source.recipe.author,
     },
     photos,
   };

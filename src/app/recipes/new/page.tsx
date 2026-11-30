@@ -26,6 +26,15 @@ export default async function NewRecipePage({
     redirect('/');
   }
 
+  const { data: account, error: accountError } = await supabase
+    .from('accounts')
+    .select('public_username')
+    .eq('id', data.user.id)
+    .maybeSingle();
+  if (accountError) {
+    throw new Error('Unable to load account settings.');
+  }
+
   const [picklists, ingredients, publications, recipeOptions, tags] = await Promise.all([
     getRecipePicklists(supabase),
     getIngredients(supabase),
@@ -59,6 +68,7 @@ export default async function NewRecipePage({
         initialPublicationId={initialPublicationId}
         picklists={picklists}
         publications={publications}
+        publicUsername={account?.public_username ?? null}
         recipeOptions={recipeOptions}
         tags={tags}
       />

@@ -14,6 +14,7 @@ import { getPrimaryRecipePhotos } from '../../../lib/media/data';
 import {
   getRecipeExplorerColumnValues,
   getRecipeMarkerStates,
+  getRecipeTagChipsByRecipe,
   recipeStateLabels,
 } from '../../../lib/recipes/data';
 import {
@@ -54,6 +55,7 @@ import {
   RecipeMarkerIndicators,
   RecipeMarkerStamp,
 } from '../../recipes/recipe-marker-icons';
+import { TagChips } from '../../tags/tag-controls';
 
 const pageSize = 50;
 const dateFormatter = new Intl.DateTimeFormat('en', {
@@ -218,12 +220,13 @@ export async function PublicationRecipeExplorer({
   }
 
   const recipeIds = recipes.map(({ recipe_id }) => recipe_id);
-  const [recipeColumnValues, recipePhotos, recipeMarkerStates] = await Promise.all([
+  const [recipeColumnValues, recipePhotos, recipeMarkerStates, recipeTagChips] = await Promise.all([
     view === 'details'
       ? getRecipeExplorerColumnValues(supabase, recipeIds)
       : Promise.resolve(new Map<string, Record<string, string | null>>()),
     view === 'grid' ? getPrimaryRecipePhotos(supabase, recipeIds) : Promise.resolve(new Map()),
     view !== 'details' ? getRecipeMarkerStates(supabase, recipeIds) : Promise.resolve(new Map()),
+    view === 'list' ? getRecipeTagChipsByRecipe(supabase, recipeIds) : Promise.resolve(new Map()),
   ]);
 
   const facetFields = [
@@ -555,6 +558,11 @@ export async function PublicationRecipeExplorer({
                 <li key={recipe.recipe_id}>
                   <div className="recipe-explorer-simple-list-row">
                     <Link href={`/recipes/${recipe.recipe_id}`}>{recipe.recipe_name}</Link>
+                    {(recipeTagChips.get(recipe.recipe_id)?.length ?? 0) > 0 && (
+                      <div className="recipe-explorer-list-tags">
+                        <TagChips tags={recipeTagChips.get(recipe.recipe_id) ?? []} />
+                      </div>
+                    )}
                     <span className="recipe-explorer-list-signals">
                       {markerState?.score !== null && markerState?.score !== undefined && (
                         <span className="recipe-score-indicator">

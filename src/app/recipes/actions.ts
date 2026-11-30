@@ -388,7 +388,7 @@ export async function saveRecipe(
   if (!name) {
     return { error: 'Enter a recipe name.' };
   }
-  if (!['want_to_try', 'tried', 'will_not_try'].includes(state)) {
+  if (!['want_to_try', 'when_needed', 'tried', 'will_not_try'].includes(state)) {
     return { error: 'Choose a State before saving.' };
   }
   const ingredientRows = parseIngredientRows(formData);
@@ -410,6 +410,11 @@ export async function saveRecipe(
     return { error: 'Check Pre-recipe Prep before saving.' };
   }
   const prepAheadMarkdown = prepAheadValue ?? '';
+  const authorOverrideValue = formData.get('author_override');
+  if (authorOverrideValue !== null && typeof authorOverrideValue !== 'string') {
+    return { error: 'Author must be text.' };
+  }
+  const authorOverride = authorOverrideValue?.trim() || null;
   try {
     validateIngredientMentions(
       prepAheadMarkdown,
@@ -505,7 +510,7 @@ export async function saveRecipe(
     };
   }
 
-  const { data, error } = await supabase.rpc('save_recipe_with_time_entries', {
+  const { data, error } = await supabase.rpc('save_recipe_with_author', {
     p_recipe_id: recipeId,
     p_expected_version: expectedVersion,
     p_name: name,
@@ -534,6 +539,7 @@ export async function saveRecipe(
     p_tag_ids: selectedIds(formData, 'tag_ids'),
     p_ingredient_sets: ingredientSets,
     p_score: state === 'tried' ? parsedScore : null,
+    p_author_override: authorOverride,
   });
 
   if (error) {

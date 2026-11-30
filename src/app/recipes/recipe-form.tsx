@@ -13,6 +13,7 @@ import {
   useState,
 } from 'react';
 import type { MediaAssetDisplay } from '../../lib/media/data';
+import { getRecipeAuthorDefault, resolveRecipeAuthor } from '../../lib/recipes/author-rules';
 import type {
   IngredientOption,
   PublicationOption,
@@ -97,6 +98,7 @@ type RecipeFormProps = {
   publications: PublicationOption[];
   recipeOptions: IngredientOption[];
   tags: TagOption[];
+  publicUsername: string | null;
   initialSaveNotice?: boolean;
   recipe?: RecipeRecord;
 };
@@ -119,6 +121,7 @@ type RecipeTimeEntryDraft = {
 
 const stateOptions: SinglePicklistOption[] = [
   { value: 'want_to_try', label: 'Want to Try' },
+  { value: 'when_needed', label: 'When needed' },
   { value: 'tried', label: 'Tried' },
   { value: 'will_not_try', label: 'Will not try' },
 ];
@@ -324,6 +327,7 @@ export function RecipeForm({
   mediaAssets = [],
   picklists,
   publications,
+  publicUsername,
   recipeOptions,
   tags,
   initialSaveNotice = false,
@@ -331,6 +335,27 @@ export function RecipeForm({
 }: RecipeFormProps) {
   const [actionState, formAction, pending] = useActionState(saveRecipe, undefined);
   const router = useRouter();
+  const resolvedInitialPublicationId = recipe?.publication_id ?? initialPublicationId ?? null;
+  const initialPublication =
+    publications.find(({ id }) => id === resolvedInitialPublicationId) ??
+    recipe?.publication ??
+    null;
+  const [selectedPublication, setSelectedPublication] = useState(initialPublication);
+  const [author, setAuthor] = useState(() =>
+    resolveRecipeAuthor(recipe?.author_override, initialPublication),
+  );
+  const [hasAuthorOverride, setHasAuthorOverride] = useState(() =>
+    Boolean(recipe?.author_override?.trim()),
+  );
+  const [byUsername, setByUsername] = useState(false);
+  const authorDefault = getRecipeAuthorDefault(selectedPublication);
+  const authorDefaultHint =
+    selectedPublication &&
+    selectedPublication.publication_type !== 'collection' &&
+    selectedPublication.author?.trim()
+      ? `Default from ${selectedPublication.name}: ${authorDefault}.`
+      : `Default: ${authorDefault}.`;
+  const isRecipeTin = selectedPublication?.publication_type === 'collection';
   const formRef = useRef<HTMLFormElement>(null);
   const shortcutSaveButtonRef = useRef<HTMLButtonElement>(null);
   const handledCreatedRecipeIdRef = useRef<string | null>(null);
@@ -347,6 +372,13 @@ export function RecipeForm({
       ? recipe.ingredient_sets.map((set) => ({ ...set }))
       : [{ id: 'draft-main', label: 'Main', position: 0 }],
   );
+  function handlePublicationChange(publication: PublicationOption | null) {
+    setSelectedPublication(publication);
+    setByUsername(false);
+    if (!hasAuthorOverride) {
+      setAuthor(getRecipeAuthorDefault(publication));
+    }
+  }
   const [ingredientRows, setIngredientRows] = useState<IngredientRowDraft[]>(
     () =>
       recipe?.ingredients.map((row) => ({
@@ -609,9 +641,12 @@ export function RecipeForm({
     availablePicklists.filter((picklist) => picklist.category === category);
   const picklistValue = (id: string) =>
     availablePicklists.find((picklist) => picklist.id === id)?.value;
-  const selectedResponse = state === 'want_to_try' ? enthusiasmId : verdictId;
+  const selectedResponse =
+    state === 'want_to_try' ? enthusiasmId : state === 'tried' ? verdictId : null;
   const showOccasion = shouldShowOccasionDetails(
-    picklistValue(selectedResponse)?.toLowerCase().replaceAll(' ', '_') ?? null,
+    selectedResponse
+      ? (picklistValue(selectedResponse)?.toLowerCase().replaceAll(' ', '_') ?? null)
+      : null,
   );
   const ingredientMentionOptions = buildIngredientMentionOptions(
     ingredientRows.flatMap((row) => {
@@ -1200,6 +1235,60 @@ export function RecipeForm({
     setTimeEntriesError('');
   }
 
+  const authorControl = (
+    <div className="recipe-author-control">
+      <label className="recipe-field" htmlFor="recipe-author">
+        <span>Author</span>
+        <input
+          aria-describedby="recipe-author-hint"
+          className={hasAuthorOverride ? undefined : 'recipe-author-inherited'}
+          id="recipe-author"
+          type="text"
+          value={author}
+          onBlur={(event) => {
+            if (!event.currentTarget.value.trim()) {
+              setAuthor(authorDefault);
+              setHasAuthorOverride(false);
+              setByUsername(false);
+            }
+          }}
+          onChange={(event) => {
+            setAuthor(event.currentTarget.value);
+            setHasAuthorOverride(true);
+            setByUsername(false);
+          }}
+        />
+      </label>
+      <input name="author_override" type="hidden" value={hasAuthorOverride ? author.trim() : ''} />
+      <p className="recipe-author-hint" id="recipe-author-hint">
+        {authorDefaultHint}
+      </p>
+      {isRecipeTin &&
+        (publicUsername ? (
+          <label className="recipe-author-by-username">
+            <input
+              checked={byUsername}
+              type="checkbox"
+              onChange={(event) => {
+                const checked = event.currentTarget.checked;
+                setByUsername(checked);
+                setHasAuthorOverride(checked);
+                setAuthor(checked ? publicUsername : authorDefault);
+              }}
+            />
+            <span>By {publicUsername}</span>
+          </label>
+        ) : (
+          <p className="recipe-author-username-help">
+            Set a public username in <a href="/account/username">Settings</a> to use this option.
+          </p>
+        ))}
+    </div>
+  );
+  const authorIsInPublicationPicker =
+    selectedPublication?.publication_type === 'site' ||
+    selectedPublication?.publication_type === 'magazine';
+
   const form = (
     <form
       action={formAction}
@@ -1208,8 +1297,8 @@ export function RecipeForm({
       onKeyDown={(event) => {
         if (
           (event.ctrlKey || event.metaKey) &&
-          !event.altKey &&
-          !event.shiftKey &&
+          event.altKey &&
+          event.shiftKey &&
           event.key.toLowerCase() === 's'
         ) {
           event.preventDefault();
@@ -1303,12 +1392,15 @@ export function RecipeForm({
           </p>
         )}
         <PublicationPicker
+          authorControl={authorControl}
           initialPage={recipe?.publication_page ?? null}
-          initialPublicationId={recipe?.publication_id ?? initialPublicationId ?? null}
+          initialPublicationId={resolvedInitialPublicationId}
           initialUrl={recipe?.recipe_url ?? null}
           publications={publications}
           tags={tags}
+          onSelectionChange={handlePublicationChange}
         />
+        {!authorIsInPublicationPicker && authorControl}
         <div className="recipe-form-fields recipe-state-fields">
           <SinglePicklist
             label="State"

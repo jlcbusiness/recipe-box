@@ -39,7 +39,7 @@ reorders a valid suffix under the caret.
 
 ## Existing pattern and references
 
-- Parent: [Effort 2](../update-efforts/effort-2-editing-and-media.md)
+- Parent: [Effort 2](../updates/effort-2-editing-and-media.md)
 - [First-draft spec: instruction photos](../../first-draft-spec.md)
 - [Comprehensive reference: instruction photo modifiers](../../comprehensive-reference/03-instructions-and-links.md#51-instructions-editor-and-mentions)
 - [Data model](../../data-model.md)

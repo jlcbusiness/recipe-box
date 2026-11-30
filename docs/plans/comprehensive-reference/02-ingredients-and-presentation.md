@@ -369,7 +369,7 @@ remains decimal-only. Fractions are stored as their numeric equivalents.
 - Ingredient Settings profiles and measure equivalents are User-only. Public
   pages, print, offline snapshots, history, and versioned bundles preserve the
   recipe-level outputs and required data without exposing Settings profiles in
-  public projections. See [DLC 12](../slices/update-efforts/dlc-12-recipe-nutrition.md).
+  public projections. See [DLC 12](../slices/updates/dlc/dlc-12-recipe-nutrition.md).
 
 ---
 
@@ -517,8 +517,9 @@ preserved.
   Non-submit Enter never submits the recipe form. On desktop, committing a row
   focuses the trailing Add ingredient row cell; on mobile, it submits the
   ingredient-details popover. Escape closes a listbox or cancels the active
-  edit/popover. The explicit Save recipe button or the `Ctrl+S`/`Cmd+S`
-  recipe-editor shortcut saves the recipe; see §13.1 for shortcut behavior.
+  edit/popover. The explicit Save recipe button or the
+  `Ctrl+Alt+Shift+S`/`Cmd+Option+Shift+S` recipe-editor shortcut saves the
+  recipe; see §13.1 for shortcut behavior.
 - Reordering changes only the canonical entered order. Temporary view sorts do
   not rewrite it.
 

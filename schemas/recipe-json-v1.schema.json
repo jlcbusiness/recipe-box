@@ -211,6 +211,10 @@
       "required": ["name"],
       "properties": {
         "name": { "type": "string", "minLength": 1, "description": "Required recipe name." },
+        "author": {
+          "type": "string",
+          "description": "Optional recipe Author. Omit it to use the linked publication's Author or Unknown author."
+        },
         "food_type": {
           "type": "string",
           "minLength": 1,
@@ -218,8 +222,8 @@
           "description": "Account-managed Food Type label."
         },
         "state": {
-          "enum": ["want_to_try", "tried", "will_not_try"],
-          "description": "Recipe state; omitted values default to want_to_try."
+          "enum": ["want_to_try", "when_needed", "tried", "will_not_try"],
+          "description": "Recipe state. when_needed means a recipe may be useful someday but is not currently needed or particularly desired; omitted values default to want_to_try."
         },
         "verdict": {
           "type": "string",

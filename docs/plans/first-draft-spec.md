@@ -186,7 +186,7 @@ Count-or-Things average-measure equivalents, recipe-specific field overrides,
 and per-serving recipe estimates. Recipe-level manual values are stored as
 whole-recipe totals. Public and print views may show recipe-level estimates,
 but never expose the ingredient Settings profiles or equivalents. See the
-[DLC 12 brief](slices/update-efforts/dlc-12-recipe-nutrition.md).
+[DLC 12 brief](slices/updates/dlc/dlc-12-recipe-nutrition.md).
 
 Settings holds independent defaults for volume and weight. Each can be US
 customary, Metric, or Recipe. Recipe keeps each measurement in its saved unit
@@ -423,7 +423,7 @@ See [comprehensive-reference.md § 15](comprehensive-reference/00-foundations-an
 - URL, text, photo, and OCR import.
 - Ingredient aliases and normalization.
 - Diet, allergen, and substitution features. User-entered nutrition estimates
-  are defined by [DLC 12](slices/update-efforts/dlc-12-recipe-nutrition.md); automatic
+  are defined by [DLC 12](slices/updates/dlc/dlc-12-recipe-nutrition.md); automatic
   external nutrition lookup remains excluded.
 - Full cooking history, favorites, and per-cook notes; the Made count and
   latest timestamp do not create a date-by-date cooking journal.

@@ -47,7 +47,7 @@ Selecting a thumbnail replaces exactly the active `+p` trigger with its stable
 
 ## Existing pattern and references
 
-- Parent: [Effort 2](../update-efforts/effort-2-editing-and-media.md)
+- Parent: [Effort 2](../updates/effort-2-editing-and-media.md)
 - [First-draft spec: instruction photos](../../first-draft-spec.md)
 - [Comprehensive reference: instruction photo syntax and behavior](../../comprehensive-reference/03-instructions-and-links.md#51-instructions-editor-and-mentions)
 - [Data model](../../data-model.md)

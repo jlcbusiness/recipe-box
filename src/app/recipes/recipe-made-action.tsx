@@ -32,8 +32,8 @@ export function RecipeMadeAction({
   const recipeActionFeedback = useRecipeActionFeedback();
   const [timeZone, setTimeZone] = useState<string | null>(null);
   const [now, setNow] = useState(() => new Date());
-  const savedMadeCount = state === 'want_to_try' ? 0 : madeCount;
-  const savedLastMadeAt = state === 'want_to_try' ? null : lastMadeAt;
+  const savedMadeCount = state === 'want_to_try' || state === 'when_needed' ? 0 : madeCount;
+  const savedLastMadeAt = state === 'want_to_try' || state === 'when_needed' ? null : lastMadeAt;
   const displayedMadeCount =
     actionState.status === 'success' ? actionState.madeCount : savedMadeCount;
   const displayedLastMadeAt =

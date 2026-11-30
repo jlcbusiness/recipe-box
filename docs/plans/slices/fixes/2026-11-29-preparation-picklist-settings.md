@@ -56,7 +56,7 @@ existing errors.
 
 ## Existing pattern and references
 
-- Parent: [Effort 1](../update-efforts/effort-1-catalog-and-display.md)
+- Parent: [Effort 1](../updates/effort-1-catalog-and-display.md)
 - [First-draft spec: Preparation and Settings](../../first-draft-spec.md)
 - [Comprehensive reference: ingredient rows](../../comprehensive-reference/02-ingredients-and-presentation.md#31-ingredient-row-structure)
 - [Comprehensive reference: Settings picklists](../../comprehensive-reference/05-settings-and-taxonomies.md#81-centralized-picklist-management)

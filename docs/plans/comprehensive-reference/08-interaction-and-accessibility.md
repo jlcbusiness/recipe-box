@@ -13,9 +13,11 @@
 - **Keyboard Navigation:** Tab and arrow key traversal through the ingredient edit grid.
   - **Shortcut Actions:** Add ingredient rows with Enter in the last column,
     trigger autocomplete with `#`, insert a degree symbol in an instruction
-    with `Ctrl+.`, and save with `Ctrl+S` (`Cmd+S` on macOS). Shortcut saves
-    stay in the editor; the visible Save button retains its current redirect.
-    No save path introduces autosave.
+    with `Ctrl+.`, and save with `Ctrl+Alt+Shift+S`
+    (`Cmd+Option+Shift+S` on macOS). Shortcut saves stay in the editor; the
+    visible Save button retains its current redirect. The app does not intercept
+    `Ctrl+S`/`Cmd+S`, preserving the browser's native Save behavior. No save
+    path introduces autosave.
 - **No Drag-and-Drop Reliance:** Reordering ingredients and steps uses explicit keyboard-friendly up/down buttons or
   index input fields.
 
@@ -49,7 +51,8 @@
   advancing, and ArrowUp/ArrowDown opens closed picklists and moves the active
   option. Quantity and Specifics inputs commit on Enter when no suggestion is
   open. Enter never submits the recipe form. The visible Save recipe button
-  and `Ctrl+S`/`Cmd+S` shortcut are the explicit save actions. See
+  and `Ctrl+Alt+Shift+S`/`Cmd+Option+Shift+S` shortcut are the explicit save
+  actions. See
   [Ingredient editing](02-ingredients-and-presentation.md#43-manual-reordering) for row focus progression and
   mobile behavior.
 - Mobile uses a one-column ingredient list and a compact row editor popover.
