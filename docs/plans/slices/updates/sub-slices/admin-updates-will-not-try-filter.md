@@ -44,8 +44,8 @@ recipes are included, and an explicit owner-selected exclusion turns it off.
   operation, and visible focus. Its meaning is not conveyed by color alone.
 - Visually order the filter controls Will not try, Heart, Star on desktop;
   preserve Star, Heart, Will not try on mobile.
-- The filter's X uses ink while off and remains tomato while on; other uses of
-  the shared icon are unchanged.
+- Keep the pot unfilled in both states, including at rest; the X uses ink while
+  off and remains tomato while on. Other uses of the shared icon are unchanged.
 - Reload reproduces the URL's selected filter. Clear all removes the explicit
   filter under the existing Clear all contract. A failed search retains the
   criteria and shows the established recoverable error.
@@ -62,8 +62,8 @@ recipes are included, and an explicit owner-selected exclusion turns it off.
   documented, and a publication route stays scoped.
 - E2E: verify responsive left-to-right filter order in Find and publication
   explorers at desktop, the 721px boundary, and mobile widths.
-- E2E: verify the filter X is ink when off and tomato when on in both Find and
-  publication explorers.
+- E2E: verify the pot stays unfilled and the filter X is ink when off and tomato
+  when on in both Find and publication explorers.
 - E2E: verify the control's accessible name, `aria-pressed`, keyboard activation,
   visible focus, and no toolbar overflow at mobile widths.
 - E2E: force the established search-error path and verify the filter remains

@@ -934,10 +934,14 @@ test('Find and publication Will not try visibility toggle is on when included @e
       name: 'Include Will not try recipes',
     });
     await expect(includeButton).toBeVisible();
+    const includeButtonIcon = includeButton.locator('.recipe-will-not-try-icon');
     await expect(includeButton.locator('.recipe-will-not-try-pot')).toHaveCount(1);
+    const includeButtonPot = includeButton.locator('.recipe-will-not-try-pot');
     const includeButtonX = includeButton.locator('.recipe-made-unavailable-x');
     await expect(includeButtonX).toHaveText('✘');
     await expect(includeButton).toHaveAttribute('aria-pressed', 'true');
+    await expect(includeButtonIcon).toHaveCSS('fill', 'none');
+    await expect(includeButtonPot).toHaveCSS('fill', 'none');
     await expect(includeButtonX).toHaveCSS('fill', 'rgb(180, 62, 50)');
     await expect(page.getByText('5 recipes found')).toBeVisible();
     for (const recipe of [...recipes.map(({ suffix }) => suffix), 'outside']) {
@@ -953,6 +957,10 @@ test('Find and publication Will not try visibility toggle is on when included @e
     await expect(includeButton).toHaveCSS('outline-style', 'solid');
     await page.keyboard.press('Enter');
     await expect(includeButton).toHaveAttribute('aria-pressed', 'false');
+    await page.mouse.move(0, 0);
+    await includeButton.evaluate((button) => button.blur());
+    await expect(includeButtonIcon).toHaveCSS('fill', 'none');
+    await expect(includeButtonPot).toHaveCSS('fill', 'none');
     await expect(includeButtonX).toHaveCSS('fill', 'rgb(36, 40, 32)');
     await expect(page.getByText('3 recipes found')).toBeVisible();
     for (const suffix of ['want', 'needed', 'tried']) {
@@ -992,6 +1000,7 @@ test('Find and publication Will not try visibility toggle is on when included @e
     await expect(page.getByText('5 recipes found')).toBeVisible();
     await expect(page).toHaveURL((url) => url.searchParams.get('q') === prefix);
     await expect(includeButton).toHaveAttribute('aria-pressed', 'true');
+    await expect(includeButtonPot).toHaveCSS('fill', 'none');
     await page.reload();
     await expect(page.getByText('5 recipes found')).toBeVisible();
     await expect(includeButton).toHaveAttribute('aria-pressed', 'true');
@@ -1000,6 +1009,12 @@ test('Find and publication Will not try visibility toggle is on when included @e
     const publicationIncludeButton = page.getByRole('button', {
       name: 'Include Will not try recipes',
     });
+    const publicationIncludeButtonIcon = publicationIncludeButton.locator(
+      '.recipe-will-not-try-icon',
+    );
+    const publicationIncludeButtonPot = publicationIncludeButton.locator(
+      '.recipe-will-not-try-pot',
+    );
     const publicationIncludeButtonX = publicationIncludeButton.locator(
       '.recipe-made-unavailable-x',
     );
@@ -1010,6 +1025,8 @@ test('Find and publication Will not try visibility toggle is on when included @e
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(page.getByRole('link', { name: `${prefix} outside`, exact: true })).toHaveCount(0);
     await expect(publicationIncludeButton).toHaveAttribute('aria-pressed', 'true');
+    await expect(publicationIncludeButtonIcon).toHaveCSS('fill', 'none');
+    await expect(publicationIncludeButtonPot).toHaveCSS('fill', 'none');
     await expect(publicationIncludeButtonX).toHaveCSS('fill', 'rgb(180, 62, 50)');
 
     const documentTimeOrigin = await page.evaluate(() => performance.timeOrigin);
@@ -1040,6 +1057,10 @@ test('Find and publication Will not try visibility toggle is on when included @e
 
     await publicationIncludeButton.click();
     await expect(publicationIncludeButton).toHaveAttribute('aria-pressed', 'false');
+    await page.mouse.move(0, 0);
+    await publicationIncludeButton.evaluate((button) => button.blur());
+    await expect(publicationIncludeButtonIcon).toHaveCSS('fill', 'none');
+    await expect(publicationIncludeButtonPot).toHaveCSS('fill', 'none');
     await expect(publicationIncludeButtonX).toHaveCSS('fill', 'rgb(36, 40, 32)');
     await expect(page.getByText('3 recipes found')).toBeVisible();
     expect(await page.evaluate(() => performance.timeOrigin)).toBe(documentTimeOrigin);

@@ -530,3 +530,18 @@ Session: `b7970217-0c0f-4c27-8a04-3e5c322c516e`
 - The browser run emitted an unresolved React missing-key warning in the
   publication explorer tree. The marker form and preference-column mapped
   children inspected have keys; no warning-specific change was made.
+
+## 2026-12-01 — Keeping the off-state filter pot unfilled
+
+Session: `b7970217-0c0f-4c27-8a04-3e5c322c516e`
+
+- Added E2E assertions for the filter's root SVG and pot fill in both states
+  in Find and publication explorers. With the pointer moved away and focus
+  cleared, the off-state assertion failed before the fix: the root SVG
+  computed to `rgb(0, 0, 0)` instead of `none`.
+- Changed the Will not try filter CSS to keep all its SVGs unfilled in every
+  state; the X's existing off/on colors remain ink/tomato.
+- `npx playwright test tests/e2e/recipe-search.spec.ts --grep "Will not try" --project=chromium --project="Fold 6"`: both browser cases passed.
+- `npm run typecheck` passed. Biome exited 0 with CSS-specificity and existing
+  E2E `innerText` warnings. Targeted Markdownlint passed on the updated visual
+  guide and filter brief.

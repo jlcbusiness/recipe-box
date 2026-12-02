@@ -221,21 +221,26 @@
   targeted brief lint pass. Biome exits successfully with four existing
   `innerText` warnings in other E2E assertions. The browser run also emitted an
   unresolved React missing-key warning in the publication explorer tree.
+- 2026-12-01: The requester reported that the off-state Will not try filter
+  looked filled. A failing-first E2E confirmed the root SVG inherited black
+  fill at rest after removing hover and focus; set all SVGs in this filter to
+  `fill: none`, preserving the X's ink/tomato state colors. Chromium and Fold 6
+  E2E, typecheck, and targeted Markdownlint passed.
 
 ## Save Point
 
 - Goal/status: The four Difficulty-2 features, visual refinements, final
-  documentation/test audit, and publication marker client navigation are
-  implemented and verified locally. Publication marker results remain
-  URL-backed and server-filtered; toggles no longer reload the document.
+  documentation/test audit, publication marker client navigation, and
+  unfilled off-state Will not try icon are implemented and verified locally.
+  Publication marker results remain URL-backed and server-filtered; toggles
+  no longer reload the document.
 - Repository/branch: `/home/joshlamont/Code/recipe-box`, `main`.
 - Current step: Verification is complete; no in-scope implementation remains.
-- Last verified result: The focused publication marker E2E passed on Chromium
-  and Fold 6, including a no-document-reload assertion for Star, Heart, and
-  Will not try. `npm run test:unit` passed eight bootstrap tests and 783 Vitest
-  tests; `npm run typecheck` and `npm run build` passed. Biome exited 0 with
-  four existing `innerText` warnings; Markdownlint passed on the two updated
-  filter briefs.
+- Last verified result: The focused Will not try E2E passed on Chromium and
+  Fold 6, asserting unfilled pot/icon in both states at rest and preserving the
+  X colors. `npm run typecheck` and targeted Markdownlint passed. Biome exited
+  0 with existing CSS-specificity and E2E `innerText` warnings. The full unit
+  suite and production build passed before this CSS-only follow-up.
 - Next action: None for this effort.
 - Checklist: [checklist.md](./checklist.md)
 - Trace: [trace.md](./trace.md); latest section, session

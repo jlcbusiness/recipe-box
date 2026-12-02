@@ -1878,9 +1878,9 @@ filters below the view and column controls. Keep Choose columns attached to the
 view controls and publication actions beside them, without overlap. Visually
 order the marker filters Will not try, Heart, Star on desktop; retain Star,
 Heart, Will not try on mobile. Keep each control's accessible name and pressed
-state unchanged. Set the Will not try filter's X to ink while the toggle is
-off and retain tomato while it is on; other uses of the shared icon stay
-unchanged.
+state unchanged. Keep the Will not try filter's pot unfilled in both states;
+set its X to ink while off and retain tomato while on. Other uses of the shared
+icon stay unchanged.
 Add an optional, immediate **Will not try** toggle to the same Search-mode
 filter group in Find and publication recipe explorers. It starts on and
 includes that State; turning it off excludes only that State. Give it the

@@ -69,3 +69,9 @@
   document, and verify URL/filter behavior remains intact.
 - [x] Run full unit tests, typecheck, production build, Biome, focused E2E, and
   Markdownlint for the updated filter briefs; record remaining warnings.
+- [x] Keep the Will not try pot unfilled in both pressed states, including at
+  rest, while retaining the X's ink/tomato color behavior.
+- [x] Add a failing-first E2E assertion for the off-state filter icon in Find
+  and publication explorers; verify on Chromium and Fold 6.
+- [x] Update the visual contract and filter brief, then run typecheck, Biome,
+  and targeted Markdownlint.

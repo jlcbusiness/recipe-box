@@ -723,9 +723,7 @@
   fill: var(--marker-filter-fill);
 }
 
-.recipe-marker-filter-toggle[data-marker="will-not-try"][aria-pressed="true"] svg,
-.recipe-marker-filter-toggle[data-marker="will-not-try"]:hover svg,
-.recipe-marker-filter-toggle[data-marker="will-not-try"]:focus-visible svg {
+.recipe-marker-filter-toggle[data-marker="will-not-try"] svg {
   fill: none;
 }
 
