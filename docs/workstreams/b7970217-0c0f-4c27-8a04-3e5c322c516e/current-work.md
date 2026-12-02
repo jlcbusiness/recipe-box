@@ -213,29 +213,38 @@
   recipe reference and visual guide by marking username placeholders as code
   and avoiding trailing whitespace inside a code span. Targeted Markdownlint
   now passes on all seven effort, reference, and design documents.
+- 2026-12-01: Changed publication Star, Heart, and Will not try filters from
+  full-document GET navigations to URL-preserving client navigation, retaining
+  server-filtered results and native GET fallback. Focused Chromium/Fold 6 E2E
+  verifies all three controls change results without changing
+  `performance.timeOrigin`; full unit tests, typecheck, production build, and
+  targeted brief lint pass. Biome exits successfully with four existing
+  `innerText` warnings in other E2E assertions. The browser run also emitted an
+  unresolved React missing-key warning in the publication explorer tree.
 
 ## Save Point
 
-- Goal/status: Current Difficulty-2 features and follow-up Grid refinements are
-  implemented and the final documentation/test audit is complete, including
-  desktop Won't–Heart–Star filter order, mobile Star–Heart–Won't order, mobile
-  Find publication alignment, and the Will not try filter's ink X when off.
+- Goal/status: The four Difficulty-2 features, visual refinements, final
+  documentation/test audit, and publication marker client navigation are
+  implemented and verified locally. Publication marker results remain
+  URL-backed and server-filtered; toggles no longer reload the document.
 - Repository/branch: `/home/joshlamont/Code/recipe-box`, `main`.
-- Current step: No in-scope work remains.
-- Last verified result: The Query Starred/Hearted test passes on Chromium and
-  Fold 6 after aligning its Clear all assertions with the result-toolbar
-  contract. The original focused run's other 18 E2Es passed.
-  `npm run test:unit` passes all eight bootstrap tests and all 783 Vitest
-  tests across 78 files. Targeted Markdownlint passes on all seven effort,
-  reference, and design documents. The implementation build and typecheck
-  passed earlier.
+- Current step: Verification is complete; no in-scope implementation remains.
+- Last verified result: The focused publication marker E2E passed on Chromium
+  and Fold 6, including a no-document-reload assertion for Star, Heart, and
+  Will not try. `npm run test:unit` passed eight bootstrap tests and 783 Vitest
+  tests; `npm run typecheck` and `npm run build` passed. Biome exited 0 with
+  four existing `innerText` warnings; Markdownlint passed on the two updated
+  filter briefs.
 - Next action: None for this effort.
 - Checklist: [checklist.md](./checklist.md)
 - Trace: [trace.md](./trace.md); latest section, session
-  `b7970217-0c0f-4c27-8a04-3e5c322c516e`, records the lint cleanup. The trace is
-  partial because earlier full-suite and Markdownlint command lines were
-  summarized at context handoff.
+  `b7970217-0c0f-4c27-8a04-3e5c322c516e`, records the client-navigation change
+  and verification. Earlier full-suite and Markdownlint command lines were
+  summarized at context handoff, so the trace is partial.
 - Uncertainty: The Admin Updates API was not refreshed again, per the
   requester's explicit direction. The migration remains local. Desktop
   keyboard traversal follows the unchanged DOM order rather than the reversed
-  visual order and was not separately tested.
+  visual order and was not separately tested. The React missing-key warning
+  seen during publication E2E remains unresolved; no unkeyed dynamic list was
+  found in the marker-filter or preference-column rendering inspected.

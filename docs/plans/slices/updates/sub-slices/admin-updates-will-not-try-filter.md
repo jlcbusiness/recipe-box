@@ -3,7 +3,8 @@
 **Admin Update:** `5058d023-6bc8-4123-9470-c6e569b8c919`
 
 **Status:** Implemented locally; focused Chromium and Fold 6 E2E coverage passes,
-including the shared pot-with-red-X icon and existing keyboard/URL behavior.
+including client-side filter navigation, the shared pot-with-red-X icon, and
+keyboard/URL behavior.
 
 ## Outcome and boundaries
 
@@ -30,8 +31,9 @@ recipes are included, and an explicit owner-selected exclusion turns it off.
 
 ## Interaction and recovery
 
-- Selecting or deselecting the toggle immediately reloads results; no draft or
-  Save action is introduced.
+- Selecting or deselecting immediately updates the URL and server-filtered
+  results through client-side navigation, without a full document reload. No
+  draft or Save action is introduced.
 - The default URL/result set includes all States and the toggle is on. Turning
   it off adds the explicit `Will not try` exclusion; turning it on removes only
   that exclusion.
@@ -56,7 +58,8 @@ recipes are included, and an explicit owner-selected exclusion turns it off.
   States included, hides only Will not try when turned off, and restores them
   when turned on.
 - E2E: verify state through URL/reload, other filters and search text survive,
-  Clear all behaves as documented, and a publication route stays scoped.
+  all three marker toggles avoid full document reloads, Clear all behaves as
+  documented, and a publication route stays scoped.
 - E2E: verify responsive left-to-right filter order in Find and publication
   explorers at desktop, the 721px boundary, and mobile widths.
 - E2E: verify the filter X is ink when off and tomato when on in both Find and

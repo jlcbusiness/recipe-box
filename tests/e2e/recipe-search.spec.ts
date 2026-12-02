@@ -1011,10 +1011,38 @@ test('Find and publication Will not try visibility toggle is on when included @e
     await expect(page.getByRole('link', { name: `${prefix} outside`, exact: true })).toHaveCount(0);
     await expect(publicationIncludeButton).toHaveAttribute('aria-pressed', 'true');
     await expect(publicationIncludeButtonX).toHaveCSS('fill', 'rgb(180, 62, 50)');
+
+    const documentTimeOrigin = await page.evaluate(() => performance.timeOrigin);
+    for (const [label, field] of [
+      ['Star', 'starred'],
+      ['Heart', 'hearted'],
+    ]) {
+      const markerButton = page.getByRole('button', { name: `Filter recipes by ${label}` });
+      await markerButton.click();
+      await expect(page.getByText('0 recipes found')).toBeVisible();
+      await expect(page).toHaveURL((url) =>
+        url.searchParams.getAll('filter').some((serialized) => {
+          const filter = JSON.parse(serialized) as { field: string };
+          return filter.field === field;
+        }),
+      );
+      expect(await page.evaluate(() => performance.timeOrigin)).toBe(documentTimeOrigin);
+      await markerButton.click();
+      await expect(page.getByText('4 recipes found')).toBeVisible();
+      await expect(page).toHaveURL((url) =>
+        url.searchParams.getAll('filter').every((serialized) => {
+          const filter = JSON.parse(serialized) as { field: string };
+          return filter.field !== field;
+        }),
+      );
+      expect(await page.evaluate(() => performance.timeOrigin)).toBe(documentTimeOrigin);
+    }
+
     await publicationIncludeButton.click();
     await expect(publicationIncludeButton).toHaveAttribute('aria-pressed', 'false');
     await expect(publicationIncludeButtonX).toHaveCSS('fill', 'rgb(36, 40, 32)');
     await expect(page.getByText('3 recipes found')).toBeVisible();
+    expect(await page.evaluate(() => performance.timeOrigin)).toBe(documentTimeOrigin);
     await expect(page.getByRole('link', { name: `${prefix} excluded`, exact: true })).toHaveCount(
       0,
     );

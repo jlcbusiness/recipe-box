@@ -63,3 +63,9 @@
 - [x] Reconcile final test outcomes with product documentation and the save point.
 - [x] Resolve stale time-entry save RPC expectations and rerun the full unit suite.
 - [x] Resolve the three Markdownlint findings from the effort audit and rerun targeted lint.
+- [x] Replace publication marker full-document reloads with URL-preserving
+  client navigation while retaining server-filtered results.
+- [x] Verify Star, Heart, and Will not try update results without changing the
+  document, and verify URL/filter behavior remains intact.
+- [x] Run full unit tests, typecheck, production build, Biome, focused E2E, and
+  Markdownlint for the updated filter briefs; record remaining warnings.

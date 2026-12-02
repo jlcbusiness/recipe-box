@@ -257,9 +257,10 @@ Acceptance checks:
 ## Acceptance checks
 
 - Add focused browser tests before production code for each approved behavior.
-- Verify filter on/off, URL and reload behavior, other filters/search retention,
-  Clear all, no-match/error recovery, and account/publication scope. Include all
-  four states so **When needed** is not accidentally treated as **Will not try**.
+- Verify filter on/off, URL and reload behavior, client navigation without a
+  full document reload, other filters/search retention, Clear all, no-match/
+  error recovery, and account/publication scope. Include all four states so
+  **When needed** is not accidentally treated as **Will not try**.
 - Verify Want to try Enthusiasm and Tried Verdict appear only for their active
   States, retain their saved colors and accessible labels, and do not overflow.
   Verify the publication and Find Grid metadata layouts separately.

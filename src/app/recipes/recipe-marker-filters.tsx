@@ -1,3 +1,7 @@
+'use client';
+
+import { useRouter } from 'next/navigation';
+import type { FormEvent } from 'react';
 import type {
   RecipeSearchColumnSelections,
   RecipeSearchFilter,
@@ -42,6 +46,7 @@ export function RecipeMarkerFilters({
   tab?: string;
   view: 'details' | 'grid' | 'list';
 }) {
+  const router = useRouter();
   const keyedFilters = (() => {
     const occurrences = new Map<string, number>();
     const toggles = [
@@ -96,11 +101,23 @@ export function RecipeMarkerFilters({
     });
   })();
 
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const params = new URLSearchParams();
+    new FormData(event.currentTarget).forEach((value, name) => {
+      if (typeof value !== 'string') {
+        throw new Error('Recipe marker filters cannot submit files.');
+      }
+      params.append(name, value);
+    });
+    router.push(`${action}?${params.toString()}`, { scroll: false });
+  }
+
   return (
     <fieldset className="recipe-marker-filters" data-tab={tab}>
       <legend className="visually-hidden">Filter recipe results</legend>
       {keyedFilters.map(({ active, ariaLabel, key, marker, serializedFilters }) => (
-        <form action={action} key={key} method="get">
+        <form action={action} key={key} method="get" onSubmit={handleSubmit}>
           {query !== undefined && query && <input name="q" type="hidden" value={query} />}
           {mainIngredientsOnly && <input name="main" type="hidden" value="1" />}
           {tab && <input name="tab" type="hidden" value={tab} />}

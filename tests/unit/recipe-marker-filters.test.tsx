@@ -1,8 +1,19 @@
-import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const { push } = vi.hoisted(() => ({
+  push: vi.fn<(href: string, options?: { scroll?: boolean }) => void>(),
+}));
+
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
+
 import { RecipeMarkerFilters } from '../../src/app/recipes/recipe-marker-filters';
 
 describe('recipe marker filters', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
   it('preserves existing search state and filters while toggling one marker', () => {
     render(
       <RecipeMarkerFilters
@@ -35,25 +46,35 @@ describe('recipe marker filters', () => {
       throw new Error('Each marker filter should be a GET form.');
     }
 
-    const starFilters = Array.from(
-      starForm.querySelectorAll<HTMLInputElement>('input[name="filter"]'),
-    ).map(({ value }) => JSON.parse(value));
-    expect(starFilters).toEqual([{ field: 'score', operator: 'greater_than', value: 2 }]);
+    expect(starForm.method).toBe('get');
+    fireEvent.submit(starForm);
+    expect(push).toHaveBeenCalledTimes(1);
+    const starHref = push.mock.calls[0]?.[0];
+    if (typeof starHref !== 'string') throw new Error('Expected a client-side Star filter URL.');
+    const starUrl = new URL(starHref, 'http://localhost');
+    expect(starUrl.pathname).toBe('/recipes/find');
+    expect(starUrl.searchParams.get('q')).toBe('lemon');
+    expect(starUrl.searchParams.get('tab')).toBe('query');
+    expect(starUrl.searchParams.get('sort')).toBe('score');
+    expect(starUrl.searchParams.get('direction')).toBe('desc');
+    expect(starUrl.searchParams.get('view')).toBe('details');
+    expect(starUrl.searchParams.get('column_name')).toBe('Lemon cake');
+    expect(starUrl.searchParams.getAll('filter').map((value) => JSON.parse(value))).toEqual([
+      { field: 'score', operator: 'greater_than', value: 2 },
+    ]);
+    expect(push.mock.calls[0]?.[1]).toEqual({ scroll: false });
 
-    expect(
-      Array.from(heartForm.querySelectorAll<HTMLInputElement>('input[name="filter"]')).map(
-        ({ value }) => JSON.parse(value),
-      ),
-    ).toEqual([
+    push.mockClear();
+    fireEvent.submit(heartForm);
+    expect(push).toHaveBeenCalledTimes(1);
+    const heartHref = push.mock.calls[0]?.[0];
+    if (typeof heartHref !== 'string') throw new Error('Expected a client-side Heart filter URL.');
+    const heartUrl = new URL(heartHref, 'http://localhost');
+    expect(heartUrl.searchParams.getAll('filter').map((value) => JSON.parse(value))).toEqual([
       { field: 'score', operator: 'greater_than', value: 2 },
       { field: 'starred', operator: 'is', value: ['true'] },
       { field: 'hearted', operator: 'is', value: ['true'] },
     ]);
-    expect(starForm.querySelector<HTMLInputElement>('input[name="q"]')?.value).toBe('lemon');
-    expect(starForm.querySelector<HTMLInputElement>('input[name="tab"]')?.value).toBe('query');
-    expect(starForm.querySelector<HTMLInputElement>('input[name="sort"]')?.value).toBe('score');
-    expect(starForm.querySelector<HTMLInputElement>('input[name="column_name"]')?.value).toBe(
-      'Lemon cake',
-    );
+    expect(push.mock.calls[0]?.[1]).toEqual({ scroll: false });
   });
 });

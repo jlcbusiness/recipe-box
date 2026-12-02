@@ -507,3 +507,26 @@ Session: `b7970217-0c0f-4c27-8a04-3e5c322c516e`
 - Targeted Markdownlint using the repository configuration passed on seven
   effort, reference, and design documents with zero findings.
 - Scoped `git diff --check` passed for the changed unit test and design docs.
+
+## 2026-12-01 — Replacing publication marker page reloads
+
+Session: `b7970217-0c0f-4c27-8a04-3e5c322c516e`
+
+- Updated `src/app/recipes/recipe-marker-filters.tsx` to intercept hydrated
+  GET-form submits and navigate with `router.push(..., { scroll: false })`;
+  retained the GET form fallback and URL-backed server filtering.
+- Updated the unit and publication E2E coverage to assert filter serialization
+  and no document reload for Star, Heart, and Will not try.
+- `npx vitest run tests/unit/recipe-marker-filters.test.tsx`: one test passed.
+- `npx playwright test tests/e2e/recipe-search.spec.ts --grep "Will not try" --project=chromium --project="Fold 6"`: both browser cases passed, including unchanged `performance.timeOrigin`.
+- `npm run test:unit`: eight bootstrap tests and 783 Vitest tests across 78
+  files passed. `npm run typecheck` and `npm run build` passed.
+- The production build rewrote the generated `next-env.d.ts` references to
+  `.next/types`; restored the checked-in `.next-e2e/dev/types` references and
+  confirmed the file no longer appears as modified.
+- `npx biome check` on the changed component and tests exited 0 after
+  correcting import order; four `innerText` warnings remain in existing E2E
+  assertions. Targeted Markdownlint passed on both updated filter briefs.
+- The browser run emitted an unresolved React missing-key warning in the
+  publication explorer tree. The marker form and preference-column mapped
+  children inspected have keys; no warning-specific change was made.
