@@ -48,6 +48,8 @@ import {
   validateIngredientMentions,
 } from '../../lib/recipes/instruction-rules';
 import {
+  formatGroupedDecimal,
+  formatGroupedDecimalInput,
   formatGroupedInteger,
   formatGroupedIntegerInput,
   formatQuantityInput,
@@ -130,6 +132,10 @@ const stateOptions: SinglePicklistOption[] = [
 
 function formatOptionalInteger(value: number | null | undefined): string {
   return value === null || value === undefined ? '' : formatGroupedInteger(value);
+}
+
+function formatOptionalDecimal(value: number | null | undefined): string {
+  return value === null || value === undefined ? '' : formatGroupedDecimal(value);
 }
 
 function SinglePicklist({
@@ -522,7 +528,7 @@ export function RecipeForm({
   const [state, setState] = useState<RecipeState>(recipe?.state ?? 'want_to_try');
   const [foodTypeId, setFoodTypeId] = useState(recipe?.food_type_id ?? '');
   const [serves, setServes] = useState(formatOptionalInteger(recipe?.serves));
-  const [makesQuantity, setMakesQuantity] = useState(formatOptionalInteger(recipe?.makes_quantity));
+  const [makesQuantity, setMakesQuantity] = useState(formatOptionalDecimal(recipe?.makes_quantity));
   const [makesThing, setMakesThing] = useState(recipe?.makes_thing ?? '');
   const [numericFieldsSubmitted, setNumericFieldsSubmitted] = useState(false);
   const [verdictId, setVerdictId] = useState(recipe?.verdict_id ?? '');
@@ -542,10 +548,12 @@ export function RecipeForm({
     serves.trim() && (parsedServes === null || parsedServes <= 0)
       ? 'Serves must be a whole number greater than zero.'
       : '';
-  const parsedMakesQuantity = makesQuantity.trim() ? parseGroupedInteger(makesQuantity) : null;
+  const parsedMakesQuantity = makesQuantity.trim()
+    ? (parseScalarQuantityInput(makesQuantity)?.minimum ?? null)
+    : null;
   const makesQuantityError =
     makesQuantity.trim() && (parsedMakesQuantity === null || parsedMakesQuantity <= 0)
-      ? 'Makes quantity must be a whole number greater than zero.'
+      ? 'Makes quantity must be greater than zero.'
       : numericFieldsSubmitted && !makesQuantity.trim() && makesThing.trim()
         ? 'Enter both a Makes quantity and thing, or leave both blank.'
         : '';
@@ -1506,7 +1514,7 @@ export function RecipeForm({
                 type="text"
                 value={makesQuantity}
                 onBlur={(event) =>
-                  setMakesQuantity(formatGroupedIntegerInput(event.currentTarget.value))
+                  setMakesQuantity(formatGroupedDecimalInput(event.currentTarget.value))
                 }
                 onChange={(event) => setMakesQuantity(event.currentTarget.value)}
               />

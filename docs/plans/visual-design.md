@@ -246,7 +246,7 @@ immediately before Once-a-year-rich and So-so. Reason is a single-line field.
 ### Serves and times
 
 Serves is one optional positive integer. The Makes group has one heading over a
-positive integer quantity and free-text thing input; its values are either both
+positive numeric quantity and free-text thing input; its values are either both
 present or both blank. Equipment follows Makes on the State row. Center the
 numeric text and label text for Serves, Makes quantity, and time fields. Serves
 and Makes controls are 36px high on desktop and mobile, matching the recipe

@@ -196,7 +196,7 @@ describe('import bundle validation', () => {
         score: null,
         is_starred: false,
         is_hearted: false,
-        makes_quantity: 2,
+        makes_quantity: 1.5,
         makes_thing: 'baby cakes',
       },
     });
@@ -212,7 +212,7 @@ describe('import bundle validation', () => {
     });
 
     expect(validateImportBundleFiles(currentEntries).data.records.recipes[0]).toMatchObject({
-      makes_quantity: 2,
+      makes_quantity: 1.5,
       makes_thing: 'baby cakes',
     });
     expect(validateImportBundleFiles(legacyEntries).data.records.recipes[0]).toMatchObject({

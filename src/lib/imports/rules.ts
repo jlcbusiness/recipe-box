@@ -747,7 +747,7 @@ function validateData(
         !(
           (quantity === null && thing === null) ||
           (typeof quantity === 'number' &&
-            Number.isSafeInteger(quantity) &&
+            Number.isFinite(quantity) &&
             quantity > 0 &&
             typeof thing === 'string' &&
             thing.trim().length > 0)

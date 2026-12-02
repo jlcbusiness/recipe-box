@@ -79,8 +79,11 @@ following surfaces; do not limit the implementation to whole-number fields.
 - **Ingredient Size:** accept expressions in the numeric value for `in` and
   `cm`; retain inches' supported decimal/fraction syntax and centimeters'
   decimal behavior.
-- **Serves and Makes quantity:** both are optional positive integers. Evaluate
-  exactly, then normalize to an integer using nearest rounding with halves up.
+- **Serves:** remains an optional positive integer. Evaluate exactly, then
+  normalize to an integer using nearest rounding with halves up.
+- **Makes quantity:** accepts positive decimals, standard fractions, and scalar
+  arithmetic expressions. Resolve input to its numeric value without rounding
+  to an integer; keep it paired with the authored Makes thing text.
 
 ### Persisted Settings and nutrition values
 

@@ -255,9 +255,9 @@
           "description": "Positive whole-number serving count."
         },
         "makes_quantity": {
-          "type": "integer",
-          "minimum": 1,
-          "description": "Positive whole-number quantity made; requires makes_thing."
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Positive quantity made; requires makes_thing."
         },
         "makes_thing": {
           "type": "string",

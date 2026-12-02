@@ -935,7 +935,7 @@ test('Serves and Makes accept arithmetic and show invalid input @e2e', async ({
     const makesQuantity = page.getByLabel('Makes quantity');
     await makesQuantity.fill('(1 + 4) / 2');
     await page.getByLabel('Makes thing').fill('cookies');
-    await expect(makesQuantity).toHaveValue('3');
+    await expect(makesQuantity).toHaveValue('2.5');
 
     await page
       .locator('.recipe-form-save-row')
@@ -943,7 +943,7 @@ test('Serves and Makes accept arithmetic and show invalid input @e2e', async ({
       .click();
     await expect(page.getByRole('heading', { name: 'Arithmetic metadata recipe' })).toBeVisible();
     await expect(page.locator('.recipe-serves-value')).toContainText('Serves 4');
-    await expect(page.locator('.recipe-makes-value')).toHaveText('3 cookies');
+    await expect(page.locator('.recipe-makes-value')).toHaveText('2 ½ cookies');
   } finally {
     await deleteTestUser(request, user);
   }

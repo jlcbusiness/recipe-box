@@ -1,4 +1,8 @@
-import { formatGroupedInteger, formatQuantity, parseGroupedInteger } from './measurement-rules';
+import {
+  formatGroupedInteger,
+  formatQuantity,
+  parseScalarQuantityInput,
+} from './measurement-rules';
 
 export type RecipeState = 'want_to_try' | 'when_needed' | 'tried' | 'will_not_try';
 
@@ -76,17 +80,17 @@ export function parseMakesInput(
     return { error: 'Enter both a Makes quantity and thing, or leave both blank.' };
   }
 
-  const quantity = parseGroupedInteger(quantityValue);
+  const quantity = parseScalarQuantityInput(quantityValue)?.minimum ?? null;
   if (quantity === null || quantity <= 0) {
-    return { error: 'Makes quantity must be a whole number greater than zero.' };
+    return { error: 'Makes quantity must be greater than zero.' };
   }
 
   return { quantity, thing: thingText };
 }
 
 export function formatRecipeMakes(quantity: number, thing: string, multiplier = 1): string {
-  if (!Number.isSafeInteger(quantity) || quantity <= 0) {
-    throw new Error('Makes quantity must be a positive safe integer.');
+  if (!Number.isFinite(quantity) || quantity <= 0) {
+    throw new Error('Makes quantity must be positive and finite.');
   }
   if (!thing.trim()) {
     throw new Error('Makes thing must not be blank.');
@@ -95,7 +99,12 @@ export function formatRecipeMakes(quantity: number, thing: string, multiplier = 
     throw new Error('Recipe scale multiplier must be positive and finite.');
   }
 
-  return `${formatQuantity(quantity * multiplier, 'us_customary')} ${thing}`;
+  const scaledQuantity = quantity * multiplier;
+  if (!Number.isFinite(scaledQuantity) || scaledQuantity <= 0) {
+    throw new Error('Scaled Makes quantity must be positive and finite.');
+  }
+
+  return `${formatQuantity(scaledQuantity, 'us_customary')} ${thing}`;
 }
 
 export function calculateTotalMinutes(times: RecipeComponentTimes): number {

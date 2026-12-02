@@ -2,4 +2,4 @@ lease update all relevant and appropriate docs and tests for this effort that ne
 
 ould you say this app satisfies effort
 
-/app-updates for all current updates of kind Feature rated difficulty 2 in #admin-updates-effort-assessment.md. Use an over-arching brief for the effort file, and save the sub-slice briefs in sub-slices. 
+/app-updates for the fix "Makes accepts decimals" in #admin-updates-effort-assessment.md. If this is more than one piece (which is not expected), use an over-arching brief for the effort file, and save sub-slice briefs in sub-slices. 

@@ -12,16 +12,18 @@ makes, such as `Serves 4` and `Makes 1 cake`.
 ## Scope
 
 - Keep `serves` as the optional positive integer count of people served.
-- Add one optional **Makes** group with `makes_quantity` (a positive integer)
-  and `makes_thing` (free text). Save both fields together or leave both blank.
+- Add one optional **Makes** group with `makes_quantity` (a positive numeric
+  quantity) and `makes_thing` (free text). Accept decimal and standard fraction
+  notation as numeric input. Save both fields together or leave both blank.
 - Preserve the authored thing text exactly; do not pluralize or otherwise
   rewrite it. The existing ingredient Things helper is a limited display
   heuristic, not a general pluralization API or dictionary.
-- Keep the stored Makes quantity as the unscaled positive integer. When recipe
-  scaling is applied, display the quantity multiplied by the same active scale
-  factor used for ingredient amounts. Use the existing quantity formatter, so
-  a scaled result may be fractional. Scaling remains a reader presentation and
-  does not alter saved Makes, Serves, or ingredient base quantities.
+- Keep the stored Makes quantity as the unscaled positive numeric value. When
+  recipe scaling is applied, display the quantity multiplied by the same active
+  scale factor used for ingredient amounts. Use the existing quantity
+  formatter, so a scaled result may be fractional. Scaling remains a reader
+  presentation and does not alter saved Makes, Serves, or ingredient base
+  quantities.
 - Display Makes alongside Serves in recipe detail, public detail, print, and
   standalone exports. Preserve it in recipe history, bundle import/export,
   offline snapshots, and recipe cloning or duplication. Include it in search
@@ -48,9 +50,8 @@ makes, such as `Serves 4` and `Makes 1 cake`.
   Makes data.
 - The database stores both Makes values as nullable recipe metadata. A Makes
   value is either a complete quantity-and-thing pair or absent.
-- Validate the saved quantity as a positive integer. Validate the thing as
-  non-empty free text when Makes is present; do not constrain it to a
-  vocabulary.
+- Validate the saved quantity as positive. Validate the thing as non-empty
+  free text when Makes is present; do not constrain it to a vocabulary.
 - Scaling uses the applied reader scale factor. Pending changes do not alter
   the displayed yield until the existing scale action applies them; reset
   restores the saved base yield.
@@ -58,8 +59,9 @@ makes, such as `Serves 4` and `Makes 1 cake`.
 ## Acceptance
 
 - Existing recipes keep their serving counts and render no inferred Makes.
-- The editor accepts, edits, and clears Makes; rejects zero, negative,
-  fractional, or incomplete saved values; and preserves arbitrary thing text.
+- The editor accepts, edits, and clears Makes; accepts positive decimal and
+  standard fraction notation; rejects zero, negative, malformed, or incomplete
+  pairs; and preserves arbitrary thing text.
 - Scaling applies to Makes quantity using the same applied factor and quantity
   formatting as ingredient amounts, without changing saved recipe data.
 - Private, public, print, search, bundle import/export, history, offline, and

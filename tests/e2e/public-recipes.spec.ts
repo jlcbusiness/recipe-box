@@ -621,7 +621,14 @@ test('a signed-in user can save one active copy while preserving trashed copies 
     });
     const sourceAuthorUpdate = await request.patch(
       `${config.apiUrl}/rest/v1/recipes?id=eq.${sourceRecipe.id}`,
-      { headers: serviceHeaders(config), data: { author_override: 'Grandma Alice' } },
+      {
+        headers: serviceHeaders(config),
+        data: {
+          author_override: 'Grandma Alice',
+          makes_quantity: 1.5,
+          makes_thing: 'small cakes',
+        },
+      },
     );
     expect(sourceAuthorUpdate.ok(), await sourceAuthorUpdate.text()).toBeTruthy();
     const publicId = await getPublicId(request, config, sourceRecipe.id);
@@ -682,11 +689,17 @@ test('a signed-in user can save one active copy while preserving trashed copies 
     if (!savedRecipeId) throw new Error('Expected the saved copy to have a recipe ID.');
     if (!destinationUser) throw new Error('Expected the destination account to be available.');
     const copiedAuthorResponse = await request.get(
-      `${config.apiUrl}/rest/v1/recipes?select=author_override&id=eq.${savedRecipeId}`,
+      `${config.apiUrl}/rest/v1/recipes?select=author_override,makes_quantity,makes_thing&id=eq.${savedRecipeId}`,
       { headers: ownerHeaders(config, destinationUser) },
     );
     expect(copiedAuthorResponse.ok(), await copiedAuthorResponse.text()).toBeTruthy();
-    expect(await copiedAuthorResponse.json()).toEqual([{ author_override: 'Grandma Alice' }]);
+    expect(await copiedAuthorResponse.json()).toEqual([
+      {
+        author_override: 'Grandma Alice',
+        makes_quantity: 1.5,
+        makes_thing: 'small cakes',
+      },
+    ]);
     const copiedTimeEntriesResponse = await request.get(
       `${config.apiUrl}/rest/v1/recipe_time_entries?select=time_type_id,minutes,position&recipe_id=eq.${savedRecipeId}&order=position.asc`,
       { headers: ownerHeaders(config, destinationUser) },

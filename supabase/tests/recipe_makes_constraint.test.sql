@@ -3,7 +3,7 @@ begin;
 set local role postgres;
 set local search_path = extensions, public;
 
-select plan(6);
+select plan(8);
 
 insert into auth.users (
   id,
@@ -62,6 +62,30 @@ select lives_ok(
     )
   $$,
   'a recipe can save a complete Makes pair'
+);
+
+select lives_ok(
+  $$
+    insert into public.recipes (
+      id, account_id, name, state, makes_quantity, makes_thing
+    )
+    values (
+      '30000000-0000-4000-8000-000000000008',
+      '30000000-0000-4000-8000-000000000001',
+      'Recipe with fractional Makes',
+      'want_to_try',
+      1.5,
+      'small cakes'
+    )
+  $$,
+  'a recipe can save a positive decimal Makes quantity'
+);
+
+select is(
+  (select makes_quantity::numeric from public.recipes
+   where id = '30000000-0000-4000-8000-000000000008'),
+  1.5::numeric,
+  'the saved decimal Makes quantity is not rounded'
 );
 
 select throws_ok(

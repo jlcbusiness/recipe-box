@@ -51,12 +51,28 @@ describe('recipe metadata rules', () => {
 
   it('validates Makes as an optional pair and preserves authored thing text', () => {
     expect(parseMakesInput('', '')).toEqual({ quantity: null, thing: null });
-    expect(parseMakesInput('1,200', '  baby cakes  ')).toEqual({
-      quantity: 1200,
+    expect(parseMakesInput('1,200.5', '  baby cakes  ')).toEqual({
+      quantity: 1200.5,
       thing: '  baby cakes  ',
     });
     expect(parseMakesInput('(1 + 4) / 2', 'cookies')).toEqual({
-      quantity: 3,
+      quantity: 2.5,
+      thing: 'cookies',
+    });
+    expect(parseMakesInput('0.1 + 0.2', 'cookies')).toEqual({
+      quantity: 0.3,
+      thing: 'cookies',
+    });
+    expect(parseMakesInput('1/2', 'cookies')).toEqual({
+      quantity: 0.5,
+      thing: 'cookies',
+    });
+    expect(parseMakesInput('½', 'cookies')).toEqual({
+      quantity: 0.5,
+      thing: 'cookies',
+    });
+    expect(parseMakesInput('1 1/2', 'cookies')).toEqual({
+      quantity: 1.5,
       thing: 'cookies',
     });
     expect(parseMakesInput('', 'cookies')).toEqual({
@@ -67,14 +83,15 @@ describe('recipe metadata rules', () => {
     });
   });
 
-  it.each(['0', '-1', '1.5', '12,00'])('rejects invalid Makes quantity %s', (quantity) => {
+  it.each(['0', '-1', '1/0', '12,00'])('rejects invalid Makes quantity %s', (quantity) => {
     expect(parseMakesInput(quantity, 'cookies')).toEqual({
-      error: 'Makes quantity must be a whole number greater than zero.',
+      error: 'Makes quantity must be greater than zero.',
     });
   });
 
   it('formats scaled Makes quantities without rewriting the authored thing', () => {
     expect(formatRecipeMakes(3, 'baby')).toBe('3 baby');
+    expect(formatRecipeMakes(1.5, 'cookies')).toBe('1 ½ cookies');
     expect(formatRecipeMakes(1, 'cookies', 0.5)).toBe('½ cookies');
   });
 

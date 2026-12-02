@@ -80,7 +80,7 @@ Before implementation, write everything you've discovered and worked out as a
 brief, presenting the selected entry or entries, the relevant
 requirements and evidence, proposed scope and exclusions, dependencies, risks,
 and acceptance checks. Identify assumptions and unresolved decisions
-explicitly. Save it as an effort in `docs/plans/slices/updates/`, and ask the
+explicitly. Save it as an effort-# file named after the update in `docs/plans/slices/updates/`, and ask the
 user to confirm the approach before changing production code; revise the brief
 or plan based on their feedback.
 

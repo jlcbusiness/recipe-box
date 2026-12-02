@@ -58,7 +58,7 @@ credential lifecycle is defined in
 
 | Entity | Responsibility |
 | ------ | -------------- |
-| Recipe | The recipe's metadata, one of `want_to_try`, `when_needed`, `tried`, or `will_not_try` state, nullable Author override; without one, the value follows the linked publication's Author, except Recipe Tin always defaults to **Unknown author** and missing publication Authors also default to **Unknown author**. It also has optional tried-only signed Score, independent private Star and Heart markers, Made count and nullable last-made timestamp, optional integer Serves count and paired Makes quantity/free text, derived total time, separate Notes and `prep_ahead_markdown` fields, primary publication and location, optional online recipe URL, privacy, public-link ID, and optional `saved_from_public_id` direct-save marker. Tried state requires a Made count of at least one; a legacy date may be unknown. Pre-recipe Prep is unnumbered pre-work content, distinct from Notes and ordered Recipe steps; it defaults to empty text and participates in recipe history. |
+| Recipe | The recipe's metadata, one of `want_to_try`, `when_needed`, `tried`, or `will_not_try` state, nullable Author override; without one, the value follows the linked publication's Author, except Recipe Tin always defaults to **Unknown author** and missing publication Authors also default to **Unknown author**. It also has optional tried-only signed Score, independent private Star and Heart markers, Made count and nullable last-made timestamp, optional integer Serves count and paired positive numeric Makes quantity/free text, derived total time, separate Notes and `prep_ahead_markdown` fields, primary publication and location, optional online recipe URL, privacy, public-link ID, and optional `saved_from_public_id` direct-save marker. Tried state requires a Made count of at least one; a legacy date may be unknown. Pre-recipe Prep is unnumbered pre-work content, distinct from Notes and ordered Recipe steps; it defaults to empty text and participates in recipe history. |
 | Recipe time entry | An ordered recipe-owned duration in whole minutes linked to one account-managed Time Type. |
 | Publication | A Book, Magazine title, or Site assigned as a primary source, with an optional Author; Books also have optional Edition, ISBN, and retailer URL, and Sites require a root URL. |
 | Ingredient | A canonical account-owned ingredient with optional trusted density, user-entered nutrition profile, and one explicit Count-or-Things average-measure equivalent. |
@@ -217,8 +217,9 @@ columns.
   nutrition is not displayed. Public recipe projections may expose only the
   resulting recipe-level values, never Settings profiles, row overrides, or
   equivalents.
-- Makes is an optional recipe-level pair: a positive integer quantity and
-  non-empty authored thing text. Both are present or absent together; reader
+- Makes is an optional recipe-level pair: a positive numeric quantity and
+  non-empty authored thing text. Decimal and standard fraction input resolves
+  to the numeric value; both fields are present or absent together, and reader
   scaling changes only the displayed quantity.
 - A divided row stores its first-portion ratio; the second portion uses the
   complement, and existing measurements remain the canonical total. Only

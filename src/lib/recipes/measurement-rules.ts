@@ -230,6 +230,21 @@ export function formatGroupedInteger(value: number): string {
   return new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }).format(value);
 }
 
+export function formatGroupedDecimal(value: number): string {
+  if (!Number.isFinite(value)) {
+    return '';
+  }
+
+  const [integerPart, fractionalPart] = expandScientificNotation(value.toString()).split('.');
+  const groupedInteger = integerPart.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return fractionalPart ? `${groupedInteger}.${fractionalPart}` : groupedInteger;
+}
+
+export function formatGroupedDecimalInput(value: string): string {
+  const parsed = parseScalarQuantityInput(value);
+  return parsed ? formatGroupedDecimal(parsed.minimum) : value;
+}
+
 export function parseGroupedInteger(value: string): number | null {
   const normalized = value.trim();
   return parseNumericInput(

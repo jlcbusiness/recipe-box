@@ -40,6 +40,15 @@ describe('recipe JSON validation', () => {
     );
   });
 
+  it('accepts positive decimal Makes quantities in portable JSON', () => {
+    const withDecimalMakes = {
+      ...minimalRecipeJson,
+      recipes: [{ name: 'Small batch', makes_quantity: 1.5, makes_thing: 'cakes' }],
+    };
+
+    expect(() => parse(JSON.stringify(withDecimalMakes))).not.toThrow();
+  });
+
   it('accepts When needed and rejects its incompatible conditional fields', () => {
     const whenNeeded = {
       ...minimalRecipeJson,

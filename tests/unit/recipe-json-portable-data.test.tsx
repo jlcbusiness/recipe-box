@@ -71,7 +71,7 @@ describe('recipe JSON import mapping', () => {
           score: 5,
           occasion_details: 'Birthday',
           serves: 4,
-          makes_quantity: 1,
+          makes_quantity: 1.5,
           makes_thing: 'cake',
           time_entries: [
             { type: 'Prep', minutes: 20 },
@@ -125,6 +125,8 @@ describe('recipe JSON import mapping', () => {
     expect(data.records.recipes[0]).toMatchObject({
       name: 'Complete recipe',
       author_override: 'Grandma Alice',
+      makes_quantity: 1.5,
+      makes_thing: 'cake',
       state: 'tried',
       made_count: 1,
       score: 5,
