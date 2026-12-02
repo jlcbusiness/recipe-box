@@ -557,6 +557,325 @@ test('Settings manages recipe picklist values as an ordered list @e2e @a11y', as
   }
 });
 
+test('Verdict and Enthusiasm colors are account-scoped and survive picklist changes @e2e @a11y', async ({
+  page,
+  request,
+}, testInfo) => {
+  test.setTimeout(60_000);
+  const owner = await createTestUser(request);
+  const other = await createTestUser(request);
+  const config = await getLocalSupabaseConfig();
+  const headersFor = (accessToken: string) => ({
+    apikey: config.anonKey,
+    Authorization: `Bearer ${accessToken}`,
+  });
+  const readColors = async (accessToken: string) => {
+    const url = new URL(`${config.apiUrl}/rest/v1/recipe_picklist_values`);
+    url.searchParams.set('select', 'id,category,display_value,opinion_color_key');
+    url.searchParams.set('category', 'in.(verdict,enthusiasm)');
+    const response = await request.get(url.toString(), { headers: headersFor(accessToken) });
+    expect(response.ok(), await response.text()).toBeTruthy();
+    return (await response.json()) as {
+      id: string;
+      category: 'verdict' | 'enthusiasm';
+      display_value: string;
+      opinion_color_key: string | null;
+    }[];
+  };
+  const presets = {
+    verdict: {
+      Favorite: 'rose',
+      Delicious: 'burnt_orange',
+      Staple: 'leaf_green',
+      'Once-a-year-rich': 'burnt_orange',
+      Practice: 'blue',
+      'Try again': 'sea_green',
+      Occasionally: 'indigo',
+      'Specific occasion': 'violet',
+      'So-so': 'slate',
+      No: 'blue',
+      'Hell no': 'deep_red',
+      MISTAKE: 'charcoal',
+    },
+    enthusiasm: {
+      Absolutely: 'amber',
+      'Sounds good!': 'leaf_green',
+      Try: 'burnt_orange',
+      'Specific occasion': 'violet',
+      Maybe: 'teal',
+      Eh: 'slate',
+    },
+  } as const;
+  const verifyPresets = (rows: Awaited<ReturnType<typeof readColors>>) => {
+    for (const category of ['verdict', 'enthusiasm'] as const) {
+      const actual = Object.fromEntries(
+        rows
+          .filter((row) => row.category === category)
+          .map(({ display_value, opinion_color_key }) => [display_value, opinion_color_key]),
+      );
+      expect(actual).toEqual(presets[category]);
+    }
+  };
+
+  try {
+    verifyPresets(await readColors(owner.accessToken));
+    verifyPresets(await readColors(other.accessToken));
+
+    await signIn(page, owner.email, owner.password);
+    await page.goto('/settings');
+    await page.getByRole('tab', { name: 'Recipe data' }).click();
+    const section = page.getByRole('region', { name: 'Picklists' });
+    await section.getByRole('button', { name: 'Picklists' }).click();
+    const category = section.getByRole('combobox', { name: 'Picklist category' });
+
+    await category.selectOption('food_type');
+    await expect(
+      section.getByRole('list', { name: 'Food Type' }).getByRole('button', { name: /^Color for / }),
+    ).toHaveCount(0);
+    await category.selectOption('enthusiasm');
+    const enthusiasmValues = section.getByRole('list', { name: 'Enthusiasm' });
+    await expect(
+      enthusiasmValues.getByRole('button', { name: 'Color for Maybe: Teal' }),
+    ).toBeVisible();
+    const lastEnthusiasmColor = enthusiasmValues
+      .getByRole('button', { name: /^Color for / })
+      .last();
+    await lastEnthusiasmColor.click();
+    const lastEnthusiasmPalette = section.locator('fieldset[aria-label$="color choices"]');
+    await expect(lastEnthusiasmPalette).toBeVisible();
+    const desktopPaletteBounds = await lastEnthusiasmPalette.evaluate((palette) => {
+      const bounds = palette.getBoundingClientRect();
+      return {
+        left: bounds.left,
+        top: bounds.top,
+        right: bounds.right,
+        bottom: bounds.bottom,
+        width: window.innerWidth,
+        height: window.innerHeight,
+      };
+    });
+    expect(desktopPaletteBounds.left).toBeGreaterThanOrEqual(8);
+    expect(desktopPaletteBounds.top).toBeGreaterThanOrEqual(8);
+    expect(desktopPaletteBounds.right).toBeLessThanOrEqual(desktopPaletteBounds.width - 8);
+    expect(desktopPaletteBounds.bottom).toBeLessThanOrEqual(desktopPaletteBounds.height - 8);
+    await page.keyboard.press('Escape');
+    await expect(lastEnthusiasmColor).toBeFocused();
+    await category.selectOption('verdict');
+    const verdictValues = section.getByRole('list', { name: 'Verdict' });
+    const favoriteTrigger = verdictValues.getByRole('button', {
+      name: 'Color for Favorite: Rose',
+    });
+
+    await favoriteTrigger.focus();
+    await page.keyboard.press('Enter');
+    const favoritePalette = section.getByRole('group', { name: 'Favorite color choices' });
+    await expect(favoritePalette).toBeVisible();
+    const colorGrid = favoritePalette.locator('[data-opinion-color-grid]');
+    await expect
+      .poll(() =>
+        colorGrid.evaluate((grid) => getComputedStyle(grid).gridTemplateColumns.split(' ').length),
+      )
+      .toBe(4);
+    await expect(favoritePalette.getByRole('button')).toHaveCount(16);
+    await expect(favoriteTrigger).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(
+      favoritePalette.getByRole('button', { name: 'Set Favorite color to Rose' }),
+    ).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(
+      favoritePalette.getByRole('button', { name: 'Set Favorite color to Red' }),
+    ).toBeFocused();
+    const paletteAccessibility = await new AxeBuilder({ page }).analyze();
+    expect(paletteAccessibility.violations).toEqual([]);
+    await page.screenshot({ path: testInfo.outputPath('opinion-color-palette-desktop.png') });
+    await page.keyboard.press('Enter');
+    const favoriteRed = verdictValues.getByRole('button', {
+      name: 'Color for Favorite: Red',
+    });
+    await expect(favoriteRed).toBeFocused();
+    await expect(section.getByRole('status')).toHaveText('Verdict color updated.');
+
+    const addValue = section.getByRole('textbox', { name: 'Add Verdict' });
+    await addValue.fill('Color source');
+    await addValue.press('Enter');
+    await expect(verdictValues.getByRole('button', { name: 'Edit Color source' })).toBeVisible();
+    await addValue.fill('Color target');
+    await addValue.press('Enter');
+    const sourceNone = verdictValues.getByRole('button', { name: 'Color for Color source: None' });
+    const targetNone = verdictValues.getByRole('button', { name: 'Color for Color target: None' });
+    await expect(sourceNone).toBeVisible();
+    await expect(targetNone).toBeVisible();
+
+    const setColor = async (name: string, current: string, color: string) => {
+      const trigger = verdictValues.getByRole('button', {
+        name: `Color for ${name}: ${current}`,
+      });
+      await trigger.click();
+      const palette = section.getByRole('group', { name: `${name} color choices` });
+      await palette.getByRole('button', { name: `Set ${name} color to ${color}` }).click();
+      const updatedTrigger = verdictValues.getByRole('button', {
+        name: `Color for ${name}: ${color}`,
+      });
+      await expect(updatedTrigger).toBeFocused();
+      await expect(section.getByRole('status')).toHaveText('Verdict color updated.');
+    };
+    await setColor('Color source', 'None', 'Red');
+    await setColor('Color target', 'None', 'Teal');
+
+    await verdictValues.getByRole('button', { name: 'Edit Color target' }).click();
+    const renameTarget = section.getByRole('textbox', { name: 'Rename Color target' });
+    await renameTarget.fill('Color target renamed');
+    await renameTarget.press('Enter');
+    const targetTeal = verdictValues.getByRole('button', {
+      name: 'Color for Color target renamed: Teal',
+    });
+    await expect(targetTeal).toBeVisible();
+    await expect(section.getByRole('status')).toHaveText('Verdict renamed.');
+    const reorderTarget = verdictValues.getByRole('button', {
+      name: 'Reorder Color target renamed',
+    });
+    await expect(reorderTarget).toHaveAttribute('aria-disabled', 'false');
+    await reorderTarget.press('Control+ArrowUp');
+    await expect(section.getByRole('status')).toHaveText('Color target renamed moved up.');
+    await expect(targetTeal).toBeVisible();
+
+    const targetId = await verdictValues
+      .getByRole('button', { name: 'Edit Color target renamed' })
+      .evaluate(
+        (button) => button.closest<HTMLElement>('[data-picklist-row]')?.dataset.picklistRow,
+      );
+    expect(targetId).toBeTruthy();
+    const mergePane = page.getByRole('region', { name: 'Merge Verdict values' });
+    const mergeSourceButton = verdictValues.getByRole('button', { name: 'Merge Color source' });
+    await expect(mergeSourceButton).toBeEnabled();
+    await mergeSourceButton.click();
+    await expect(mergePane).toBeVisible();
+    const counterpart = mergePane.getByRole('combobox', { name: 'Merge Color source with' });
+    await expect(counterpart).toBeVisible();
+    await counterpart.click();
+    await page.getByRole('option', { name: 'Color target renamed', exact: true }).click();
+    const keepChoices = mergePane.getByRole('group', { name: 'Keep as' });
+    await keepChoices.getByRole('button', { name: 'Color target renamed' }).click();
+    await mergePane.getByRole('button', { name: 'Merge', exact: true }).click();
+    await expect(section.getByRole('status')).toHaveText('Verdict values merged.');
+    await expect(targetTeal).toBeVisible();
+    await expect(verdictValues.getByRole('button', { name: 'Edit Color source' })).toHaveCount(0);
+
+    const historyUrl = new URL(`${config.apiUrl}/rest/v1/recipe_picklist_history`);
+    historyUrl.searchParams.set(
+      'select',
+      'event_type,subject_value_id,before_data,after_data,created_at',
+    );
+    historyUrl.searchParams.set('category', 'eq.verdict');
+    historyUrl.searchParams.set('event_type', 'eq.picklist.color_changed');
+    historyUrl.searchParams.set('subject_value_id', `eq.${targetId}`);
+    historyUrl.searchParams.set('order', 'created_at.desc');
+    const historyResponse = await request.get(historyUrl.toString(), {
+      headers: headersFor(owner.accessToken),
+    });
+    expect(historyResponse.ok(), await historyResponse.text()).toBeTruthy();
+    const history = (await historyResponse.json()) as {
+      before_data: { id: string; opinion_color_key: string | null }[];
+      after_data: { id: string; opinion_color_key: string | null }[];
+    }[];
+    expect(history[0]?.before_data.find(({ id }) => id === targetId)?.opinion_color_key).toBeNull();
+    expect(history[0]?.after_data.find(({ id }) => id === targetId)?.opinion_color_key).toBe(
+      'teal',
+    );
+
+    const ownerColors = await readColors(owner.accessToken);
+    const otherColors = await readColors(other.accessToken);
+    expect(
+      ownerColors.find(
+        ({ category, display_value }) => category === 'verdict' && display_value === 'Favorite',
+      )?.opinion_color_key,
+    ).toBe('red');
+    expect(
+      otherColors.find(
+        ({ category, display_value }) => category === 'verdict' && display_value === 'Favorite',
+      )?.opinion_color_key,
+    ).toBe('rose');
+
+    const foodTypeResponse = await request.get(
+      `${config.apiUrl}/rest/v1/recipe_picklist_values?select=id&category=eq.food_type&limit=1`,
+      { headers: headersFor(owner.accessToken) },
+    );
+    expect(foodTypeResponse.ok(), await foodTypeResponse.text()).toBeTruthy();
+    const [{ id: foodTypeId }] = (await foodTypeResponse.json()) as { id: string }[];
+    const revisionResponse = await request.get(
+      `${config.apiUrl}/rest/v1/recipe_picklist_revisions?select=revision&category=eq.food_type`,
+      { headers: headersFor(owner.accessToken) },
+    );
+    expect(revisionResponse.ok(), await revisionResponse.text()).toBeTruthy();
+    const [{ revision: foodTypeRevision }] = (await revisionResponse.json()) as {
+      revision: number;
+    }[];
+    const invalidColorUpdate = await request.post(
+      `${config.apiUrl}/rest/v1/rpc/manage_recipe_picklist`,
+      {
+        headers: headersFor(owner.accessToken),
+        data: {
+          p_action: 'color',
+          p_category: 'food_type',
+          p_expected_revision: foodTypeRevision,
+          p_value_id: foodTypeId,
+          p_value: 'rose',
+          p_ordered_ids: [],
+          p_source_ids: [],
+          p_target_id: null,
+          p_replacement_id: null,
+          p_clear_optional: false,
+        },
+      },
+    );
+    expect(invalidColorUpdate.ok()).toBe(false);
+
+    await page.setViewportSize({ width: 320, height: 844 });
+    await favoriteRed.click();
+    const mobileFavoritePalette = section.getByRole('group', { name: 'Favorite color choices' });
+    const paletteBounds = await mobileFavoritePalette.boundingBox();
+    expect(paletteBounds).not.toBeNull();
+    if (!paletteBounds) throw new Error('Expected the mobile color palette to have bounds.');
+    expect(paletteBounds.x).toBeGreaterThanOrEqual(8);
+    expect(paletteBounds.x + paletteBounds.width).toBeLessThanOrEqual(312);
+    await page.screenshot({ path: testInfo.outputPath('opinion-color-palette-mobile.png') });
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    ).toBe(true);
+    await page.keyboard.press('Escape');
+    await expect(favoriteRed).toBeFocused();
+
+    await category.selectOption('enthusiasm');
+    const lastMobileEnthusiasmColor = enthusiasmValues
+      .getByRole('button', { name: /^Color for / })
+      .last();
+    await lastMobileEnthusiasmColor.click();
+    const lastMobilePalette = section.locator('fieldset[aria-label$="color choices"]');
+    await expect(lastMobilePalette).toBeVisible();
+    const mobilePaletteBounds = await lastMobilePalette.evaluate((palette) => {
+      const bounds = palette.getBoundingClientRect();
+      return {
+        left: bounds.left,
+        top: bounds.top,
+        right: bounds.right,
+        bottom: bounds.bottom,
+        width: window.innerWidth,
+        height: window.innerHeight,
+      };
+    });
+    expect(mobilePaletteBounds.left).toBeGreaterThanOrEqual(8);
+    expect(mobilePaletteBounds.top).toBeGreaterThanOrEqual(8);
+    expect(mobilePaletteBounds.right).toBeLessThanOrEqual(mobilePaletteBounds.width - 8);
+    expect(mobilePaletteBounds.bottom).toBeLessThanOrEqual(mobilePaletteBounds.height - 8);
+    await page.keyboard.press('Escape');
+    await expect(lastMobileEnthusiasmColor).toBeFocused();
+  } finally {
+    await deleteTestUser(request, owner);
+    await deleteTestUser(request, other);
+  }
+});
+
 test('picklist management is owner-scoped and keeps protected occasion semantics after rename @e2e', async ({
   page,
   request,

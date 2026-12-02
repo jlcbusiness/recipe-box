@@ -16,10 +16,11 @@ export async function POST(request: Request) {
   }
 
   let extension: 'zip' | 'json' | 'jsonc' = 'zip';
-  if (request.body) {
+  const rawBody = await request.text();
+  if (rawBody.length > 0) {
     let body: unknown;
     try {
-      body = await request.json();
+      body = JSON.parse(rawBody);
     } catch {
       return Response.json({ error: 'The import upload request is invalid.' }, { status: 400 });
     }

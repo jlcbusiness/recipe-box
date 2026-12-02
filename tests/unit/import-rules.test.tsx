@@ -38,7 +38,7 @@ function createMemoryArchiveSource(archive: Buffer): ImportArchiveSource {
 function createBundleEntries(options: {
   scope?: ExportScope;
   manifestScope?: ExportScope;
-  schemaVersion?: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16;
+  schemaVersion?: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18;
   recipe?: Record<string, unknown>;
   publication?: Record<string, unknown>;
   accountPreferences?: Record<string, unknown>;
@@ -304,6 +304,65 @@ describe('import bundle validation', () => {
       volume_system: 'recipe',
       weight_system: 'metric',
     });
+  });
+
+  it('imports valid opinion colors, accepts legacy values without colors, and rejects invalid colors', () => {
+    const verdictId = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+    const currentEntries = createBundleEntries({
+      schemaVersion: 18,
+      records: {
+        recipe_picklist_values: [
+          {
+            id: verdictId,
+            category: 'verdict',
+            value: 'Favorite',
+            display_value: 'Favorite',
+            opinion_color_key: 'rose',
+          },
+        ],
+      },
+    });
+    const current = validateImportBundleFiles(currentEntries);
+    expect(current.data.schema_version).toBe(18);
+    expect(current.data.records.recipe_picklist_values[0].opinion_color_key).toBe('rose');
+
+    const legacy = validateImportBundleFiles(
+      createBundleEntries({
+        schemaVersion: 17,
+        records: {
+          recipe_picklist_values: [
+            {
+              id: verdictId,
+              category: 'verdict',
+              value: 'Favorite',
+              display_value: 'Favorite',
+            },
+          ],
+        },
+      }),
+    );
+    expect(legacy.data.records.recipe_picklist_values[0]).not.toHaveProperty('opinion_color_key');
+
+    for (const [category, opinion_color_key] of [
+      ['food_type', 'rose'],
+      ['verdict', 'not-a-color'],
+    ]) {
+      const invalid = createBundleEntries({
+        schemaVersion: 18,
+        records: {
+          recipe_picklist_values: [
+            {
+              id: verdictId,
+              category,
+              value: 'Favorite',
+              display_value: 'Favorite',
+              opinion_color_key,
+            },
+          ],
+        },
+      });
+      expect(() => validateImportBundleFiles(invalid)).toThrow(/opinion color/i);
+    }
   });
 
   it('validates version 6 personal recipe signals', () => {
@@ -1262,7 +1321,7 @@ describe('import bundle validation', () => {
 
     const bundle = validateImportBundleFiles(entries);
     const recipe = bundle.data.records.recipes[0];
-    expect(bundle.data.schema_version).toBe(17);
+    expect(bundle.data.schema_version).toBe(18);
     expect(recipe).not.toHaveProperty('prep_time_minutes');
     expect(recipe.total_time_minutes).toBe(40);
     expect(recipe.prep_ahead_markdown).toBe('');

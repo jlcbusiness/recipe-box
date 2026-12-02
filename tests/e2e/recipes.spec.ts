@@ -1925,6 +1925,19 @@ test('private recipe detail hides evaluation metadata except for Will not try @e
     await page.getByLabel('Reason').fill('Contains an ingredient I avoid.');
     await page.getByRole('button', { name: 'Save recipe' }).click();
     await expect(page.getByRole('heading', { name: 'Metadata visibility fixture' })).toBeVisible();
+    const unavailableMadeAction = page.locator(
+      '.recipe-made-action-trigger[data-state="will-not-try"]',
+    );
+    await expect(unavailableMadeAction).toBeDisabled();
+    await expect(unavailableMadeAction.locator('.recipe-will-not-try-icon')).toHaveAttribute(
+      'aria-hidden',
+      'true',
+    );
+    await expect(unavailableMadeAction.locator('.recipe-made-pot')).toBeVisible();
+    await expect(unavailableMadeAction.locator('.recipe-made-unavailable-x')).toHaveText('✘');
+    expect(
+      (await unavailableMadeAction.locator('.recipe-will-not-try-icon').boundingBox())?.width,
+    ).toBe(36);
     const visibleLabels = await page
       .locator('.recipe-metadata:not(.recipe-time-list) dt:visible')
       .allTextContents();
@@ -4118,6 +4131,60 @@ test('recipe saves preserve conditional data and reject stale versions atomicall
     });
   } finally {
     await deleteTestUser(request, other);
+    await deleteTestUser(request, user);
+  }
+});
+
+test('Verdict and Enthusiasm picklists show saved opinion colors @e2e @a11y', async ({
+  page,
+  request,
+}) => {
+  const user = await createTestUser(request);
+
+  try {
+    await signIn(page, user.email, user.password);
+    await page.goto('/recipes/new');
+
+    const enthusiasmTrigger = page.getByRole('combobox', {
+      name: 'Enthusiasm',
+      exact: true,
+    });
+    await enthusiasmTrigger.click();
+    const absolutelyOption = page.getByRole('option', { name: 'Absolutely', exact: true });
+    const absolutelyLabel = absolutelyOption.locator('span').last();
+    await expect(absolutelyLabel).toHaveCSS('color', 'rgb(128, 81, 0)');
+    await expect(absolutelyLabel).toHaveText('Absolutely');
+    const enthusiasmMenuAccessibility = await new AxeBuilder({ page })
+      .include('.single-picklist-menu')
+      .analyze();
+    expect(enthusiasmMenuAccessibility.violations).toEqual([]);
+    await absolutelyOption.click();
+    await expect(
+      enthusiasmTrigger.locator('.recipe-picklist-trigger-label > span').last(),
+    ).toHaveCSS('color', 'rgb(128, 81, 0)');
+    await enthusiasmTrigger.click();
+    await expect(absolutelyOption).toHaveAttribute('aria-selected', 'true');
+    await expect(absolutelyOption.locator('.single-picklist-check')).toHaveText('✓');
+    await expect(absolutelyLabel).toHaveCSS('color', 'rgb(128, 81, 0)');
+    await enthusiasmTrigger.click();
+
+    await selectSinglePicklist(page, 'State', 'Tried');
+    const verdictTrigger = page.getByRole('combobox', { name: 'Verdict', exact: true });
+    await verdictTrigger.click();
+    const favoriteOption = page.getByRole('option', { name: 'Favorite', exact: true });
+    const favoriteLabel = favoriteOption.locator('span').last();
+    await expect(favoriteLabel).toHaveCSS('color', 'rgb(143, 45, 89)');
+    await expect(favoriteLabel).toHaveText('Favorite');
+    await favoriteOption.click();
+    await expect(verdictTrigger.locator('.recipe-picklist-trigger-label > span').last()).toHaveCSS(
+      'color',
+      'rgb(143, 45, 89)',
+    );
+    await verdictTrigger.click();
+    await expect(favoriteOption).toHaveAttribute('aria-selected', 'true');
+    await expect(favoriteOption.locator('.single-picklist-check')).toHaveText('✓');
+    await expect(favoriteLabel).toHaveCSS('color', 'rgb(143, 45, 89)');
+  } finally {
     await deleteTestUser(request, user);
   }
 });

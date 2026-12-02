@@ -4,6 +4,7 @@ import { expect, test } from '@playwright/test';
 import { strToU8, zipSync } from 'fflate';
 import {
   buildBundleManifest,
+  EXPORT_SCHEMA_VERSION,
   exportTableNames,
   type PortableData,
 } from '../../src/lib/exports/rules';
@@ -14,7 +15,7 @@ function createDatabaseArchive(
   accountPreferences: PortableData['account_preferences'] = {},
   recipes: PortableData['records']['recipes'] = [],
   picklistValues: PortableData['records']['recipe_picklist_values'] = [],
-  schemaVersion: 1 | 2 | 3 = 1,
+  schemaVersion: number = 1,
 ) {
   const data: PortableData = {
     format: 'recipe-box-data',
@@ -74,62 +75,69 @@ function createRecipeWithPicklistArchive(
     display_value: value.value,
     sort_order: 0,
     is_protected: false,
+    opinion_color_key:
+      value.category === 'verdict' ? 'plum' : value.category === 'enthusiasm' ? 'teal' : null,
     created_at: createdAt,
   }));
 
-  return createDatabaseArchive(
-    [
-      {
-        id: publicationId,
-        publication_type: 'book',
-        name: `Import publication ${suffix}`,
-        author: null,
-        edition: null,
-        isbn: null,
-        retailer_url: null,
-        site_url: null,
-        version: 1,
-        created_at: createdAt,
-        updated_at: createdAt,
-        trashed_at: null,
-      },
-    ],
-    accountPreferences,
-    [
-      {
-        id: recipeId,
-        name: `Import recipe ${suffix}`,
-        food_type_id: foodTypeId,
-        state: 'tried',
-        verdict_id: verdictId,
-        enthusiasm_id: null,
-        occasion_details: null,
-        reason: null,
-        serves: null,
-        prep_time_minutes: null,
-        mixing_time_minutes: null,
-        marinate_time_minutes: null,
-        chill_time_minutes: null,
-        freeze_time_minutes: null,
-        cook_time_minutes: null,
-        bake_time_minutes: null,
-        cooling_time_minutes: null,
-        rest_time_minutes: null,
-        total_time_minutes: null,
-        notes_markdown: '',
-        is_private: true,
-        version: 1,
-        created_at: createdAt,
-        updated_at: createdAt,
-        trashed_at: null,
-        publication_id: publicationId,
-        publication_page: null,
-        recipe_url: null,
-      },
-    ],
-    picklistValues,
-    3,
-  );
+  return {
+    archive: createDatabaseArchive(
+      [
+        {
+          id: publicationId,
+          publication_type: 'book',
+          name: `Import publication ${suffix}`,
+          author: null,
+          edition: null,
+          isbn: null,
+          retailer_url: null,
+          site_url: null,
+          version: 1,
+          created_at: createdAt,
+          updated_at: createdAt,
+          trashed_at: null,
+        },
+      ],
+      accountPreferences,
+      [
+        {
+          id: recipeId,
+          name: `Import recipe ${suffix}`,
+          food_type_id: foodTypeId,
+          state: 'tried',
+          score: null,
+          is_starred: false,
+          is_hearted: false,
+          made_count: 1,
+          last_made_at: null,
+          verdict_id: verdictId,
+          enthusiasm_id: null,
+          occasion_details: null,
+          reason: null,
+          serves: null,
+          makes_quantity: null,
+          makes_thing: null,
+          saved_from_public_id: null,
+          prep_ahead_markdown: '',
+          notes_markdown: '',
+          nutrition_overrides: {},
+          is_private: true,
+          total_time_minutes: 0,
+          version: 1,
+          created_at: createdAt,
+          updated_at: createdAt,
+          trashed_at: null,
+          publication_id: publicationId,
+          publication_page: null,
+          recipe_url: null,
+        },
+      ],
+      picklistValues,
+      EXPORT_SCHEMA_VERSION,
+    ),
+    verdictValue: `Import verdict ${suffix}`,
+    enthusiasmValue: `Import enthusiasm ${suffix}`,
+  };
 }
 
 async function createPublication(
@@ -210,18 +218,19 @@ test('App data imports a database bundle accessibly on desktop and Fold 6 @e2e @
       await expectNoHorizontalOverflow(page);
     }
 
+    const archive = createRecipeWithPicklistArchive({
+      volume_system: 'metric',
+      temperature_system: 'celsius',
+      ingredient_color: 'teal',
+      temperature_color: 'red',
+      duration_color: 'orange',
+      private_print_uses_colors: false,
+      include_instruction_photos_in_private_print: false,
+    });
     await page.getByLabel('Database archive').setInputFiles({
       name: 'database-export.zip',
       mimeType: 'application/zip',
-      buffer: createRecipeWithPicklistArchive({
-        volume_system: 'metric',
-        temperature_system: 'celsius',
-        ingredient_color: 'teal',
-        temperature_color: 'red',
-        duration_color: 'orange',
-        private_print_uses_colors: false,
-        include_instruction_photos_in_private_print: false,
-      }),
+      buffer: archive.archive,
     });
     const preview = importDialog.getByRole('region', { name: 'Import details' });
     await expect(preview).toBeVisible();
@@ -269,6 +278,22 @@ test('App data imports a database bundle accessibly on desktop and Fold 6 @e2e @
     ).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByLabel('Omit instruction emphasis when printing')).toBeChecked();
     await expect(page.getByLabel('Omit instruction photos in print and downloads')).toBeChecked();
+    await page.getByRole('tab', { name: 'Recipe data' }).click();
+    const picklists = page.getByRole('region', { name: 'Picklists' });
+    await picklists.getByRole('button', { name: 'Picklists' }).click();
+    const category = picklists.getByRole('combobox', { name: 'Picklist category' });
+    await category.selectOption('verdict');
+    await expect(
+      picklists
+        .getByRole('list', { name: 'Verdict' })
+        .getByRole('button', { name: `Color for ${archive.verdictValue}: Plum` }),
+    ).toBeVisible();
+    await category.selectOption('enthusiasm');
+    await expect(
+      picklists
+        .getByRole('list', { name: 'Enthusiasm' })
+        .getByRole('button', { name: `Color for ${archive.enthusiasmValue}: Teal` }),
+    ).toBeVisible();
   } finally {
     await deleteTestUser(request, user);
   }

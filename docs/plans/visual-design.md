@@ -130,7 +130,7 @@ current publication-derived default or **Unknown author** as the actual field
 value in a lighter style that remains distinct from an override (at least a
 3:1 contrast ratio between the text colors) and retains at least 4.5:1 contrast
 against the field background. Include a visible hint identifying the source. Recipe
-Tin starts at **Unknown author** and offers an unchecked **By <username>**
+Tin starts at **Unknown author** and offers an unchecked **By `<username>`**
 checkbox only when the account has a public username; toggling it fills or
 restores the default. For Site and Magazine recipes, place Author beside
 Publication. For Site recipes above 640px, float the default hint beneath
@@ -196,11 +196,16 @@ menus fit the longest entry plus 1mm, then add only required indicator and
 border/padding space. Shared menu portals stay within the nearest dialog or
 `main` landmark, falling back to `body` only when neither exists. The popup
 lists options vertically in configured order.
-A selected option shows a checkmark and bold leaf-green text on a pale green
-background; color is supplementary to the checkmark, never the only selection
-signal. The picker does not display native checkboxes or blue text-selection
-highlighting. Multi-select groups use fieldset/legend semantics and options
-expose their pressed state.
+A selected option shows a checkmark and bold text on a pale green background;
+color is supplementary to the checkmark, never the only selection signal.
+Verdict and Enthusiasm options use their account-owned opinion color for the
+label in both the menu and selected trigger, while retaining the checkmark and
+selection background. The picker does not display native checkboxes or blue
+text-selection highlighting. Multi-select groups use fieldset/legend
+semantics and options expose their pressed state.
+Settings palettes for Verdict and Enthusiasm swatches stay within the visible
+viewport: open above the row when there is not enough room below, and constrain
+and scroll internally when neither side can fit the full palette.
 Food Type filters its suggestions as a person types and offers one explicit
 Add suggestion when the query has no normalized exact match. Meal Type, Cuisine,
 and Equipment keep a labeled search input and toggle buttons, with an explicit
@@ -294,6 +299,41 @@ the Rating and Star and between Star and Heart, optically raising the marker
 glyphs as needed; the remaining metadata continues below. Negative numeric
 Ratings use red as a supplementary cue wherever they appear in private
 detail, List, and Grid views.
+On private Find and publication Grid cards, show **Try** in italics for the
+Want to try State. This shorter label gives the metadata more room and
+distinguishes it from the plain **Tried** label; other views retain the full
+State text. On publication Grid, show the active opinion after State on the
+left and right-align positive total time. On private Find Search and Query
+Grid cards, place the publication name on the first metadata line, then State
+and its active opinion on the second line with positive time right-aligned.
+At desktop and mobile widths, shift the publication line upward by half its
+13px line height on all Find cards, centering it between the title and
+State/opinion row with or without a photo or active opinion. A text-only card
+keeps its content block at the top; do not reserve an empty image row. Keep
+publication text fully visible vertically while retaining horizontal ellipsis
+for long names.
+Show Enthusiasm only for Want to try and Verdict only for Tried; retain saved
+opinion colors and accessible category labels, and omit the `~` when there is
+no opinion. Keep opinions and their `~` visually hidden on mobile while
+leaving State and time visible. Find metadata uses 13px text, 1.0 line height,
+and no gap between its lines; Find cards have 8px bottom padding. Keep these
+Find-only layout changes from affecting publication Grid, List, or Details.
+On private Find and publication Grid cards, set a Will not try recipe's photo
+image to 55% opacity so it blends with the card's white or pale-green
+background, then place a separate 45% white overlay over the framed image.
+Show the shared tomato pot-with-red-X icon above it. Give the pot body an
+opaque white fill and draw a full white underlay across the complete pot
+outline, including the lid, before its dark outline and full-opacity red X. Use
+the same icon artwork as the Made-unavailable indicator and the Will not try
+exclusion toggle. Preserve the image alpha so transparent contain margins
+remain transparent around portrait, landscape, and cropped photos. Keep the
+marker decorative and non-interactive; the visible State metadata remains the
+text-based cue. Do not render the treatment for other States or cards without
+photos.
+When the recipe editor's Verdict and Enthusiasm picklists or a private explorer
+Opinion label displays a value, apply its optional account-owned picklist color
+as a supplementary cue. Keep the complete text visible and do not color State,
+Reason, or Score.
 Rating remains numeric in list and grid displays. Long titles truncate
 with an ellipsis before the stamps, with at least 8px of trailing space after
 the rightmost stamp. In simple List rows, show a Rating as its number only while
@@ -1573,10 +1613,10 @@ installation steps remain part of Slice 25.
 ## Public Recipe View (Slice 22 current implementation)
 
 The guest recipe page has 24px horizontal gutters and a centered content width.
-Below the title, label the account `In <username>'s recipes`. When a publication
-is present, prefix its name with `From ` to distinguish the recipe source from
-the public-link account. Preserve the existing publication styling and location
-suffix.
+Below the title, label the account `In <username>'s recipes`. When a
+publication is present, prefix its name with **From** followed by a space to
+distinguish the recipe source from the public-link account. Preserve the
+existing publication styling and location suffix.
 For an active linkable recipe, render the allow-listed Pre-recipe Prep field in the
 same bordered callout before ordered steps. Resolve its ingredient references
 against the public ingredient rows and render marked durations as emphasis.
@@ -1835,7 +1875,19 @@ both markers. Search filters remain separate URL-backed criteria; publication
 filters also remain scoped to their publication. On mobile, place Search
 filters to the left of the view controls on the same row, and keep publication
 filters below the view and column controls. Keep Choose columns attached to the
-view controls and publication actions beside them, without overlap.
+view controls and publication actions beside them, without overlap. Visually
+order the marker filters Will not try, Heart, Star on desktop; retain Star,
+Heart, Will not try on mobile. Keep each control's accessible name and pressed
+state unchanged. Set the Will not try filter's X to ink while the toggle is
+off and retain tomato while it is on; other uses of the shared icon stay
+unchanged.
+Add an optional, immediate **Will not try** toggle to the same Search-mode
+filter group in Find and publication recipe explorers. It starts on and
+includes that State; turning it off excludes only that State. Give it the
+persistent accessible name **Include Will not try recipes** and an accurate
+pressed state, and preserve the other URL-backed criteria. Use the same
+decorative pot-with-red-X icon as the Made-unavailable indicator. Query
+continues to use its staged State filter.
 Marker-column headers use the same artwork with screen-reader labels.
 On mobile Details, replace the horizontal per-column filter bar with a field
 picker and Filter button. Offer only filterable columns that are currently
@@ -1843,8 +1895,9 @@ visible; every visible recipe column is filterable, and changing column
 visibility updates the picker immediately. Show **Clear all** at the opposite
 end of the mobile Details column-filter row; in mobile List/Grid and all
 desktop views, right-align it in the shared result-controls toolbar. Show it
-whenever any filter is active. Use a consistent 40px height for every
-Clear all control. Clearing removes Query, main-ingredient, marker, and
+whenever any filter is active. This result-toolbar **Clear all** applies
+immediately. Use a consistent 40px height for every Clear all control.
+Clearing removes Query, main-ingredient, marker, and
 column-value filters while preserving the Search text, current mode, sort, and
 view; reset pagination. Use a pale-green hover treatment and retain the visible
 gold keyboard-focus outline. In Details view, match the Clear all border color
@@ -2067,13 +2120,16 @@ title visible directly below. Keep the image slot consistent across cards. Cente
 each complete image frame in that slot, but do not attempt to auto-center its
 subject: source composition and intentionally offset saved framing can place the
 visible subject left or right within an otherwise centered frame.
-In publication Grid, state and total time share one compact
-metadata row so the image, title, and metadata each retain their own layout
-space. When total time is zero, keep only the state and omit the separator and
-duration. In publication Details, leave the zero Total Time cell blank. Keep
-positive durations unchanged and retain the existing null fallbacks: `—` in
-Details and `No total time` in Grid. Preserve the same result data between List
-and Grid. On desktop, card titles underline on hover or keyboard focus.
+In publication Grid, keep the image, title, and metadata in separate layout
+spaces. On desktop, place State and its active opinion together on the left
+(`Try ~ Specific occasion` or `Tried ~ Favorite`) and right-align positive
+total time. Show Enthusiasm only for Want to try and Verdict only for Tried.
+When opinion is absent, show State without `~`; when total time is null or zero,
+omit the duration. Preserve the existing mobile opinion treatment. Find Search
+and Query use their separate two-line metadata layout described above. In
+publication Details, leave the zero Total Time cell blank and retain `—` for
+null. Preserve the same result data between List and Grid. On desktop, card
+titles underline on hover or keyboard focus.
 
 ## Explorer Columns And Widths (Slice 19)
 

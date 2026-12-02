@@ -79,6 +79,7 @@ test('database import commit is privileged, versioned, history-aware, and atomic
   const createdAt = new Date().toISOString();
   const mediaAssetId = randomUUID();
   const timeTypeId = randomUUID();
+  const opinionValueId = randomUUID();
   const timeEntryId = randomUUID();
   const records = {
     ...emptyRecords(),
@@ -122,6 +123,16 @@ test('database import commit is privileged, versioned, history-aware, and atomic
         display_value: 'Proofing',
         sort_order: 0,
         is_protected: false,
+        created_at: createdAt,
+      },
+      {
+        id: opinionValueId,
+        category: 'verdict',
+        value: 'Imported verdict',
+        display_value: 'Imported verdict',
+        sort_order: 0,
+        is_protected: false,
+        opinion_color_key: 'rose',
         created_at: createdAt,
       },
     ],
@@ -240,6 +251,21 @@ test('database import commit is privileged, versioned, history-aware, and atomic
     });
     expect(created.ok(), await created.text()).toBeTruthy();
     await expect(created.json()).resolves.toMatchObject({ recipes: 1, publications: 1 });
+    expect(
+      await selectRows(
+        request,
+        config,
+        'recipe_picklist_values',
+        `select=category,display_value,opinion_color_key&id=eq.${opinionValueId}`,
+        ownerHeaders(config, owner),
+      ),
+    ).toEqual([
+      {
+        category: 'verdict',
+        display_value: 'Imported verdict',
+        opinion_color_key: 'rose',
+      },
+    ]);
     expect(
       await selectRows(
         request,

@@ -13,10 +13,13 @@ import { getExplorerState, getRecipeColumnSettings } from '../../../lib/explorer
 import { getPrimaryRecipePhotos } from '../../../lib/media/data';
 import {
   getRecipeExplorerColumnValues,
+  getRecipeExplorerGridOpinionValues,
   getRecipeMarkerStates,
   getRecipeTagChipsByRecipe,
   recipeStateLabels,
 } from '../../../lib/recipes/data';
+import type { OpinionColorKey } from '../../../lib/recipes/opinion-colors';
+import { getOpinionColor } from '../../../lib/recipes/opinion-colors';
 import {
   getRecipeSearchColumnFacetValues,
   getRecipeSearchComparisonColumn,
@@ -40,13 +43,13 @@ import {
 } from '../../explorer-list-preferences';
 import { ExplorerStatePersistence } from '../../explorer-state-persistence';
 import { LocalDate } from '../../local-date';
-import { FramedMediaImage } from '../../media/framed-media-image';
 import { RecipeListScroll } from '../../recipe-list-scroll';
 import { AlternatingRecipeGrid } from '../../recipes/find/alternating-recipe-grid';
 import {
   MobileRecipeColumnFilters,
   RecipeColumnFilter,
 } from '../../recipes/find/recipe-column-filter';
+import { RecipeGridPhoto } from '../../recipes/find/recipe-grid-photo';
 import { RecipeSearchToolbar } from '../../recipes/find/recipe-search-toolbar';
 import { RecipeMarkerFilters } from '../../recipes/recipe-marker-filters';
 import {
@@ -220,11 +223,29 @@ export async function PublicationRecipeExplorer({
   }
 
   const recipeIds = recipes.map(({ recipe_id }) => recipe_id);
-  const [recipeColumnValues, recipePhotos, recipeMarkerStates, recipeTagChips] = await Promise.all([
+  const [
+    recipeColumnValues,
+    recipePhotos,
+    recipeGridOpinionValues,
+    recipeMarkerStates,
+    recipeTagChips,
+  ] = await Promise.all([
     view === 'details'
       ? getRecipeExplorerColumnValues(supabase, recipeIds)
       : Promise.resolve(new Map<string, Record<string, string | null>>()),
     view === 'grid' ? getPrimaryRecipePhotos(supabase, recipeIds) : Promise.resolve(new Map()),
+    view === 'grid'
+      ? getRecipeExplorerGridOpinionValues(supabase, recipeIds)
+      : Promise.resolve(
+          new Map<
+            string,
+            {
+              category: 'enthusiasm' | 'verdict';
+              display_value: string;
+              opinion_color_key: OpinionColorKey | null;
+            }
+          >(),
+        ),
     view !== 'details' ? getRecipeMarkerStates(supabase, recipeIds) : Promise.resolve(new Map()),
     view === 'list' ? getRecipeTagChipsByRecipe(supabase, recipeIds) : Promise.resolve(new Map()),
   ]);
@@ -454,6 +475,7 @@ export async function PublicationRecipeExplorer({
               <tbody>
                 {recipes.map((recipe) => {
                   const details = recipeColumnValues.get(recipe.recipe_id);
+                  const opinionColor = getOpinionColor(details?.opinion_color_key);
                   return (
                     <tr key={recipe.recipe_id}>
                       {recipeColumns.map(({ key, label }) => {
@@ -469,7 +491,16 @@ export async function PublicationRecipeExplorer({
                         }
 
                         return (
-                          <td data-explorer-column={key} data-label={label} key={key}>
+                          <td
+                            data-explorer-column={key}
+                            data-label={label}
+                            key={key}
+                            style={
+                              key === 'opinion' && opinionColor
+                                ? { color: opinionColor }
+                                : undefined
+                            }
+                          >
                             {key === 'name' ? (
                               <div className="publication-recipe-title-actions">
                                 <Link
@@ -588,6 +619,7 @@ export async function PublicationRecipeExplorer({
           <AlternatingRecipeGrid>
             {recipes.map((recipe) => {
               const photo = recipePhotos.get(recipe.recipe_id);
+              const opinion = recipeGridOpinionValues.get(recipe.recipe_id);
               const markerState = recipeMarkerStates.get(recipe.recipe_id);
               return (
                 <li key={recipe.recipe_id}>
@@ -598,27 +630,39 @@ export async function PublicationRecipeExplorer({
                       score={markerState?.score}
                     />
                     {photo && (
-                      <FramedMediaImage
-                        alt={photo.description || `Photo of ${recipe.recipe_name}`}
-                        className="find-recipes-card-image"
-                        crop={photo.crop}
-                        displayHeight={photo.display_height}
-                        displayWidth={photo.display_width}
-                        height={photo.height}
-                        src={photo.thumbnail_url}
-                        width={photo.width}
+                      <RecipeGridPhoto
+                        isWillNotTry={recipe.state === 'will_not_try'}
+                        photo={photo}
+                        recipeName={recipe.recipe_name}
                       />
                     )}
                     <strong>{recipe.recipe_name}</strong>
-                    <span className="find-recipes-grid-metadata">
-                      {recipeStateLabels[recipe.state]}
-                      {recipe.total_time_minutes === 0 ? null : (
-                        <>
-                          <span aria-hidden="true"> ~ </span>
-                          {recipe.total_time_minutes === null
-                            ? 'No total time'
-                            : `${recipe.total_time_minutes} min`}
-                        </>
+                    <span className="find-recipes-grid-metadata publication-recipes-grid-metadata">
+                      <span className="find-recipes-grid-context publication-recipes-grid-context">
+                        <span className="find-recipes-grid-state" data-state={recipe.state}>
+                          {recipe.state === 'want_to_try' ? 'Try' : recipeStateLabels[recipe.state]}
+                        </span>
+                        {opinion && (
+                          <>
+                            <span aria-hidden="true"> ~ </span>
+                            <span
+                              className="find-recipes-grid-opinion"
+                              style={{
+                                color: getOpinionColor(opinion.opinion_color_key),
+                              }}
+                            >
+                              <span className="visually-hidden">
+                                {opinion.category === 'enthusiasm' ? 'Enthusiasm: ' : 'Verdict: '}
+                              </span>
+                              {opinion.display_value}
+                            </span>
+                          </>
+                        )}
+                      </span>
+                      {recipe.total_time_minutes !== null && recipe.total_time_minutes > 0 && (
+                        <span className="publication-recipes-grid-time">
+                          {recipe.total_time_minutes} min
+                        </span>
                       )}
                     </span>
                   </Link>

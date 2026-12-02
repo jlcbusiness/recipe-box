@@ -22,6 +22,7 @@ import {
   validateNutritionProfile,
   validateNutritionValues,
 } from '../recipes/nutrition-rules';
+import { isOpinionColorCategory, isOpinionColorKey } from '../recipes/opinion-colors';
 import { isRecipeScore } from '../recipes/recipe-rules';
 import { normalizeImportName } from './normalize-import-name.mjs';
 
@@ -497,12 +498,22 @@ function validateData(
                           field,
                         )),
                   )
-                : portableRecordFields[table],
+                : table === 'recipe_picklist_values' && schemaVersion < 18
+                  ? portableRecordFields[table].filter((field) => field !== 'opinion_color_key')
+                  : portableRecordFields[table],
     );
     for (const [index, item] of (records[table] as unknown[]).entries()) {
       const record = asRecord(item, `The ${table} record at index ${index}`);
       if (Object.keys(record).some((field) => !allowedFields.has(field))) {
         throw new Error(`The ${table} record contains an unsupported field.`);
+      }
+      if (
+        table === 'recipe_picklist_values' &&
+        record.opinion_color_key !== undefined &&
+        record.opinion_color_key !== null &&
+        (!isOpinionColorCategory(record.category) || !isOpinionColorKey(record.opinion_color_key))
+      ) {
+        throw new Error('The bundle contains an invalid opinion color.');
       }
       if (table === 'recipes') {
         for (const field of ['author_override', 'effective_author']) {

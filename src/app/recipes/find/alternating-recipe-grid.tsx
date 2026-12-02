@@ -2,7 +2,13 @@
 
 import { type ReactNode, useLayoutEffect, useRef } from 'react';
 
-export function AlternatingRecipeGrid({ children }: { children: ReactNode }) {
+export function AlternatingRecipeGrid({
+  children,
+  className,
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
   const gridRef = useRef<HTMLUListElement | null>(null);
 
   useLayoutEffect(() => {
@@ -46,7 +52,7 @@ export function AlternatingRecipeGrid({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <ul className="find-recipes-grid" ref={gridRef}>
+    <ul className={`find-recipes-grid${className ? ` ${className}` : ''}`} ref={gridRef}>
       {children}
     </ul>
   );

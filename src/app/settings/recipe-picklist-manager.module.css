@@ -141,6 +141,18 @@
   transition: transform 180ms ease;
 }
 
+.row {
+  position: relative;
+}
+
+.rowWithColor {
+  grid-template-columns: 32px minmax(0, 1fr) 176px;
+}
+
+.row:focus-within {
+  z-index: 3;
+}
+
 .row[data-reorder-state="dragging"] {
   position: relative;
   z-index: 2;
@@ -244,6 +256,7 @@
 .rowActions {
   display: flex;
   width: 132px;
+  min-width: 0;
   align-items: center;
   justify-content: flex-end;
   grid-column: 3;
@@ -251,9 +264,116 @@
   transition: opacity 120ms ease;
 }
 
+.rowActionsWithColor {
+  width: 176px;
+}
+
 .row:hover .rowActions,
 .row:focus-within .rowActions {
   opacity: 1;
+}
+
+.colorControl {
+  position: relative;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+}
+
+.colorTrigger {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  cursor: pointer;
+  padding: 0;
+}
+
+.colorSwatch {
+  display: block;
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--ink);
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 2px #fffefa;
+}
+
+.colorSwatch[data-none="true"] {
+  background: repeating-linear-gradient(135deg, #fffefa, #fffefa 4px, #d8d1c7 4px, #d8d1c7 6px);
+}
+
+.colorTrigger:hover:not(:disabled) .colorSwatch {
+  outline: 2px solid var(--leaf);
+  outline-offset: 2px;
+}
+
+.colorTrigger:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.colorPalette {
+  position: fixed;
+  z-index: 30;
+  top: auto;
+  right: auto;
+  bottom: auto;
+  left: 0;
+  min-inline-size: 0;
+  max-width: calc(100vw - 16px);
+  overflow-y: auto;
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: #fffefa;
+  box-shadow: 0 4px 14px rgb(36 40 32 / 18%);
+  padding: 8px;
+}
+
+.colorGrid {
+  display: grid;
+  grid-template-columns: repeat(4, 44px);
+  gap: 4px;
+}
+
+.colorOption {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  color: #fff;
+  cursor: pointer;
+}
+
+.colorOption[data-none="true"] {
+  background: repeating-linear-gradient(135deg, #fffefa, #fffefa 5px, #d8d1c7 5px, #d8d1c7 7px);
+  color: var(--ink);
+}
+
+.colorOption[aria-pressed="true"] {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.colorOption:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.colorOptionIcon {
+  display: grid;
+  place-items: center;
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 80%));
+}
+
+.noneLabel {
+  font-size: 11px;
+  font-weight: 700;
 }
 
 .protected {
@@ -296,6 +416,7 @@
 .valueButton:focus-visible,
 .dragHandle:focus-visible,
 .iconButton:focus-visible,
+.colorTrigger:focus-visible,
 .saveButton:focus-visible,
 .deleteButton:focus-visible {
   outline: 2px solid var(--gold);
@@ -517,6 +638,10 @@
 @media (max-width: 760px) {
   .columns {
     display: block;
+  }
+
+  .colorControl {
+    position: static;
   }
 
   .manager .pane {

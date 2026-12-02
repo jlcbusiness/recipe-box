@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import type { RecipePicklistValue } from '../../lib/recipes/data';
+import { isOpinionColorCategory, isOpinionColorChoice } from '../../lib/recipes/opinion-colors';
 import { createClient } from '../../lib/supabase/server';
 
 export type RecipePicklistActionState = {
@@ -45,7 +46,7 @@ const editorCategories = new Set<EditorPicklistCategory>([
   'time_type',
   'preparation',
 ]);
-const actions = new Set(['add', 'rename', 'reorder', 'delete', 'merge']);
+const actions = new Set(['add', 'rename', 'reorder', 'delete', 'merge', 'color']);
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function getUuid(formData: FormData, name: string): string | null | undefined {
@@ -92,6 +93,8 @@ export async function manageRecipePicklist(
     sourceIds === undefined ||
     ((action === 'add' || action === 'rename') && (!value || value.trim() === '')) ||
     ((action === 'rename' || action === 'delete') && valueId === null) ||
+    (action === 'color' &&
+      (valueId === null || !isOpinionColorCategory(category) || !isOpinionColorChoice(value))) ||
     (action === 'merge' && (sourceIds.length === 0 || targetId === null))
   ) {
     return { status: 'error', message: 'Choose a valid picklist change.' };
@@ -155,7 +158,7 @@ export async function createOrGetRecipePicklistValue(
   const findExisting = async (): Promise<RecipePicklistValue | null> => {
     const { data: rows, error } = await supabase
       .from('recipe_picklist_values')
-      .select('id, category, value, display_value, sort_order, is_protected')
+      .select('id, category, value, display_value, sort_order, is_protected, opinion_color_key')
       .eq('account_id', authData.user.id)
       .eq('category', category)
       .order('sort_order', { ascending: true });

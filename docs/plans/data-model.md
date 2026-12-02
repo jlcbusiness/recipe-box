@@ -71,7 +71,7 @@ credential lifecycle is defined in
 | Recipe pairing | A Pairs with entry with required display text and an optional linked target recipe. |
 | Recipe reference | A same-account recipe link, external URL, or printed citation linked to a recipe; legacy Publication references remain static text, and purged recipe targets retain their display text. A protected public-copy source URL stores its source public ID, is unique per account/source, and cannot be changed while its recipe exists. |
 | Tag | A trimmed, case-preserving account-owned name, unique after case-folding, with one fixed pastel color key, linked to recipes and publications. |
-| Picklist value | A managed selectable value for an account-scoped configurable taxonomy. |
+| Picklist value | A managed selectable value for an account-scoped configurable taxonomy. Verdict and Enthusiasm values may also store an optional, allow-listed `opinion_color_key`; this account-owned display preference is not recipe data. |
 | Explorer state | A per-account last-used recipe or publication explorer configuration: filters, sort, direction, view, List-column visibility, desktop widths, and fixed publication scope when applicable. |
 | Preference | Account-level defaults: ingredient presentation, volume, weight, and temperature display systems, mobile hand preference, independent ingredient/temperature/duration emphasis colors, and private-print emphasis, inline-photo, repeated-ingredient, and User-only-detail choices. |
 | Account | The account record linked to the sign-in identity; it owns private data, volume, weight, and temperature display-system defaults, print preferences, a mobile hand preference, an immutable sign-in method, and server-managed `is_admin` and `is_owner` flags. An Owner must also be an Admin, and a partial unique index permits at most one Owner. |
@@ -100,6 +100,11 @@ columns.
 
 ## Relationship Rules
 
+- An opinion color belongs to its Verdict or Enthusiasm picklist row and is
+  owner-managed; other picklist categories cannot carry one. Renaming or
+  reordering retains the color, merging retains the surviving entry's color,
+  and new entries start uncolored. Render it only as a supplementary cue in
+  private owner-facing explorer labels; exclude it from public recipe payloads.
 - A recipe time entry belongs to exactly one recipe and one Time Type in the
   same account. Its order is persistent; a recipe's Total Time is derived from
   the sum of its entries, not independently editable. Recipe save, time-entry

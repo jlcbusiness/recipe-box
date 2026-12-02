@@ -79,6 +79,14 @@ The managed catalogs are:
   and Enthusiasm is protected: it can be renamed but not deleted.
   or merged, because it reveals Occasion Details.
 
+Verdict and Enthusiasm entries also have a per-entry color swatch beside Merge
+in Settings. The opinion-specific palette includes **None**; existing default
+entries start with editable presets, while new custom entries start at None.
+Renaming and reordering retain the color, and a merge keeps the surviving
+entry's color. Apply it to Verdict and Enthusiasm option labels and selected
+values in the recipe editor, and to active opinion labels in private explorers.
+Text remains visible and meaningful without color.
+
 Preparation suggestions are account-managed, but recipe ingredient rows remain
 plain text and do not reference catalog IDs. Existing non-empty labels are
 normalized for the catalog and imported without rewriting recipe text. Adding

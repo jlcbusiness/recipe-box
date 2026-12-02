@@ -54,7 +54,7 @@ describe('recipe save time entries', () => {
 
     const supabase = await createClient.mock.results[0]?.value;
     expect(supabase.rpc).toHaveBeenCalledWith(
-      'save_recipe_with_time_entries',
+      'save_recipe_with_author',
       expect.objectContaining({
         p_time_entries: [{ time_type_id: timeTypeId, minutes: 25, position: 0 }],
       }),
@@ -220,7 +220,7 @@ describe('recipe save time entries', () => {
 
     const supabase = await createClient.mock.results[0]?.value;
     expect(supabase.rpc).toHaveBeenCalledWith(
-      'save_recipe_with_time_entries',
+      'save_recipe_with_author',
       expect.objectContaining({
         p_recipe_relationships: {
           site_listing: null,

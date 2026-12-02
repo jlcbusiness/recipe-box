@@ -10,6 +10,7 @@ import {
 } from '../../lib/recipes/made-rules';
 import { ActionFeedback, useRecipeActionFeedback } from '../recipe-action-feedback';
 import { markRecipeMade, type RecipeMadeActionState } from './actions';
+import { RecipeWillNotTryIcon } from './recipe-will-not-try-icon';
 
 const initialState: RecipeMadeActionState = { status: 'idle', message: '' };
 
@@ -107,27 +108,26 @@ export function RecipeMadeAction({
           disabled={pending || unavailable || markedToday || timeZone === null}
           type="submit"
         >
-          <CookingPot
-            aria-hidden="true"
-            className="recipe-made-pot"
-            size={36}
-            strokeWidth={4 / 3}
-          />
-          {markedToday && (
-            <svg aria-hidden="true" className="recipe-made-pot-closed-lid" viewBox="0 0 24 24">
-              <path d="M3 10h18" />
-              <path d="M10 10V8a2 2 0 0 1 4 0v2" />
-            </svg>
-          )}
-          {!unavailable && (
-            <span aria-hidden="true" className="recipe-made-count">
-              {displayedMadeCount}
-            </span>
-          )}
-          {unavailable && (
-            <span aria-hidden="true" className="recipe-made-unavailable-x">
-              ✘
-            </span>
+          {unavailable ? (
+            <RecipeWillNotTryIcon className="recipe-made-unavailable-icon" size={36} />
+          ) : (
+            <>
+              <CookingPot
+                aria-hidden="true"
+                className="recipe-made-pot"
+                size={36}
+                strokeWidth={4 / 3}
+              />
+              {markedToday && (
+                <svg aria-hidden="true" className="recipe-made-pot-closed-lid" viewBox="0 0 24 24">
+                  <path d="M3 10h18" />
+                  <path d="M10 10V8a2 2 0 0 1 4 0v2" />
+                </svg>
+              )}
+              <span aria-hidden="true" className="recipe-made-count">
+                {displayedMadeCount}
+              </span>
+            </>
           )}
         </button>
       </form>

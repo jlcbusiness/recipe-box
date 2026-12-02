@@ -30,6 +30,7 @@ function getViewportBounds() {
 export type PicklistOption = {
   value: string;
   label: string;
+  color?: string;
   group?: string;
 };
 
@@ -564,7 +565,9 @@ export function Picklist({
                           {option.value === value ? '✓' : ''}
                         </span>
                       )}
-                      <span>{option.label}</span>
+                      <span style={option.color ? { color: option.color } : undefined}>
+                        {option.label}
+                      </span>
                     </button>
                   </Fragment>
                 ))}
@@ -650,7 +653,9 @@ export function Picklist({
                         {option.value === value ? '✓' : ''}
                       </span>
                     )}
-                    <span>{option.label}</span>
+                    <span style={option.color ? { color: option.color } : undefined}>
+                      {option.label}
+                    </span>
                   </button>
                 </Fragment>
               ))}

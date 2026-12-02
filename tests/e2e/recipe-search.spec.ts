@@ -24,11 +24,15 @@ async function createContractRecipe(
   accessToken: string,
   recipe: {
     name: string;
-    state: 'want_to_try' | 'tried';
+    state: 'want_to_try' | 'when_needed' | 'tried' | 'will_not_try';
     totalTime: number | null;
     notes: string;
     ingredients?: string[];
     mainIngredients?: string[];
+    publicationId?: string;
+    verdictId?: string;
+    enthusiasmId?: string;
+    reason?: string;
     score?: number;
   },
 ): Promise<string> {
@@ -59,10 +63,10 @@ async function createContractRecipe(
       p_name: recipe.name,
       p_food_type_id: null,
       p_state: recipe.state,
-      p_verdict_id: null,
-      p_enthusiasm_id: null,
+      p_verdict_id: recipe.verdictId ?? null,
+      p_enthusiasm_id: recipe.enthusiasmId ?? null,
       p_occasion_details: null,
-      p_reason: null,
+      p_reason: recipe.reason ?? null,
       p_serves: null,
       p_notes_markdown: recipe.notes,
       p_meal_type_ids: [],
@@ -79,7 +83,7 @@ async function createContractRecipe(
         measurements: [],
       })),
       p_instruction_steps: [],
-      p_publication_id: null,
+      p_publication_id: recipe.publicationId ?? null,
       p_publication_page: null,
       p_recipe_url: null,
       p_recipe_relationships: { site_listing: null, pairings: [], references: [] },
@@ -831,6 +835,197 @@ test('Find Recipes exposes and filters recipe visibility @e2e', async ({ page, r
   }
 });
 
+test('Find and publication Will not try visibility toggle is on when included @e2e', async ({
+  page,
+  request,
+}) => {
+  const user = await createTestUser(request);
+  const config = await getLocalSupabaseConfig();
+
+  try {
+    const prefix = `Will-not-try filter ${randomUUID()}`;
+    const publicationResponse = await request.post(
+      `${config.apiUrl}/rest/v1/rpc/create_publication`,
+      {
+        headers: {
+          apikey: config.anonKey,
+          Authorization: `Bearer ${user.accessToken}`,
+        },
+        data: {
+          p_name: `${prefix} publication`,
+          p_publication_type: 'book',
+          p_author: null,
+          p_edition: null,
+          p_isbn: null,
+          p_retailer_url: null,
+          p_issue: null,
+          p_site_url: null,
+        },
+      },
+    );
+    const publicationBody = await publicationResponse.text();
+    expect(publicationResponse.ok(), publicationBody).toBeTruthy();
+    const publicationId = JSON.parse(publicationBody) as string;
+    const recipes = [
+      { suffix: 'want', state: 'want_to_try' as const },
+      { suffix: 'needed', state: 'when_needed' as const },
+      { suffix: 'tried', state: 'tried' as const },
+      { suffix: 'excluded', state: 'will_not_try' as const },
+    ];
+    for (const recipe of recipes) {
+      await createContractRecipe(request, config.apiUrl, config.anonKey, user.accessToken, {
+        name: `${prefix} ${recipe.suffix}`,
+        state: recipe.state,
+        totalTime: null,
+        notes: '',
+        publicationId,
+      });
+    }
+    const outsideRecipeName = `${prefix} outside`;
+    await createContractRecipe(request, config.apiUrl, config.anonKey, user.accessToken, {
+      name: outsideRecipeName,
+      state: 'will_not_try',
+      totalTime: null,
+      notes: '',
+    });
+
+    await page.goto('/');
+    await page.getByLabel('Email').fill(user.email);
+    await page.getByLabel('Password').fill(user.password);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeVisible();
+    await page.setViewportSize({ width: 1280, height: 900 });
+
+    const searchUrl = `/recipes/find?tab=search&q=${encodeURIComponent(prefix)}&sort=name&direction=asc&view=list`;
+    await page.goto(searchUrl);
+    await expect(page.getByRole('button', { name: 'Filter recipes by Star' })).toBeVisible();
+    const expectMarkerFilterOrder = async (expected: string[]) => {
+      const filters = page.locator('.recipe-marker-filters');
+      await expect(filters).toHaveCSS(
+        'flex-direction',
+        expected[0] === 'will-not-try' ? 'row-reverse' : 'row',
+      );
+      const layout = await filters.evaluate((element) => ({
+        direction: getComputedStyle(element).direction,
+        display: getComputedStyle(element).display,
+        flexDirection: getComputedStyle(element).flexDirection,
+        viewportWidth: window.innerWidth,
+        buttons: Array.from(element.querySelectorAll('.recipe-marker-filter-toggle')).map(
+          (button) => ({
+            left: button.getBoundingClientRect().left,
+            marker: button.getAttribute('data-marker') ?? '',
+          }),
+        ),
+      }));
+      const order = [...layout.buttons]
+        .sort((first, second) => first.left - second.left)
+        .map(({ marker }) => marker);
+      expect(order, JSON.stringify(layout)).toEqual(expected);
+    };
+    await expectMarkerFilterOrder(['will-not-try', 'hearted', 'starred']);
+    await page.setViewportSize({ width: 721, height: 900 });
+    await expectMarkerFilterOrder(['will-not-try', 'hearted', 'starred']);
+    await page.setViewportSize({ width: 720, height: 900 });
+    await expectMarkerFilterOrder(['starred', 'hearted', 'will-not-try']);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expectMarkerFilterOrder(['starred', 'hearted', 'will-not-try']);
+
+    const includeButton = page.getByRole('button', {
+      name: 'Include Will not try recipes',
+    });
+    await expect(includeButton).toBeVisible();
+    await expect(includeButton.locator('.recipe-will-not-try-pot')).toHaveCount(1);
+    const includeButtonX = includeButton.locator('.recipe-made-unavailable-x');
+    await expect(includeButtonX).toHaveText('✘');
+    await expect(includeButton).toHaveAttribute('aria-pressed', 'true');
+    await expect(includeButtonX).toHaveCSS('fill', 'rgb(180, 62, 50)');
+    await expect(page.getByText('5 recipes found')).toBeVisible();
+    for (const recipe of [...recipes.map(({ suffix }) => suffix), 'outside']) {
+      await expect(
+        page.getByRole('link', { name: `${prefix} ${recipe}`, exact: true }),
+      ).toBeVisible();
+    }
+
+    await includeButton.focus();
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Shift+Tab');
+    await expect(includeButton).toBeFocused();
+    await expect(includeButton).toHaveCSS('outline-style', 'solid');
+    await page.keyboard.press('Enter');
+    await expect(includeButton).toHaveAttribute('aria-pressed', 'false');
+    await expect(includeButtonX).toHaveCSS('fill', 'rgb(36, 40, 32)');
+    await expect(page.getByText('3 recipes found')).toBeVisible();
+    for (const suffix of ['want', 'needed', 'tried']) {
+      await expect(
+        page.getByRole('link', { name: `${prefix} ${suffix}`, exact: true }),
+      ).toBeVisible();
+    }
+    for (const suffix of ['excluded', 'outside']) {
+      await expect(
+        page.getByRole('link', { name: `${prefix} ${suffix}`, exact: true }),
+      ).toHaveCount(0);
+    }
+    await expect(page).toHaveURL((url) => {
+      const filter = url.searchParams
+        .getAll('filter')
+        .map((item) => JSON.parse(item) as { field: string; operator: string; value: string[] })
+        .find(({ field }) => field === 'state');
+      return (
+        url.searchParams.get('q') === prefix &&
+        url.searchParams.get('sort') === 'name' &&
+        url.searchParams.get('view') === 'list' &&
+        filter?.operator === 'not_in' &&
+        filter.value.includes('will_not_try')
+      );
+    });
+    await page.reload();
+    await expect(page.getByText('3 recipes found')).toBeVisible();
+    await expect(includeButton).toHaveAttribute('aria-pressed', 'false');
+    for (const width of [320, 352, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+      ).toBe(true);
+    }
+
+    await page.getByRole('button', { name: 'Clear all filters', exact: true }).click();
+    await expect(page.getByText('5 recipes found')).toBeVisible();
+    await expect(page).toHaveURL((url) => url.searchParams.get('q') === prefix);
+    await expect(includeButton).toHaveAttribute('aria-pressed', 'true');
+    await page.reload();
+    await expect(page.getByText('5 recipes found')).toBeVisible();
+    await expect(includeButton).toHaveAttribute('aria-pressed', 'true');
+
+    await page.goto(`/publications/${publicationId}?view=list`);
+    const publicationIncludeButton = page.getByRole('button', {
+      name: 'Include Will not try recipes',
+    });
+    const publicationIncludeButtonX = publicationIncludeButton.locator(
+      '.recipe-made-unavailable-x',
+    );
+    await expect(page.getByText('4 recipes found')).toBeVisible();
+    await expectMarkerFilterOrder(['starred', 'hearted', 'will-not-try']);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await expectMarkerFilterOrder(['will-not-try', 'hearted', 'starred']);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(page.getByRole('link', { name: `${prefix} outside`, exact: true })).toHaveCount(0);
+    await expect(publicationIncludeButton).toHaveAttribute('aria-pressed', 'true');
+    await expect(publicationIncludeButtonX).toHaveCSS('fill', 'rgb(180, 62, 50)');
+    await publicationIncludeButton.click();
+    await expect(publicationIncludeButton).toHaveAttribute('aria-pressed', 'false');
+    await expect(publicationIncludeButtonX).toHaveCSS('fill', 'rgb(36, 40, 32)');
+    await expect(page.getByText('3 recipes found')).toBeVisible();
+    await expect(page.getByRole('link', { name: `${prefix} excluded`, exact: true })).toHaveCount(
+      0,
+    );
+    await page.reload();
+    await expect(page.getByText('3 recipes found')).toBeVisible();
+    await expect(publicationIncludeButton).toHaveAttribute('aria-pressed', 'false');
+  } finally {
+    await deleteTestUser(request, user);
+  }
+});
+
 test('Find Recipes Query filters by Starred and Hearted @e2e', async ({ page, request }) => {
   const user = await createTestUser(request);
   const config = await getLocalSupabaseConfig();
@@ -877,6 +1072,7 @@ test('Find Recipes Query filters by Starred and Hearted @e2e', async ({ page, re
     await expect(page.locator('.recipe-marker-filters')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Filter recipes by Star' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Filter recipes by Heart' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Include Will not try recipes' })).toHaveCount(0);
 
     await page.getByRole('button', { name: 'Add rule' }).click();
     const starredRule = page.locator('.recipe-filter-row').first();
@@ -918,11 +1114,8 @@ test('Find Recipes Query filters by Starred and Hearted @e2e', async ({ page, re
     expect(new URL(page.url()).searchParams.getAll('filter')).toHaveLength(2);
     await expect(page).toHaveURL((url) => url.searchParams.getAll('filter').length === 2);
 
-    await page.getByRole('button', { name: 'clear all', exact: true }).click();
+    await page.getByRole('button', { name: 'Clear all filters', exact: true }).click();
     await expect(page.locator('.recipe-filter-row')).toHaveCount(0);
-    await expect(page.getByText('1 recipe found')).toBeVisible();
-    expect(new URL(page.url()).searchParams.getAll('filter')).toHaveLength(2);
-    await applyButton.click();
     await expect(page.getByText('2 recipes found')).toBeVisible();
     expect(new URL(page.url()).searchParams.getAll('filter')).toHaveLength(0);
     await expect(page).toHaveURL((url) => url.searchParams.getAll('filter').length === 0);
@@ -979,6 +1172,7 @@ test('Find Recipes Query filters by Starred and Hearted @e2e', async ({ page, re
     await expect(page.locator('.recipe-marker-filters')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Filter recipes by Star' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Filter recipes by Heart' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Include Will not try recipes' })).toHaveCount(0);
   } finally {
     await deleteTestUser(request, user);
   }
@@ -2460,6 +2654,537 @@ test('List column preferences do not change recipe Grid cards @e2e', async ({ pa
   }
 });
 
+test('Grid cards show active opinions in private desktop explorers @e2e', async ({
+  page,
+  request,
+}, testInfo) => {
+  test.setTimeout(60_000);
+  const user = await createTestUser(request);
+  const config = await getLocalSupabaseConfig();
+  const headers = {
+    apikey: config.anonKey,
+    Authorization: `Bearer ${user.accessToken}`,
+  };
+  const prefix = `Grid Enthusiasm ${randomUUID()}`;
+  const publicationName = 'Grid Fixture';
+  const enthusiasmValue = `Looking forward to sharing a memorable meal with friends and family ${prefix}`;
+
+  try {
+    const publicationResponse = await request.post(
+      `${config.apiUrl}/rest/v1/rpc/create_publication`,
+      {
+        headers,
+        data: {
+          p_name: publicationName,
+          p_publication_type: 'book',
+          p_author: null,
+          p_edition: null,
+          p_isbn: null,
+          p_retailer_url: null,
+          p_issue: null,
+          p_site_url: null,
+        },
+      },
+    );
+    const publicationBody = await publicationResponse.text();
+    expect(publicationResponse.ok(), publicationBody).toBeTruthy();
+    const publicationId = JSON.parse(publicationBody) as string;
+
+    const revisionResponse = await request.get(
+      `${config.apiUrl}/rest/v1/recipe_picklist_revisions?select=revision&category=eq.enthusiasm`,
+      { headers },
+    );
+    expect(revisionResponse.ok(), await revisionResponse.text()).toBeTruthy();
+    const [{ revision }] = (await revisionResponse.json()) as { revision: number }[];
+    const addValueResponse = await request.post(
+      `${config.apiUrl}/rest/v1/rpc/manage_recipe_picklist`,
+      {
+        headers,
+        data: {
+          p_action: 'add',
+          p_category: 'enthusiasm',
+          p_expected_revision: revision,
+          p_value_id: null,
+          p_value: enthusiasmValue,
+          p_ordered_ids: [],
+          p_source_ids: [],
+          p_target_id: null,
+          p_replacement_id: null,
+          p_clear_optional: false,
+        },
+      },
+    );
+    expect(addValueResponse.ok(), await addValueResponse.text()).toBeTruthy();
+    const enthusiasmRevision = (await addValueResponse.json()) as number;
+
+    const enthusiasmUrl = new URL(`${config.apiUrl}/rest/v1/recipe_picklist_values`);
+    enthusiasmUrl.searchParams.set('select', 'id');
+    enthusiasmUrl.searchParams.set('category', 'eq.enthusiasm');
+    enthusiasmUrl.searchParams.set('display_value', `eq.${enthusiasmValue}`);
+    const enthusiasmResponse = await request.get(enthusiasmUrl.toString(), { headers });
+    expect(enthusiasmResponse.ok(), await enthusiasmResponse.text()).toBeTruthy();
+    const [{ id: enthusiasmId }] = (await enthusiasmResponse.json()) as { id: string }[];
+    const specificOccasionUrl = new URL(`${config.apiUrl}/rest/v1/recipe_picklist_values`);
+    specificOccasionUrl.searchParams.set('select', 'id');
+    specificOccasionUrl.searchParams.set('category', 'eq.enthusiasm');
+    specificOccasionUrl.searchParams.set('display_value', 'eq.Specific occasion');
+    const specificOccasionResponse = await request.get(specificOccasionUrl.toString(), { headers });
+    expect(specificOccasionResponse.ok(), await specificOccasionResponse.text()).toBeTruthy();
+    const [{ id: specificOccasionId }] = (await specificOccasionResponse.json()) as {
+      id: string;
+    }[];
+    const colorEnthusiasmResponse = await request.post(
+      `${config.apiUrl}/rest/v1/rpc/manage_recipe_picklist`,
+      {
+        headers,
+        data: {
+          p_action: 'color',
+          p_category: 'enthusiasm',
+          p_expected_revision: enthusiasmRevision,
+          p_value_id: enthusiasmId,
+          p_value: 'leaf_green',
+          p_ordered_ids: [],
+          p_source_ids: [],
+          p_target_id: null,
+          p_replacement_id: null,
+          p_clear_optional: false,
+        },
+      },
+    );
+    expect(colorEnthusiasmResponse.ok(), await colorEnthusiasmResponse.text()).toBeTruthy();
+
+    const favoriteUrl = new URL(`${config.apiUrl}/rest/v1/recipe_picklist_values`);
+    favoriteUrl.searchParams.set('select', 'id');
+    favoriteUrl.searchParams.set('category', 'eq.verdict');
+    favoriteUrl.searchParams.set('display_value', 'eq.Favorite');
+    const favoriteResponse = await request.get(favoriteUrl.toString(), { headers });
+    expect(favoriteResponse.ok(), await favoriteResponse.text()).toBeTruthy();
+    const [{ id: favoriteId }] = (await favoriteResponse.json()) as { id: string }[];
+    const verdictRevisionResponse = await request.get(
+      `${config.apiUrl}/rest/v1/recipe_picklist_revisions?select=revision&category=eq.verdict`,
+      { headers },
+    );
+    expect(verdictRevisionResponse.ok(), await verdictRevisionResponse.text()).toBeTruthy();
+    const [{ revision: verdictRevision }] = (await verdictRevisionResponse.json()) as {
+      revision: number;
+    }[];
+    const colorVerdictResponse = await request.post(
+      `${config.apiUrl}/rest/v1/rpc/manage_recipe_picklist`,
+      {
+        headers,
+        data: {
+          p_action: 'color',
+          p_category: 'verdict',
+          p_expected_revision: verdictRevision,
+          p_value_id: favoriteId,
+          p_value: 'plum',
+          p_ordered_ids: [],
+          p_source_ids: [],
+          p_target_id: null,
+          p_replacement_id: null,
+          p_clear_optional: false,
+        },
+      },
+    );
+    expect(colorVerdictResponse.ok(), await colorVerdictResponse.text()).toBeTruthy();
+
+    const recipes = [
+      {
+        suffix: 'with enthusiasm',
+        state: 'want_to_try' as const,
+        enthusiasmId,
+        totalTime: 20,
+      },
+      { suffix: 'without enthusiasm', state: 'want_to_try' as const, totalTime: null },
+      {
+        suffix: 'specific occasion',
+        state: 'want_to_try' as const,
+        enthusiasmId: specificOccasionId,
+        totalTime: null,
+      },
+      { suffix: 'when needed', state: 'when_needed' as const, totalTime: null },
+      {
+        suffix: 'tried',
+        state: 'tried' as const,
+        verdictId: favoriteId,
+        score: 3,
+        totalTime: null,
+      },
+      { suffix: 'tried without verdict', state: 'tried' as const, totalTime: null },
+      {
+        suffix: 'tried zero time',
+        state: 'tried' as const,
+        verdictId: favoriteId,
+        totalTime: 0,
+      },
+      {
+        suffix: 'will not try',
+        state: 'will_not_try' as const,
+        reason: 'Too spicy for this household',
+        totalTime: null,
+      },
+    ];
+    for (const recipe of recipes) {
+      await createContractRecipe(request, config.apiUrl, config.anonKey, user.accessToken, {
+        name: `${prefix} ${recipe.suffix}`,
+        state: recipe.state,
+        totalTime: recipe.totalTime,
+        notes: '',
+        publicationId,
+        ...(recipe.enthusiasmId ? { enthusiasmId: recipe.enthusiasmId } : {}),
+        ...(recipe.verdictId ? { verdictId: recipe.verdictId } : {}),
+        ...('reason' in recipe ? { reason: recipe.reason } : {}),
+        ...('score' in recipe ? { score: recipe.score } : {}),
+      });
+    }
+
+    await page.goto('/');
+    await page.getByLabel('Email').fill(user.email);
+    await page.getByLabel('Password').fill(user.password);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeVisible();
+    await page.setViewportSize({ width: 721, height: 900 });
+    const nameFilter = JSON.stringify({
+      field: 'name',
+      operator: 'contains',
+      value: prefix,
+    });
+    for (const tab of ['search', 'query'] as const) {
+      await page.setViewportSize({ width: 721, height: 900 });
+      const findUrl =
+        tab === 'search'
+          ? `/recipes/find?tab=search&sort=name&direction=asc&view=grid`
+          : `/recipes/find?tab=query&filter=${encodeURIComponent(nameFilter)}&sort=name&direction=asc&view=grid`;
+      await page.goto(findUrl);
+
+      const cards = page.locator('.find-recipes-grid li');
+      const enthusiasmCard = cards.filter({ hasText: `${prefix} with enthusiasm` });
+      const metadata = enthusiasmCard.locator('.find-recipes-grid-find-metadata');
+      const publicationLine = metadata.locator('.find-recipes-grid-find-publication');
+      const context = metadata.locator('.find-recipes-grid-find-context');
+      const enthusiasmState = context.locator('.find-recipes-grid-state');
+      const enthusiasm = context.locator('.find-recipes-grid-opinion');
+      const enthusiasmTime = metadata.locator('.find-recipes-grid-find-time');
+      const opinionSeparator = context.locator('[aria-hidden="true"]');
+
+      await expect(publicationLine).toHaveText(publicationName);
+      await expect(enthusiasmState).toHaveText('Try');
+      await expect(enthusiasmState).toHaveCSS('font-style', 'italic');
+      await expect(context).toHaveText(`Try ~ Enthusiasm: ${enthusiasmValue}`);
+      await expect(enthusiasm).toHaveCSS('color', 'rgb(44, 101, 61)');
+      await expect(enthusiasmCard.getByRole('link')).toHaveAccessibleName(
+        new RegExp(enthusiasmValue),
+      );
+      await expect(enthusiasmTime).toHaveText('20 min');
+
+      await page.setViewportSize({ width: 1280, height: 900 });
+      await expect(enthusiasmCard.locator('.find-recipes-card-image')).toHaveCount(0);
+      const publicationOffset = await enthusiasmCard.evaluate((card) => {
+        const publication = card.querySelector('.find-recipes-grid-find-publication');
+        const title = card.querySelector('strong');
+        if (!title || !publication) {
+          throw new Error('Find card should have a title and publication.');
+        }
+        const publicationStyle = getComputedStyle(publication);
+        const metadata = publication.parentElement;
+        if (!metadata) {
+          throw new Error('Find publication should have a metadata container.');
+        }
+        const publicationBounds = publication.getBoundingClientRect();
+        const publicationText = document.createRange();
+        publicationText.selectNodeContents(publication);
+        const publicationTextBounds = publicationText.getBoundingClientRect();
+        return {
+          transformY: new DOMMatrixReadOnly(publicationStyle.transform).m42,
+          textClearance: publicationTextBounds.top - title.getBoundingClientRect().bottom,
+          textFitsLineBox:
+            publicationTextBounds.top >= publicationBounds.top &&
+            publicationTextBounds.bottom <= publicationBounds.bottom,
+          metadataOverflow: getComputedStyle(metadata).overflow,
+        };
+      });
+      expect(publicationOffset.transformY).toBeCloseTo(-6.5, 1);
+      expect(publicationOffset.textClearance).toBeGreaterThanOrEqual(1);
+      expect(publicationOffset.textFitsLineBox).toBe(true);
+      expect(publicationOffset.metadataOverflow).toBe('visible');
+      await page.setViewportSize({ width: 721, height: 900 });
+
+      const layout = await metadata.evaluate((element) => {
+        const firstLine = element.children.item(0);
+        const secondLine = element.children.item(1);
+        const link = element.closest('a');
+        const time = element.querySelector('.find-recipes-grid-find-time');
+        if (!firstLine || !secondLine || !link || !time) {
+          throw new Error('Find metadata should have two lines and a positive time.');
+        }
+        const linkStyles = getComputedStyle(link);
+        const publication = firstLine;
+        return {
+          fontSize: getComputedStyle(element).fontSize,
+          lineHeight: getComputedStyle(element).lineHeight,
+          rowGap: getComputedStyle(element).rowGap,
+          publicationTransformY: new DOMMatrixReadOnly(getComputedStyle(publication).transform).m42,
+          firstLineTop:
+            firstLine.getBoundingClientRect().top +
+            Number.parseFloat(getComputedStyle(firstLine).paddingTop),
+          secondLineTop: secondLine.getBoundingClientRect().top,
+          publicationFits: firstLine.scrollWidth <= firstLine.clientWidth,
+          bottomPadding: linkStyles.paddingBottom,
+          timeRight: time.getBoundingClientRect().right,
+          contentRight:
+            link.getBoundingClientRect().right - Number.parseFloat(linkStyles.paddingRight),
+        };
+      });
+      expect(layout.publicationTransformY).toBeCloseTo(-6.5, 1);
+      expect(layout.fontSize).toBe('13px');
+      expect(layout.lineHeight).toBe('13px');
+      expect(layout.rowGap).toBe('0px');
+      expect(layout.secondLineTop - layout.firstLineTop).toBeCloseTo(19.5, 0);
+      expect(layout.publicationFits).toBe(true);
+      expect(layout.bottomPadding).toBe('8px');
+      expect(Math.abs(layout.timeRight - layout.contentRight)).toBeLessThanOrEqual(1);
+
+      const triedCard = cards.filter({
+        has: page.getByText(`${prefix} tried`, { exact: true }),
+      });
+      const triedContext = triedCard.locator('.find-recipes-grid-find-context');
+      const triedOpinion = triedContext.locator('.find-recipes-grid-opinion');
+      await expect(triedContext).toHaveText('Tried ~ Verdict: Favorite');
+      await expect(triedOpinion).toHaveCSS('color', 'rgb(117, 44, 98)');
+      await expect(triedCard.getByRole('link')).toHaveAccessibleName(/Verdict: Favorite/);
+
+      const withoutEnthusiasm = cards.filter({
+        hasText: `${prefix} without enthusiasm`,
+      });
+      await expect(withoutEnthusiasm.locator('.find-recipes-grid-find-context')).toHaveText('Try');
+      await expect(withoutEnthusiasm.locator('.find-recipes-grid-opinion')).toHaveCount(0);
+      await expect(withoutEnthusiasm.locator('.find-recipes-grid-find-publication')).toHaveCSS(
+        'transform',
+        'matrix(1, 0, 0, 1, 0, -6.5)',
+      );
+      const triedWithoutVerdict = cards.filter({
+        hasText: `${prefix} tried without verdict`,
+      });
+      await expect(triedWithoutVerdict.locator('.find-recipes-grid-find-context')).toHaveText(
+        'Tried',
+      );
+      await expect(triedWithoutVerdict.locator('.find-recipes-grid-opinion')).toHaveCount(0);
+
+      const zeroTimeCard = cards.filter({ hasText: `${prefix} tried zero time` });
+      await expect(zeroTimeCard.locator('.find-recipes-grid-find-context')).toHaveText(
+        'Tried ~ Verdict: Favorite',
+      );
+      await expect(zeroTimeCard.locator('.find-recipes-grid-find-time')).toHaveCount(0);
+
+      if (tab === 'search') {
+        await enthusiasmCard.screenshot({
+          path: testInfo.outputPath('find-search-grid-opinion-desktop.png'),
+        });
+      }
+
+      await page.setViewportSize({ width: 720, height: 844 });
+      await expect(enthusiasm).toHaveCSS('position', 'absolute');
+      await expect(enthusiasm).toHaveCSS('width', '1px');
+      await expect(enthusiasm).toHaveCSS('height', '1px');
+      await expect(enthusiasm).toHaveCSS('clip-path', 'inset(50%)');
+      await expect(opinionSeparator).toBeHidden();
+      await expect(enthusiasmState).toBeVisible();
+      await expect(enthusiasmTime).toBeVisible();
+      await expect(publicationLine).toBeVisible();
+      await expect(publicationLine).toHaveCSS('transform', 'matrix(1, 0, 0, 1, 0, -6.5)');
+      const mobilePublicationLayout = await publicationLine.evaluate((publication) => {
+        const lineBounds = publication.getBoundingClientRect();
+        const text = document.createRange();
+        text.selectNodeContents(publication);
+        const textBounds = text.getBoundingClientRect();
+        const metadata = publication.parentElement;
+        const title = publication.closest('a')?.querySelector('strong');
+        if (!metadata || !title) {
+          throw new Error('Find publication should have a metadata container and title.');
+        }
+        return {
+          metadataOverflow: getComputedStyle(metadata).overflow,
+          textClearance: textBounds.top - title.getBoundingClientRect().bottom,
+          textFitsLineBox:
+            textBounds.top >= lineBounds.top && textBounds.bottom <= lineBounds.bottom,
+        };
+      });
+      expect(mobilePublicationLayout.textClearance).toBeGreaterThanOrEqual(1);
+      expect(mobilePublicationLayout.textFitsLineBox).toBe(true);
+      expect(mobilePublicationLayout.metadataOverflow).toBe('visible');
+      await expect(context).toBeVisible();
+      await expect(enthusiasmCard.locator('a')).toHaveCSS('padding-bottom', '8px');
+
+      await page.setViewportSize({ width: 390, height: 844 });
+      await expect(publicationLine).toHaveCSS('transform', 'matrix(1, 0, 0, 1, 0, -6.5)');
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+      ).toBe(true);
+      if (tab === 'search') {
+        await enthusiasmCard.screenshot({
+          path: testInfo.outputPath('find-search-grid-opinion-mobile.png'),
+        });
+      }
+    }
+
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(`/publications/${publicationId}?view=grid`);
+    await page.setViewportSize({ width: 721, height: 900 });
+    const publicationCard = page
+      .locator('.find-recipes-grid li')
+      .filter({ hasText: `${prefix} with enthusiasm` });
+    const publicationState = publicationCard.locator('.find-recipes-grid-state');
+    const publicationSpecificOccasionCard = page
+      .locator('.find-recipes-grid li')
+      .filter({ hasText: `${prefix} specific occasion` });
+    const publicationSpecificOccasion = publicationSpecificOccasionCard.locator(
+      '.find-recipes-grid-opinion',
+    );
+    await expect(publicationSpecificOccasion).toHaveText('Enthusiasm: Specific occasion');
+    const publicationSpecificOccasionLayout = await publicationSpecificOccasion.evaluate(
+      (element) => ({
+        clientWidth: element.clientWidth,
+        maxWidth: getComputedStyle(element).maxWidth,
+        metadataWidth: element.parentElement?.getBoundingClientRect().width,
+        scrollWidth: element.scrollWidth,
+      }),
+    );
+    expect(
+      publicationSpecificOccasionLayout.scrollWidth <=
+        publicationSpecificOccasionLayout.clientWidth,
+      `Specific occasion should fit without ellipsis: ${JSON.stringify(publicationSpecificOccasionLayout)}`,
+    ).toBe(true);
+    await expect(publicationState).toHaveText('Try');
+    await expect(publicationState).toHaveCSS('font-style', 'italic');
+    await expect(publicationCard.locator('.find-recipes-grid-context')).toHaveText(
+      `Try ~ Enthusiasm: ${enthusiasmValue}`,
+    );
+    const publicationTime = publicationCard.locator('.publication-recipes-grid-time');
+    await expect(publicationTime).toHaveText('20 min');
+    const publicationTimeAlignment = await publicationTime.evaluate((element) => {
+      const link = element.closest('a');
+      if (!link) throw new Error('Total Time should be inside the recipe card link.');
+      const linkStyles = getComputedStyle(link);
+      return {
+        timeRight: element.getBoundingClientRect().right,
+        contentRight:
+          link.getBoundingClientRect().right - Number.parseFloat(linkStyles.paddingRight),
+      };
+    });
+    expect(
+      Math.abs(publicationTimeAlignment.timeRight - publicationTimeAlignment.contentRight),
+    ).toBeLessThanOrEqual(1);
+    await expect(publicationCard.locator('.find-recipes-grid-opinion')).toHaveText(
+      `Enthusiasm: ${enthusiasmValue}`,
+    );
+    await expect(publicationCard.locator('.find-recipes-grid-opinion')).toHaveCSS(
+      'color',
+      'rgb(44, 101, 61)',
+    );
+    await expect(publicationCard.getByRole('link')).toHaveAccessibleName(
+      new RegExp(`Enthusiasm: ${enthusiasmValue}`),
+    );
+    await publicationCard.screenshot({
+      path: testInfo.outputPath('publication-grid-enthusiasm-desktop.png'),
+    });
+    const publicationTriedCard = page.locator('.find-recipes-grid li').filter({
+      has: page.getByText(`${prefix} tried`, { exact: true }),
+    });
+    const publicationTriedState = publicationTriedCard.locator('.find-recipes-grid-state');
+    await expect(publicationTriedState).toHaveText('Tried');
+    await expect(publicationTriedState).toHaveCSS('font-style', 'normal');
+    const publicationTriedContext = publicationTriedCard.locator('.find-recipes-grid-context');
+    await expect(publicationTriedContext).toHaveText('Tried ~ Verdict: Favorite');
+    const publicationTriedOpinion = publicationTriedCard.locator('.find-recipes-grid-opinion');
+    await expect(publicationTriedOpinion).toHaveCSS('color', 'rgb(117, 44, 98)');
+    await expect(publicationTriedCard.locator('.publication-recipes-grid-time')).toHaveCount(0);
+    await expect(publicationTriedCard.getByRole('link')).toHaveAccessibleName(/Verdict: Favorite/);
+    await publicationTriedCard.screenshot({
+      path: testInfo.outputPath('publication-grid-verdict-desktop.png'),
+    });
+    const publicationTriedWithoutVerdict = page
+      .locator('.find-recipes-grid li')
+      .filter({ hasText: `${prefix} tried without verdict` });
+    await expect(publicationTriedWithoutVerdict.locator('.find-recipes-grid-context')).toHaveText(
+      'Tried',
+    );
+    await expect(publicationTriedWithoutVerdict.locator('.find-recipes-grid-opinion')).toHaveCount(
+      0,
+    );
+    await expect(
+      publicationTriedWithoutVerdict.locator('.publication-recipes-grid-time'),
+    ).toHaveCount(0);
+    const publicationZeroTimeCard = page
+      .locator('.find-recipes-grid li')
+      .filter({ hasText: `${prefix} tried zero time` });
+    await expect(publicationZeroTimeCard.locator('.find-recipes-grid-context')).toHaveText(
+      'Tried ~ Verdict: Favorite',
+    );
+    await expect(publicationZeroTimeCard.locator('.publication-recipes-grid-time')).toHaveCount(0);
+    const publicationWhenNeededCard = page
+      .locator('.find-recipes-grid li')
+      .filter({ hasText: `${prefix} when needed` });
+    await expect(publicationWhenNeededCard.locator('.find-recipes-grid-context')).toHaveText(
+      'When needed',
+    );
+    await expect(publicationWhenNeededCard.locator('.publication-recipes-grid-time')).toHaveCount(
+      0,
+    );
+    await expect(
+      publicationSpecificOccasionCard.locator('.publication-recipes-grid-time'),
+    ).toHaveCount(0);
+    const publicationOpinionSeparator = publicationSpecificOccasionCard.locator(
+      '.publication-recipes-grid-context > span[aria-hidden="true"]',
+    );
+    const publicationTriedSeparator = publicationTriedCard.locator(
+      '.publication-recipes-grid-context > span[aria-hidden="true"]',
+    );
+    await page.setViewportSize({ width: 720, height: 844 });
+    await expect(publicationOpinionSeparator).toBeHidden();
+    await expect(publicationSpecificOccasion).toHaveCSS('position', 'absolute');
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    ).toBe(true);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(publicationState).toHaveText('Try');
+    await expect(publicationState).toHaveCSS('font-style', 'italic');
+    await expect(publicationSpecificOccasion).toHaveCSS('position', 'absolute');
+    await expect(publicationTriedOpinion).toHaveCSS('position', 'absolute');
+    await expect(publicationOpinionSeparator).toHaveCount(1);
+    await expect(publicationOpinionSeparator).toBeHidden();
+    await expect(publicationTriedSeparator).toHaveCount(1);
+    await expect(publicationTriedSeparator).toBeHidden();
+    await publicationCard.screenshot({
+      path: testInfo.outputPath('publication-grid-enthusiasm-mobile.png'),
+    });
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    ).toBe(true);
+
+    await page.goto('/recipes/find?view=details&sort=name&direction=asc');
+    const triedRow = page.getByRole('row').filter({
+      has: page.getByText(`${prefix} tried`, { exact: true }),
+    });
+    const verdictOpinion = triedRow.locator('td[data-explorer-column="opinion"]');
+    await expect(verdictOpinion).toHaveText('Favorite');
+    await expect(verdictOpinion).toHaveCSS('color', 'rgb(117, 44, 98)');
+    const reasonRow = page.getByRole('row').filter({ hasText: `${prefix} will not try` });
+    const reasonOpinion = reasonRow.locator('td[data-explorer-column="opinion"]');
+    await expect(reasonOpinion).toHaveText('Too spicy for this household');
+    await expect(reasonOpinion).not.toHaveAttribute('style', /color/);
+
+    await page.goto(`/publications/${publicationId}?view=details&sort=name&direction=asc`);
+    const publicationTriedRow = page.getByRole('row').filter({
+      has: page.getByText(`${prefix} tried`, { exact: true }),
+    });
+    const publicationVerdict = publicationTriedRow.locator('td[data-explorer-column="opinion"]');
+    await expect(publicationVerdict).toHaveText('Favorite');
+    await expect(publicationVerdict).toHaveCSS('color', 'rgb(117, 44, 98)');
+  } finally {
+    await deleteTestUser(request, user);
+  }
+});
+
 test('Find Recipes searches indexed sources and isolates accounts @e2e', async ({
   page,
   request,
@@ -3294,9 +4019,12 @@ test('Find Recipes searches indexed sources and isolates accounts @e2e', async (
     await expect(page.locator('.recipe-explorer-simple-list img')).toHaveCount(0);
     await page.getByRole('button', { name: 'Switch to Grid view' }).click();
     await expect(page.locator('.find-recipes-grid')).toBeVisible();
-    await expect(page.locator('.find-recipes-grid-metadata')).toHaveText(
-      'Search Source Magazine ~ Want to try ~ 20 min',
+    const findGridMetadata = page.locator('.find-recipes-grid-metadata').first();
+    await expect(findGridMetadata.locator('.find-recipes-grid-find-publication')).toHaveText(
+      'Search Source Magazine',
     );
+    await expect(findGridMetadata.locator('.find-recipes-grid-context')).toHaveText('Try');
+    await expect(findGridMetadata.locator('.find-recipes-grid-find-time')).toHaveText('20 min');
     await page.reload();
     await expect(page.getByText('1 recipe found')).toBeVisible();
     await expect(page.locator('.find-recipes-grid')).toBeVisible();
@@ -3434,9 +4162,12 @@ test('Find Recipes searches indexed sources and isolates accounts @e2e', async (
       .locator('.find-recipes-grid li')
       .evaluateAll((cards) => cards.map((card) => Math.round(card.getBoundingClientRect().height)));
     expect(new Set(gridCardHeights).size).toBeGreaterThan(1);
-    await expect(noTimeGridCard.locator('.find-recipes-grid-metadata')).toHaveText(
-      'Search Source Magazine ~ Tried',
+    const noTimeMetadata = noTimeGridCard.locator('.find-recipes-grid-metadata');
+    await expect(noTimeMetadata.locator('.find-recipes-grid-find-publication')).toHaveText(
+      'Search Source Magazine',
     );
+    await expect(noTimeMetadata.locator('.find-recipes-grid-context')).toHaveText('Tried');
+    await expect(noTimeMetadata.locator('.find-recipes-grid-find-time')).toHaveCount(0);
     const noImageTitleHeight = await noTimeGridCard
       .locator('strong')
       .evaluate((title) => title.getBoundingClientRect().height);

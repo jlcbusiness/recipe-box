@@ -5,6 +5,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import sharp from 'sharp';
 import { MAX_RECIPE_PHOTOS } from '../../src/lib/media/rules';
+import type { RecipeState } from '../../src/lib/recipes/data';
 import { createTestUser, deleteTestUser, getLocalSupabaseConfig } from '../support/local-supabase';
 
 declare global {
@@ -120,6 +121,7 @@ async function createRecipe(
     content_markdown: string;
     plain_text: string;
   }[] = [],
+  state: RecipeState = 'want_to_try',
 ) {
   const response = await request.post(`${apiUrl}/rest/v1/rpc/save_recipe`, {
     headers,
@@ -128,7 +130,7 @@ async function createRecipe(
       p_expected_version: null,
       p_name: name,
       p_food_type_id: null,
-      p_state: 'want_to_try',
+      p_state: state,
       p_verdict_id: null,
       p_enthusiasm_id: null,
       p_occasion_details: null,
@@ -168,6 +170,32 @@ async function createImageBuffer(width = 32, height = 24) {
   })
     .png()
     .toBuffer();
+}
+
+async function uploadRecipePhoto(
+  page: import('@playwright/test').Page,
+  recipeId: string,
+  filename: string,
+  buffer: Buffer,
+  cropToSquare = false,
+) {
+  await page.goto(`/recipes/${recipeId}/edit`);
+  await page.getByRole('button', { name: 'Manage recipe photos' }).click();
+  const photoDialog = page.getByRole('dialog', { name: 'Manage recipe photos' });
+  await photoDialog.getByLabel('Upload from device').setInputFiles({
+    name: filename,
+    mimeType: 'image/png',
+    buffer,
+  });
+  await expect(photoDialog.locator('.recipe-photo-grid-item')).toHaveCount(1);
+  if (cropToSquare) {
+    await photoDialog.getByRole('button', { name: 'Adjust framing for photo 1' }).click();
+    await page.getByRole('combobox', { name: 'Aspect ratio' }).click();
+    await page.getByRole('option', { name: 'Square' }).click();
+    await page.getByRole('button', { name: 'Apply' }).click();
+    await expect(page.getByRole('dialog', { name: 'Adjust image framing' })).toHaveCount(0);
+  }
+  await photoDialog.getByRole('button', { name: 'Done', exact: true }).click();
 }
 
 async function createReadyRecipePhoto(
@@ -1089,6 +1117,322 @@ test('recipe photo framing supports keyboard access and save recovery @e2e @a11y
     await page.keyboard.press('Escape');
     await expect(imageViewer).toHaveJSProperty('open', false);
     await expect(page.locator('.recipe-photo-feature-image-trigger')).toBeFocused();
+  } finally {
+    await deleteTestUser(request, user);
+  }
+});
+
+test('Will not try Grid photos fade without covering transparent contain margins @e2e', async ({
+  page,
+  request,
+}) => {
+  const user = await createTestUser(request);
+  const { apiUrl, anonKey } = await getLocalSupabaseConfig();
+  const headers = ownerHeaders(anonKey, user.accessToken);
+  const prefix = `Grid photo treatment ${randomUUID()}`;
+  const recipes = {
+    portrait: { name: `${prefix} portrait`, id: '' },
+    landscape: { name: `${prefix} landscape`, id: '' },
+    cropped: { name: `${prefix} cropped`, id: '' },
+    noPhoto: { name: `${prefix} no photo`, id: '' },
+    tried: { name: `${prefix} tried`, id: '' },
+  };
+
+  try {
+    recipes.portrait.id = await createRecipe(
+      request,
+      apiUrl,
+      headers,
+      recipes.portrait.name,
+      [],
+      'will_not_try',
+    );
+    recipes.landscape.id = await createRecipe(
+      request,
+      apiUrl,
+      headers,
+      recipes.landscape.name,
+      [],
+      'will_not_try',
+    );
+    recipes.cropped.id = await createRecipe(
+      request,
+      apiUrl,
+      headers,
+      recipes.cropped.name,
+      [],
+      'will_not_try',
+    );
+    recipes.noPhoto.id = await createRecipe(
+      request,
+      apiUrl,
+      headers,
+      recipes.noPhoto.name,
+      [],
+      'will_not_try',
+    );
+    recipes.tried.id = await createRecipe(
+      request,
+      apiUrl,
+      headers,
+      recipes.tried.name,
+      [],
+      'tried',
+    );
+
+    await signIn(page, user.email, user.password);
+    await uploadRecipePhoto(
+      page,
+      recipes.portrait.id,
+      'portrait.png',
+      await createImageBuffer(120, 160),
+    );
+    await uploadRecipePhoto(
+      page,
+      recipes.landscape.id,
+      'landscape.png',
+      await createImageBuffer(320, 240),
+    );
+    await uploadRecipePhoto(
+      page,
+      recipes.cropped.id,
+      'cropped.png',
+      await createImageBuffer(320, 240),
+      true,
+    );
+    await uploadRecipePhoto(page, recipes.tried.id, 'tried.png', await createImageBuffer(320, 240));
+
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/recipes/find?tab=search&view=grid');
+    await expect(page.locator('.find-recipes-grid li').first()).toHaveAttribute(
+      'data-stripe-cell',
+      /^(odd|even)$/,
+    );
+    const cardFor = (recipeId: string) =>
+      page.locator(`.find-recipes-grid a[href="/recipes/${recipeId}"]`);
+    const portraitCard = cardFor(recipes.portrait.id);
+    const landscapeCard = cardFor(recipes.landscape.id);
+    const croppedCard = cardFor(recipes.cropped.id);
+    const noPhotoCard = cardFor(recipes.noPhoto.id);
+    const triedCard = cardFor(recipes.tried.id);
+
+    for (const recipe of [recipes.portrait, recipes.landscape, recipes.cropped]) {
+      const card = cardFor(recipe.id);
+      await expect(card).toHaveAttribute('href', `/recipes/${recipe.id}`);
+      await expect(card.locator('.find-recipes-grid-context')).toContainText('Will not try');
+      await expect(card.locator('.framed-media-image')).toHaveAttribute(
+        'alt',
+        `Photo of ${recipe.name}`,
+      );
+      await expect(card.locator('.find-recipes-will-not-try-mark')).toHaveAttribute(
+        'aria-hidden',
+        'true',
+      );
+      await expect(
+        card.locator('.find-recipes-will-not-try-mark .recipe-will-not-try-pot'),
+      ).toHaveCount(1);
+      await expect(
+        card.locator('.find-recipes-will-not-try-mark .recipe-will-not-try-pot'),
+      ).toHaveAttribute('fill', 'white');
+      const whiteUnderlay = card.locator('.recipe-will-not-try-white-underlay');
+      await expect(whiteUnderlay).toHaveCount(1);
+      await expect(whiteUnderlay).toHaveAttribute('fill', 'white');
+      await expect(whiteUnderlay).toHaveAttribute('stroke', 'white');
+      await expect(whiteUnderlay).toHaveAttribute('stroke-width', '4');
+      await expect(whiteUnderlay).toHaveCSS('stroke', 'rgb(255, 255, 255)');
+      await expect(
+        card.locator('.find-recipes-will-not-try-mark .recipe-made-unavailable-x'),
+      ).toHaveText('✘');
+      const whiteOverlay = card.locator('.find-recipes-card-image-white-overlay');
+      await expect(whiteOverlay).toHaveCount(1);
+      await expect(whiteOverlay).toHaveAttribute('aria-hidden', 'true');
+      await expect(whiteOverlay).toHaveCSS('background-color', 'rgba(255, 255, 255, 0.45)');
+      await expect(whiteOverlay).toHaveCSS('pointer-events', 'none');
+      await expect(card.locator('.find-recipes-will-not-try-mark')).toHaveCSS(
+        'pointer-events',
+        'none',
+      );
+      await expect(card.locator('.find-recipes-will-not-try-mark')).toHaveCSS('opacity', '1');
+      await expect(card.locator('.find-recipes-card-image')).toHaveCSS('opacity', '0.55');
+      await expect(card.locator('.find-recipes-card-image')).toHaveCSS('filter', 'none');
+      await expect(card.locator('.find-recipes-card-image-filter-definitions')).toHaveCount(0);
+    }
+
+    await expect(noPhotoCard.locator('.find-recipes-card-image-slot')).toHaveCount(0);
+    await expect(noPhotoCard.locator('.find-recipes-will-not-try-mark')).toHaveCount(0);
+    await expect(triedCard.locator('.framed-media-image')).toHaveAttribute(
+      'alt',
+      `Photo of ${recipes.tried.name}`,
+    );
+    await expect(triedCard.locator('.find-recipes-will-not-try-mark')).toHaveCount(0);
+    await expect(triedCard.locator('.find-recipes-card-image')).toHaveCSS('opacity', '1');
+    await expect(triedCard.locator('.find-recipes-card-image')).toHaveCSS('filter', 'none');
+    await expect(triedCard.locator('.find-recipes-card-image-white-overlay')).toHaveCount(0);
+
+    const cropResponse = await request.get(
+      `${apiUrl}/rest/v1/media_assets?select=crop,full_path,source_full_path&recipe_id=eq.${recipes.cropped.id}&status=eq.ready`,
+      { headers },
+    );
+    expect(cropResponse.ok(), 'Could not load the saved recipe photo crop.').toBeTruthy();
+    const cropRows = (await cropResponse.json()) as {
+      crop: unknown;
+      full_path: string;
+      source_full_path: string;
+    }[];
+    expect(cropRows).toHaveLength(1);
+    expect(cropRows[0].crop).not.toBeNull();
+    expect(cropRows[0].full_path).toMatch(/\/framing\/.+\/full\.webp$/);
+    expect(cropRows[0].full_path).not.toBe(cropRows[0].source_full_path);
+
+    const sampleRgb = async (buffer: Buffer) => {
+      const { data, info } = await sharp(buffer).removeAlpha().raw().toBuffer({
+        resolveWithObject: true,
+      });
+      const offset =
+        (Math.floor(info.height * 0.1) * info.width + Math.floor(info.width * 0.1)) * info.channels;
+      return [...data.subarray(offset, offset + 3)];
+    };
+    const originalRgb = await sampleRgb(
+      await triedCard.locator('.find-recipes-card-image-fade').screenshot(),
+    );
+    const backgroundColors = new Set<string>();
+    for (const card of [portraitCard, landscapeCard, croppedCard]) {
+      const parent = card.locator('xpath=..');
+      const background = await parent.evaluate((element) => {
+        const color = getComputedStyle(element).backgroundColor;
+        const context = document.createElement('canvas').getContext('2d');
+        if (!context) {
+          throw new Error('Could not create a canvas to inspect the card background.');
+        }
+        context.fillStyle = color;
+        context.fillRect(0, 0, 1, 1);
+        return {
+          color,
+          rgb: Array.from(context.getImageData(0, 0, 1, 1).data).slice(0, 3),
+        };
+      });
+      backgroundColors.add(background.color);
+      const expectedRgb = originalRgb.map((channel, index) =>
+        Math.round(255 * 0.45 + (channel * 0.55 + (background.rgb[index] ?? 0) * 0.45) * 0.55),
+      );
+      const blendedRgb = await sampleRgb(
+        await card.locator('.find-recipes-card-image-fade').screenshot(),
+      );
+      expect(
+        blendedRgb.every((channel, index) => Math.abs(channel - (expectedRgb[index] ?? 0)) <= 3),
+        JSON.stringify({ blendedRgb, expectedRgb, background: background.color }),
+      ).toBe(true);
+    }
+    expect(backgroundColors.size).toBe(2);
+
+    const marginCardCandidates = [portraitCard, landscapeCard, croppedCard];
+    let tintedMarginCard: (typeof marginCardCandidates)[number] | undefined;
+    for (const candidate of marginCardCandidates) {
+      if ((await candidate.locator('xpath=..').getAttribute('data-stripe-cell')) === 'odd') {
+        tintedMarginCard = candidate;
+        break;
+      }
+    }
+    expect(tintedMarginCard).toBeDefined();
+    if (!tintedMarginCard) {
+      throw new Error('Expected a tinted Will not try card to test its photo margins.');
+    }
+    await tintedMarginCard.scrollIntoViewIfNeeded();
+    const [marginSlotBox, marginCardBox] = await Promise.all([
+      tintedMarginCard.locator('.find-recipes-card-image-slot').boundingBox(),
+      tintedMarginCard.locator('xpath=..').boundingBox(),
+    ]);
+    expect(marginSlotBox).not.toBeNull();
+    expect(marginCardBox).not.toBeNull();
+    if (!marginSlotBox || !marginCardBox) {
+      throw new Error('Expected photo and card bounds for the transparent-margin check.');
+    }
+    const pageScreenshot = await page.screenshot();
+    const { data: pagePixels, info: pagePixelInfo } = await sharp(pageScreenshot)
+      .removeAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    const viewport = await page.evaluate(() => ({
+      width: window.innerWidth,
+      height: window.innerHeight,
+    }));
+    const screenshotScaleX = pagePixelInfo.width / viewport.width;
+    const screenshotScaleY = pagePixelInfo.height / viewport.height;
+    const readPagePixel = (x: number, y: number) => {
+      const pixelX = Math.floor(x * screenshotScaleX);
+      const pixelY = Math.floor(y * screenshotScaleY);
+      const offset = (pixelY * pagePixelInfo.width + pixelX) * pagePixelInfo.channels;
+      return [...pagePixels.subarray(offset, offset + 3)];
+    };
+    const containMarginPixel = readPagePixel(
+      marginSlotBox.x + 2,
+      marginSlotBox.y + marginSlotBox.height / 2,
+    );
+    const cardSurfacePixel = readPagePixel(marginCardBox.x + 4, marginCardBox.y + 4);
+    expect(containMarginPixel).toEqual(cardSurfacePixel);
+
+    for (const viewport of [
+      { width: 1280, height: 900 },
+      { width: 390, height: 844 },
+    ]) {
+      await page.setViewportSize(viewport);
+      for (const card of [portraitCard, landscapeCard, croppedCard]) {
+        const [slotBox, frameBox, markerBox, whiteOverlayBox] = await Promise.all([
+          card.locator('.find-recipes-card-image-slot').boundingBox(),
+          card.locator('.find-recipes-card-image-frame').boundingBox(),
+          card.locator('.find-recipes-will-not-try-mark').boundingBox(),
+          card.locator('.find-recipes-card-image-white-overlay').boundingBox(),
+        ]);
+        expect([slotBox, frameBox, markerBox, whiteOverlayBox].every(Boolean)).toBe(true);
+        if (!slotBox || !frameBox || !markerBox || !whiteOverlayBox) {
+          throw new Error('Expected photo treatment bounds in the Grid card.');
+        }
+        await expect(card.locator('.find-recipes-card-image')).toHaveCSS('opacity', '0.55');
+        await expect(card.locator('.find-recipes-will-not-try-mark')).toHaveCSS('opacity', '1');
+        expect(whiteOverlayBox.x).toBeCloseTo(frameBox.x);
+        expect(whiteOverlayBox.y).toBeCloseTo(frameBox.y);
+        expect(whiteOverlayBox.width).toBeCloseTo(frameBox.width);
+        expect(whiteOverlayBox.height).toBeCloseTo(frameBox.height);
+        expect(slotBox.width > frameBox.width + 1 || slotBox.height > frameBox.height + 1).toBe(
+          true,
+        );
+        expect(markerBox.x).toBeGreaterThanOrEqual(frameBox.x);
+        expect(markerBox.y).toBeGreaterThanOrEqual(frameBox.y);
+        expect(markerBox.x + markerBox.width).toBeLessThanOrEqual(frameBox.x + frameBox.width);
+        expect(markerBox.y + markerBox.height).toBeLessThanOrEqual(frameBox.y + frameBox.height);
+      }
+      await expect
+        .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
+        .toBe(true);
+    }
+
+    await portraitCard.click();
+    await expect(page).toHaveURL(new RegExp(`/recipes/${recipes.portrait.id}$`));
+    const unavailableMadeAction = page.locator(
+      '.recipe-made-action-trigger[data-state="will-not-try"]',
+    );
+    await expect(unavailableMadeAction).toBeDisabled();
+    await expect(unavailableMadeAction.locator('.recipe-will-not-try-icon')).toHaveAttribute(
+      'aria-hidden',
+      'true',
+    );
+    await expect(unavailableMadeAction.locator('.recipe-will-not-try-pot')).not.toHaveAttribute(
+      'fill',
+      'white',
+    );
+    await expect(unavailableMadeAction.locator('.recipe-will-not-try-white-underlay')).toHaveCount(
+      0,
+    );
+    await expect(unavailableMadeAction.locator('.recipe-made-unavailable-x')).toHaveText('✘');
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      const iconBounds = await unavailableMadeAction
+        .locator('.recipe-will-not-try-icon')
+        .boundingBox();
+      expect(iconBounds?.width).toBe(36);
+      expect(iconBounds?.height).toBe(36);
+    }
+    await expect(page.getByRole('heading', { name: recipes.portrait.name })).toBeVisible();
   } finally {
     await deleteTestUser(request, user);
   }

@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowDownAZ, ChevronRight, GripVertical, Merge, Trash2, X } from 'lucide-react';
+import { ArrowDownAZ, Check, ChevronRight, GripVertical, Merge, Trash2, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import {
   type FormEvent,
@@ -11,7 +11,14 @@ import {
   useState,
   useTransition,
 } from 'react';
-import type { PicklistCategory } from '../../lib/recipes/data';
+import type { PicklistCategory, RecipePicklistValue } from '../../lib/recipes/data';
+import type { OpinionColorKey } from '../../lib/recipes/opinion-colors';
+import {
+  getOpinionColor,
+  getOpinionColorLabel,
+  type OpinionColorChoice,
+  opinionColorOptions,
+} from '../../lib/recipes/opinion-colors';
 import { manageRecipePicklist } from '../actions/recipe-picklists';
 import { Picklist } from '../picklist';
 import { useReorderDrag } from '../recipes/use-reorder-drag';
@@ -30,14 +37,16 @@ const categories: { id: PicklistCategory; label: string }[] = [
   { id: 'preparation', label: 'Preparation' },
 ];
 
-type ManagedValue = {
-  id: string;
-  category: PicklistCategory;
-  value: string;
-  display_value: string;
-  sort_order: number;
-  is_protected: boolean;
-};
+type ManagedValue = Pick<
+  RecipePicklistValue,
+  | 'id'
+  | 'category'
+  | 'value'
+  | 'display_value'
+  | 'sort_order'
+  | 'is_protected'
+  | 'opinion_color_key'
+>;
 
 type ReferenceCount = { recipes: number; measurements: number };
 type ManagerMode = 'merge' | 'delete';
@@ -59,6 +68,8 @@ export function RecipePicklistManager({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [mode, setMode] = useState<ManagerMode>('merge');
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [openColorId, setOpenColorId] = useState<string | null>(null);
+  const [pendingColorFocusId, setPendingColorFocusId] = useState<string | null>(null);
   const [editValue, setEditValue] = useState('');
   const [addValue, setAddValue] = useState('');
   const [mergeCounterpartId, setMergeCounterpartId] = useState('');
@@ -69,6 +80,13 @@ export function RecipePicklistManager({
     top: number | null;
     bottom: number | null;
     left: number;
+    maxHeight: number;
+  } | null>(null);
+  const [colorPalettePosition, setColorPalettePosition] = useState<{
+    top: number | null;
+    bottom: number | null;
+    left: number;
+    maxWidth: number;
     maxHeight: number;
   } | null>(null);
   const [status, setStatus] = useState('');
@@ -89,9 +107,11 @@ export function RecipePicklistManager({
   } | null>(null);
   const autoScrollFrameRef = useRef<number | null>(null);
   const paneRef = useRef<HTMLElement>(null);
+  const colorPaletteRef = useRef<HTMLFieldSetElement>(null);
   const pendingDrop = useRef<{ sourceId: string; rowTops: Map<string, number> } | null>(null);
   const editHistoryEntry = useRef(false);
   const rowButtons = useRef(new Map<string, HTMLButtonElement>());
+  const colorButtons = useRef(new Map<string, HTMLButtonElement>());
   const reorderDrag = useReorderDrag();
 
   useEffect(() => {
@@ -151,6 +171,12 @@ export function RecipePicklistManager({
   }, [editingId]);
 
   useEffect(() => {
+    if (isPending || !pendingColorFocusId) return;
+    colorButtons.current.get(pendingColorFocusId)?.focus();
+    setPendingColorFocusId(null);
+  }, [isPending, pendingColorFocusId]);
+
+  useEffect(() => {
     if (!editingId) return;
     function cancelRenameOnBack() {
       editHistoryEntry.current = false;
@@ -188,6 +214,100 @@ export function RecipePicklistManager({
     document.addEventListener('pointerdown', closeOnOutsidePointer);
     return () => document.removeEventListener('pointerdown', closeOnOutsidePointer);
   }, [closePane, selectedId]);
+
+  useEffect(() => {
+    if (!openColorId) return;
+    const activeColorId = openColorId;
+
+    function closeOnOutsidePointer(event: PointerEvent) {
+      const target = event.target;
+      if (!(target instanceof Node)) return;
+      if (
+        colorPaletteRef.current?.contains(target) ||
+        colorButtons.current.get(activeColorId)?.contains(target)
+      ) {
+        return;
+      }
+      setOpenColorId(null);
+    }
+
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      setOpenColorId(null);
+      requestAnimationFrame(() => colorButtons.current.get(activeColorId)?.focus());
+    }
+
+    document.addEventListener('pointerdown', closeOnOutsidePointer);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('pointerdown', closeOnOutsidePointer);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [openColorId]);
+
+  useLayoutEffect(() => {
+    if (!openColorId) {
+      setColorPalettePosition(null);
+      return;
+    }
+    const palette = colorPaletteRef.current;
+    const trigger = colorButtons.current.get(openColorId);
+    if (!palette || !trigger) return;
+    const activePalette = palette;
+    const activeTrigger = trigger;
+
+    function updateColorPalettePosition() {
+      const viewport = window.visualViewport;
+      const viewportTop = viewport?.offsetTop ?? 0;
+      const viewportLeft = viewport?.offsetLeft ?? 0;
+      const viewportWidth = viewport?.width ?? window.innerWidth;
+      const viewportBottom = viewportTop + (viewport?.height ?? window.innerHeight);
+      const triggerBounds = activeTrigger.getBoundingClientRect();
+      const paletteBounds = activePalette.getBoundingClientRect();
+      const gap = 4;
+      const inset = 8;
+      const maxWidth = Math.max(0, viewportWidth - inset * 2);
+      const paletteWidth = Math.min(paletteBounds.width, maxWidth);
+      const spaceAbove = Math.max(0, triggerBounds.top - viewportTop - gap - inset);
+      const spaceBelow = Math.max(0, viewportBottom - triggerBounds.bottom - gap - inset);
+      const placeBelow =
+        spaceBelow >= paletteBounds.height ||
+        (spaceAbove < paletteBounds.height && spaceBelow >= spaceAbove);
+      const availableHeight = placeBelow ? spaceBelow : spaceAbove;
+      const top = placeBelow ? triggerBounds.bottom + gap : null;
+      const bottom = placeBelow ? null : viewportBottom - triggerBounds.top + gap;
+      const left = Math.max(
+        viewportLeft + inset,
+        Math.min(
+          triggerBounds.right - paletteWidth,
+          viewportLeft + viewportWidth - paletteWidth - inset,
+        ),
+      );
+
+      setColorPalettePosition((current) =>
+        current?.top === top &&
+        current.bottom === bottom &&
+        current.left === left &&
+        current.maxWidth === maxWidth &&
+        current.maxHeight === availableHeight
+          ? current
+          : { top, bottom, left, maxWidth, maxHeight: availableHeight },
+      );
+    }
+
+    updateColorPalettePosition();
+    window.addEventListener('resize', updateColorPalettePosition);
+    window.addEventListener('scroll', updateColorPalettePosition, true);
+    window.visualViewport?.addEventListener('resize', updateColorPalettePosition);
+    window.visualViewport?.addEventListener('scroll', updateColorPalettePosition);
+    return () => {
+      window.removeEventListener('resize', updateColorPalettePosition);
+      window.removeEventListener('scroll', updateColorPalettePosition, true);
+      window.visualViewport?.removeEventListener('resize', updateColorPalettePosition);
+      window.visualViewport?.removeEventListener('scroll', updateColorPalettePosition);
+    };
+  }, [openColorId]);
 
   useLayoutEffect(() => {
     if (!selectedId) return;
@@ -380,6 +500,27 @@ export function RecipePicklistManager({
     );
   }
 
+  function saveOpinionColor(value: ManagedValue, color: OpinionColorChoice) {
+    const colorKey: OpinionColorKey | null = color === 'none' ? null : color;
+    submitMutation(
+      'color',
+      [
+        { name: 'value_id', value: value.id },
+        { name: 'value', value: color },
+      ],
+      `${categoryLabel} color updated.`,
+      () => {
+        setValues((current) =>
+          current.map((item) =>
+            item.id === value.id ? { ...item, opinion_color_key: colorKey } : item,
+          ),
+        );
+        setOpenColorId(null);
+        setPendingColorFocusId(value.id);
+      },
+    );
+  }
+
   function saveOrder(
     orderedRows: ManagedValue[],
     movedId: string,
@@ -563,7 +704,9 @@ export function RecipePicklistManager({
 
     return (
       <li
-        className={styles.row}
+        className={`${styles.row} ${
+          category === 'verdict' || category === 'enthusiasm' ? styles.rowWithColor : ''
+        }`}
         data-picklist-row={value.id}
         data-reorder-state={reorderState}
         key={value.id}
@@ -616,7 +759,11 @@ export function RecipePicklistManager({
             {value.is_protected && <span className={styles.protected}>Protected</span>}
           </button>
         )}
-        <div className={styles.rowActions}>
+        <div
+          className={`${styles.rowActions} ${
+            category === 'verdict' || category === 'enthusiasm' ? styles.rowActionsWithColor : ''
+          }`}
+        >
           {editingId === value.id ? (
             <button
               aria-label={`Cancel rename ${value.display_value}`}
@@ -629,6 +776,93 @@ export function RecipePicklistManager({
             </button>
           ) : (
             <>
+              <button
+                aria-label={`Merge ${value.display_value}`}
+                className={styles.iconButton}
+                disabled={isPending || value.is_protected}
+                title="Merge with another value"
+                type="button"
+                onClick={() => openPane(value, 'merge')}
+              >
+                <Merge aria-hidden="true" size={18} />
+              </button>
+              {(category === 'verdict' || category === 'enthusiasm') && (
+                <div className={styles.colorControl}>
+                  <button
+                    aria-controls={`opinion-colors-${value.id}`}
+                    aria-expanded={openColorId === value.id}
+                    aria-label={`Color for ${value.display_value}: ${getOpinionColorLabel(value.opinion_color_key)}`}
+                    className={styles.colorTrigger}
+                    disabled={isPending}
+                    ref={(element) => {
+                      if (element) colorButtons.current.set(value.id, element);
+                      else colorButtons.current.delete(value.id);
+                    }}
+                    title={`Color: ${getOpinionColorLabel(value.opinion_color_key)}`}
+                    type="button"
+                    onClick={() =>
+                      setOpenColorId((current) => (current === value.id ? null : value.id))
+                    }
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={styles.colorSwatch}
+                      data-none={value.opinion_color_key === null}
+                      style={{
+                        backgroundColor: getOpinionColor(value.opinion_color_key),
+                      }}
+                    />
+                  </button>
+                  {openColorId === value.id && (
+                    <fieldset
+                      aria-label={`${value.display_value} color choices`}
+                      className={styles.colorPalette}
+                      id={`opinion-colors-${value.id}`}
+                      ref={colorPaletteRef}
+                      style={{
+                        bottom: colorPalettePosition?.bottom ?? undefined,
+                        left: colorPalettePosition?.left ?? 0,
+                        maxHeight: colorPalettePosition?.maxHeight,
+                        maxWidth: colorPalettePosition?.maxWidth,
+                        top: colorPalettePosition?.top ?? undefined,
+                        visibility: colorPalettePosition ? 'visible' : 'hidden',
+                      }}
+                    >
+                      <div className={styles.colorGrid} data-opinion-color-grid>
+                        {opinionColorOptions.map((option) => {
+                          const isSelected =
+                            (option.value === 'none' && value.opinion_color_key === null) ||
+                            option.value === value.opinion_color_key;
+                          return (
+                            <button
+                              aria-label={`Set ${value.display_value} color to ${option.label}`}
+                              aria-pressed={isSelected}
+                              className={styles.colorOption}
+                              data-none={option.value === 'none'}
+                              disabled={isPending}
+                              key={option.value}
+                              style={{
+                                backgroundColor: option.color ?? undefined,
+                              }}
+                              title={option.label}
+                              type="button"
+                              onClick={() => saveOpinionColor(value, option.value)}
+                            >
+                              {option.value === 'none' ? (
+                                <span className={styles.noneLabel}>None</span>
+                              ) : (
+                                <span aria-hidden="true" className={styles.colorOptionIcon}>
+                                  {isSelected && <Check size={18} />}
+                                </span>
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </fieldset>
+                  )}
+                </div>
+              )}
               <button
                 aria-disabled={isPending || Boolean(selectedId) || Boolean(editingId)}
                 aria-label={`Reorder ${value.display_value}`}
@@ -685,16 +919,6 @@ export function RecipePicklistManager({
                 }}
               >
                 <GripVertical aria-hidden="true" size={18} />
-              </button>
-              <button
-                aria-label={`Merge ${value.display_value}`}
-                className={styles.iconButton}
-                disabled={isPending || value.is_protected}
-                title="Merge with another value"
-                type="button"
-                onClick={() => openPane(value, 'merge')}
-              >
-                <Merge aria-hidden="true" size={18} />
               </button>
               <button
                 aria-label={`Delete ${value.display_value}`}
@@ -949,6 +1173,7 @@ export function RecipePicklistManager({
                 }}
                 onChange={(event) => {
                   setCategory(event.target.value as PicklistCategory);
+                  setOpenColorId(null);
                   setSelectedId(null);
                   cancelRename();
                   setStatus('');

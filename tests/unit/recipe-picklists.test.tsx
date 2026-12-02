@@ -31,6 +31,61 @@ describe('recipe picklist action', () => {
     expect(createClient).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['food_type', 'rose'],
+    ['verdict', 'not-a-color'],
+  ])(
+    'rejects color updates for %s with choice %s before creating a client',
+    async (category, value) => {
+      const formData = new FormData();
+      formData.set('action', 'color');
+      formData.set('category', category);
+      formData.set('revision', '1');
+      formData.set('value_id', '11111111-1111-4111-8111-111111111111');
+      formData.set('value', value);
+
+      await expect(manageRecipePicklist({}, formData)).resolves.toEqual({
+        status: 'error',
+        message: 'Choose a valid picklist change.',
+      });
+      expect(createClient).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(['verdict', 'enthusiasm'])(
+    'sends a valid %s color choice through the revision-checked RPC',
+    async (category) => {
+      const rpc = vi.fn().mockResolvedValue({ data: 4, error: null });
+      const getUser = vi
+        .fn()
+        .mockResolvedValue({ data: { user: { id: 'account-id' } }, error: null });
+      createClient.mockResolvedValue({ auth: { getUser }, rpc });
+      const formData = new FormData();
+      formData.set('action', 'color');
+      formData.set('category', category);
+      formData.set('revision', '3');
+      formData.set('value_id', '11111111-1111-4111-8111-111111111111');
+      formData.set('value', 'teal');
+
+      await expect(manageRecipePicklist({}, formData)).resolves.toEqual({
+        status: 'saved',
+        message: 'Recipe picklist updated.',
+      });
+      expect(rpc).toHaveBeenCalledWith('manage_recipe_picklist', {
+        p_action: 'color',
+        p_category: category,
+        p_expected_revision: 3,
+        p_value_id: '11111111-1111-4111-8111-111111111111',
+        p_value: 'teal',
+        p_ordered_ids: [],
+        p_source_ids: [],
+        p_target_id: null,
+        p_replacement_id: null,
+        p_clear_optional: false,
+      });
+    },
+  );
+
   it('authenticates and forwards the submitted operation to the owner-scoped RPC', async () => {
     const rpc = vi.fn().mockResolvedValue({ data: 4, error: null });
     const getUser = vi
@@ -97,6 +152,7 @@ describe('recipe picklist action', () => {
       display_value: 'Dutch oven',
       sort_order: 3,
       is_protected: false,
+      opinion_color_key: null,
     };
     const rpc = vi.fn();
     const getUser = vi
@@ -124,6 +180,7 @@ describe('recipe picklist action', () => {
       display_value: 'bunch',
       sort_order: 8,
       is_protected: false,
+      opinion_color_key: null,
     };
     const rpc = vi.fn().mockResolvedValue({ data: 2, error: null });
     const getUser = vi
@@ -183,6 +240,7 @@ describe('recipe picklist action', () => {
       display_value: 'finely chopped',
       sort_order: 9,
       is_protected: false,
+      opinion_color_key: null,
     };
     const rpc = vi.fn().mockResolvedValue({ data: 2, error: null });
     const getUser = vi

@@ -86,7 +86,7 @@ export default async function SettingsPage({
   ] = await Promise.all([
     supabase
       .from('recipe_picklist_values')
-      .select('id, category, value, display_value, sort_order, is_protected')
+      .select('id, category, value, display_value, sort_order, is_protected, opinion_color_key')
       .order('category')
       .order('sort_order'),
     supabase.from('recipe_picklist_revisions').select('category, revision'),

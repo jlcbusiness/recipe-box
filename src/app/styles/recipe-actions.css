@@ -268,16 +268,14 @@
 }
 
 .recipe-made-unavailable-x {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  display: grid;
-  place-items: center;
-  transform: translateY(3px);
-  color: var(--tomato);
-  font-size: 36px;
+  fill: var(--tomato);
   font-weight: 800;
-  line-height: 1;
+  font-family: inherit;
+  stroke: none;
+}
+
+.recipe-will-not-try-icon {
+  flex: none;
 }
 
 .recipe-made-last-made {
@@ -686,7 +684,7 @@
 
 .recipe-marker-filters form + form .recipe-marker-filter-toggle {
   border-left-width: 0;
-  border-radius: 0 3px 3px 0;
+  border-radius: 0;
 }
 
 .recipe-marker-filter-toggle[data-marker="starred"] {
@@ -701,6 +699,12 @@
   color: var(--marker-filter-ink);
 }
 
+.recipe-marker-filter-toggle[data-marker="will-not-try"] {
+  --marker-filter-ink: var(--tomato);
+  --marker-filter-fill: #e27a72;
+  color: var(--marker-filter-ink);
+}
+
 .recipe-marker-filter-toggle[aria-pressed="true"],
 .recipe-marker-filter-toggle:hover,
 .recipe-marker-filter-toggle:focus-visible {
@@ -709,10 +713,25 @@
   box-shadow: inset 0 0 0 1px var(--marker-filter-ink);
 }
 
+.recipe-marker-filters form:last-of-type .recipe-marker-filter-toggle {
+  border-radius: 0 3px 3px 0;
+}
+
 .recipe-marker-filter-toggle[aria-pressed="true"] svg,
 .recipe-marker-filter-toggle:hover svg,
 .recipe-marker-filter-toggle:focus-visible svg {
   fill: var(--marker-filter-fill);
+}
+
+.recipe-marker-filter-toggle[data-marker="will-not-try"][aria-pressed="true"] svg,
+.recipe-marker-filter-toggle[data-marker="will-not-try"]:hover svg,
+.recipe-marker-filter-toggle[data-marker="will-not-try"]:focus-visible svg {
+  fill: none;
+}
+
+.recipe-marker-filter-toggle[data-marker="will-not-try"][aria-pressed="false"]
+  .recipe-made-unavailable-x {
+  fill: var(--ink);
 }
 
 .recipe-marker-filter-toggle:focus-visible {
@@ -731,6 +750,21 @@
     min-width: 40px;
     height: 40px;
     min-height: 40px;
+  }
+}
+
+@media (min-width: 721px) {
+  .recipe-marker-filters {
+    flex-direction: row-reverse;
+  }
+
+  .recipe-marker-filters form:first-of-type .recipe-marker-filter-toggle {
+    border-radius: 0 3px 3px 0;
+  }
+
+  .recipe-marker-filters form:last-of-type .recipe-marker-filter-toggle {
+    border-left-width: 1px;
+    border-radius: 3px 0 0 3px;
   }
 }
 
@@ -788,13 +822,13 @@
     transform: translateX(-36px);
   }
 
-  .recipe-detail-heading-actions .recipe-made-action-trigger > .recipe-made-pot,
+  .recipe-detail-heading-actions .recipe-made-action-trigger .recipe-made-pot,
   .recipe-detail-heading-actions .recipe-made-action-trigger > .recipe-made-pot-closed-lid,
   .recipe-detail-heading-actions .recipe-made-action-trigger > .recipe-made-count {
     translate: -1.5px 2px;
   }
 
-  .recipe-detail-heading-actions .recipe-made-action-trigger > .recipe-made-unavailable-x {
+  .recipe-detail-heading-actions .recipe-made-action-trigger .recipe-made-unavailable-x {
     translate: -1.5px 0;
   }
 

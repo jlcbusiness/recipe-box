@@ -232,6 +232,12 @@ Recipe and publication discovery is optimized for quick, occasional lookup:
   publication filters sit below the view and column controls. Keep Choose
   columns attached to the view controls and publication actions beside them
   without overlap.
+- **Will not try visibility:** Find Search and each publication recipe
+  explorer provide an immediate, URL-backed toggle, on by default, that
+  includes recipes whose State is **Will not try**. Turning it off excludes
+  only that State. It preserves other criteria and publication scope, survives
+  reload, and resets to on when **Clear all** removes the explicit exclusion.
+  Query continues to use its staged State field.
 - **Score search:** Score is available as a recipe filter and sort field.
   Rating comparisons accept signed values from -5 through 5 and support
   Exists/Doesn't Exist checks.

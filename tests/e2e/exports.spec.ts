@@ -160,6 +160,36 @@ test('database export includes more than 1,000 rows, verified private images, an
     ...serviceHeaders(serviceRoleKey),
     'Content-Type': 'application/json',
   };
+  const favoriteResponse = await request.get(
+    `${apiUrl}/rest/v1/recipe_picklist_values?select=id&category=eq.verdict&display_value=eq.Favorite`,
+    { headers: ownerTokenHeaders },
+  );
+  expect(favoriteResponse.ok(), await favoriteResponse.text()).toBeTruthy();
+  const [{ id: favoriteId }] = (await favoriteResponse.json()) as { id: string }[];
+  const verdictRevisionResponse = await request.get(
+    `${apiUrl}/rest/v1/recipe_picklist_revisions?select=revision&category=eq.verdict`,
+    { headers: ownerTokenHeaders },
+  );
+  expect(verdictRevisionResponse.ok(), await verdictRevisionResponse.text()).toBeTruthy();
+  const [{ revision: verdictRevision }] = (await verdictRevisionResponse.json()) as {
+    revision: number;
+  }[];
+  const colorResponse = await request.post(`${apiUrl}/rest/v1/rpc/manage_recipe_picklist`, {
+    headers: ownerTokenHeaders,
+    data: {
+      p_action: 'color',
+      p_category: 'verdict',
+      p_expected_revision: verdictRevision,
+      p_value_id: favoriteId,
+      p_value: 'plum',
+      p_ordered_ids: [],
+      p_source_ids: [],
+      p_target_id: null,
+      p_replacement_id: null,
+      p_clear_optional: false,
+    },
+  });
+  expect(colorResponse.ok(), await colorResponse.text()).toBeTruthy();
   const publicationName = `Export book ${randomUUID()}`;
   const publicationId = await createPublication(
     request,
@@ -268,6 +298,12 @@ test('database export includes more than 1,000 rows, verified private images, an
       records: {
         ingredients: Array<{ name: string }>;
         recipes: Array<{ id: string; is_private: boolean }>;
+        recipe_picklist_values: Array<{
+          id: string;
+          category: string;
+          display_value: string;
+          opinion_color_key: string | null;
+        }>;
         recipe_ingredient_sets: Array<{
           id: string;
           recipe_id: string;
@@ -283,6 +319,14 @@ test('database export includes more than 1,000 rows, verified private images, an
     expect(portableData.records.recipes).toContainEqual(expect.objectContaining({ id: recipeId }));
     expect(portableData.records.recipes.find((recipe) => recipe.id === recipeId)?.is_private).toBe(
       true,
+    );
+    expect(portableData.records.recipe_picklist_values).toContainEqual(
+      expect.objectContaining({
+        id: favoriteId,
+        category: 'verdict',
+        display_value: 'Favorite',
+        opinion_color_key: 'plum',
+      }),
     );
     const exportedSets = portableData.records.recipe_ingredient_sets.filter(
       (set) => set.recipe_id === recipeId,

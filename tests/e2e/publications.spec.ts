@@ -1947,7 +1947,10 @@ test('an owner can create a publication, assign a recipe, and return it to the R
     const publicationGridTitleBounds = await publicationGridCard.locator('strong').boundingBox();
     expect(publicationGridTitleBounds?.height).toBeGreaterThan(0);
     const zeroTimeMetadata = publicationGridCard.locator('.find-recipes-grid-metadata');
-    await expect(zeroTimeMetadata).toHaveText('Want to try');
+    await expect(zeroTimeMetadata).toHaveText('Try');
+    const gridState = publicationGridCard.locator('.find-recipes-grid-state');
+    await expect(gridState).toHaveText('Try');
+    await expect(gridState).toHaveCSS('font-style', 'italic');
     await page.screenshot({ path: testInfo.outputPath('publication-zero-time-grid.png') });
     const mobileGridCardHeight = await publicationGridCard.evaluate(
       (card) => card.getBoundingClientRect().height,

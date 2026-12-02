@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { resolveRecipeAuthor } from '../recipes/author-rules';
 import type { PublicationType } from '../recipes/data';
 
-export const EXPORT_SCHEMA_VERSION = 17;
+export const EXPORT_SCHEMA_VERSION = 18;
 export const EXPORT_DATA_BYTES_LIMIT = 64 * 1024 * 1024;
 export const EXPORT_MEDIA_BYTES_LIMIT = 1024 * 1024 * 1024;
 export const DATABASE_EXPORT_REMINDER_DAYS = 30;
@@ -265,6 +265,7 @@ export const portableRecordFields: Record<ExportTableName, readonly string[]> = 
     'is_protected',
     'created_at',
     'display_value',
+    'opinion_color_key',
   ],
   recipe_picklist_assignments: ['recipe_id', 'category', 'picklist_value_id'],
   ingredients: ['id', 'name', 'created_at', 'sort_order'],

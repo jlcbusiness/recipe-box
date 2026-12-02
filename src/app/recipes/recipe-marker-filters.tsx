@@ -4,11 +4,22 @@ import type {
   RecipeSearchSortKey,
 } from '../../lib/recipes/search';
 import { RecipeMarkerIcon } from './recipe-marker-icons';
+import { RecipeWillNotTryIcon } from './recipe-will-not-try-icon';
 
 const markerFilters = [
   { field: 'starred', marker: 'star', label: 'Star' },
   { field: 'hearted', marker: 'heart', label: 'Heart' },
 ] as const;
+
+function isWillNotTryExclusion(filter: RecipeSearchFilter) {
+  return (
+    filter.field === 'state' &&
+    filter.operator === 'not_in' &&
+    Array.isArray(filter.value) &&
+    filter.value.length === 1 &&
+    filter.value[0] === 'will_not_try'
+  );
+}
 
 export function RecipeMarkerFilters({
   action,
@@ -33,18 +44,39 @@ export function RecipeMarkerFilters({
 }) {
   const keyedFilters = (() => {
     const occurrences = new Map<string, number>();
-    return markerFilters.map(({ field, label, marker }) => {
-      const active = filters.some(
-        (filter) =>
+    const toggles = [
+      ...markerFilters.map(({ field, label, marker }) => ({
+        key: field,
+        label,
+        marker,
+        isActive: (filter: RecipeSearchFilter) =>
           filter.field === field &&
           filter.operator === 'is' &&
           Array.isArray(filter.value) &&
           filter.value.includes('true'),
-      );
-      const nextFilters = filters.filter((filter) => filter.field !== field);
-      if (!active) {
-        nextFilters.push({ field, operator: 'is', value: ['true'] });
-      }
+        removeFilter: (filter: RecipeSearchFilter) => filter.field === field,
+        createFilter: (): RecipeSearchFilter => ({ field, operator: 'is', value: ['true'] }),
+      })),
+      {
+        key: 'will-not-try',
+        label: 'Will not try',
+        marker: 'will-not-try' as const,
+        isActive: isWillNotTryExclusion,
+        removeFilter: isWillNotTryExclusion,
+        createFilter: (): RecipeSearchFilter => ({
+          field: 'state',
+          operator: 'not_in',
+          value: ['will_not_try'],
+        }),
+      },
+    ];
+
+    return toggles.map(({ createFilter, isActive, key, label, marker, removeFilter }) => {
+      const filterIsPresent = filters.some(isActive);
+      const active = key === 'will-not-try' ? !filterIsPresent : filterIsPresent;
+      const nextFilters = filters.filter((filter) => !removeFilter(filter));
+      const shouldAddFilter = key === 'will-not-try' ? active : !active;
+      if (shouldAddFilter) nextFilters.push(createFilter());
 
       const serializedFilters = nextFilters.map((filter) => {
         const serialized = JSON.stringify(filter);
@@ -53,15 +85,22 @@ export function RecipeMarkerFilters({
         return { filter, key: `${serialized}-${occurrence}` };
       });
 
-      return { active, field, label, marker, serializedFilters };
+      return {
+        active,
+        ariaLabel:
+          key === 'will-not-try' ? 'Include Will not try recipes' : `Filter recipes by ${label}`,
+        key,
+        marker,
+        serializedFilters,
+      };
     });
   })();
 
   return (
     <fieldset className="recipe-marker-filters" data-tab={tab}>
-      <legend className="visually-hidden">Filter by recipe markers</legend>
-      {keyedFilters.map(({ active, field, label, marker, serializedFilters }) => (
-        <form action={action} key={field} method="get">
+      <legend className="visually-hidden">Filter recipe results</legend>
+      {keyedFilters.map(({ active, ariaLabel, key, marker, serializedFilters }) => (
+        <form action={action} key={key} method="get">
           {query !== undefined && query && <input name="q" type="hidden" value={query} />}
           {mainIngredientsOnly && <input name="main" type="hidden" value="1" />}
           {tab && <input name="tab" type="hidden" value={tab} />}
@@ -81,13 +120,17 @@ export function RecipeMarkerFilters({
             <input key={key} name="filter" type="hidden" value={JSON.stringify(filter)} />
           ))}
           <button
-            aria-label={`Filter recipes by ${label}`}
+            aria-label={ariaLabel}
             aria-pressed={active}
             className="recipe-marker-filter-toggle"
-            data-marker={field}
+            data-marker={marker === 'will-not-try' ? marker : key}
             type="submit"
           >
-            <RecipeMarkerIcon marker={marker} size={19} />
+            {marker === 'will-not-try' ? (
+              <RecipeWillNotTryIcon className="recipe-marker-filter-will-not-try-icon" size={19} />
+            ) : (
+              <RecipeMarkerIcon marker={marker} size={19} />
+            )}
           </button>
         </form>
       ))}

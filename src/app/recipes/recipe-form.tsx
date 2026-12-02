@@ -61,6 +61,7 @@ import {
   type NutrientValues,
   roundNutrientValues,
 } from '../../lib/recipes/nutrition-rules';
+import { getOpinionColor } from '../../lib/recipes/opinion-colors';
 import { normalizePicklistMatchText } from '../../lib/recipes/picklist-rules';
 import {
   clearConditionalValuesForStateChange,
@@ -108,6 +109,7 @@ type RecipePicklistKey = RecipeMultiSelectCategory | RecipeSinglePicklistCategor
 type SinglePicklistOption = {
   value: string;
   label: string;
+  color?: string;
 };
 
 type RecipeTimeEntryDraft = {
@@ -179,7 +181,9 @@ function SinglePicklist({
               ✓
             </span>
           )}
-          <span>{selectedOption?.label ?? placeholder}</span>
+          <span style={selectedOption?.color ? { color: selectedOption.color } : undefined}>
+            {selectedOption?.label ?? placeholder}
+          </span>
         </span>
       </Picklist>
       <input name={name} type="hidden" value={value} />
@@ -1421,6 +1425,7 @@ export function RecipeForm({
               options={valuesFor('enthusiasm').map((value) => ({
                 value: value.id,
                 label: value.display_value,
+                color: getOpinionColor(value.opinion_color_key),
               }))}
               isOpen={openPicklist === 'enthusiasm'}
               onOpenChange={(isOpen) => setOpenPicklist(isOpen ? 'enthusiasm' : null)}
@@ -1436,6 +1441,7 @@ export function RecipeForm({
               options={valuesFor('verdict').map((value) => ({
                 value: value.id,
                 label: value.display_value,
+                color: getOpinionColor(value.opinion_color_key),
               }))}
               isOpen={openPicklist === 'verdict'}
               onOpenChange={(isOpen) => setOpenPicklist(isOpen ? 'verdict' : null)}

@@ -29,6 +29,7 @@ const accountFoodType: RecipePicklistValue = {
   display_value: 'Snack',
   sort_order: 0,
   is_protected: false,
+  opinion_color_key: null,
 };
 
 describe('recipe JSON validation', () => {

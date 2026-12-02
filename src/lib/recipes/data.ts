@@ -9,6 +9,7 @@ import type {
   NutritionProfile,
 } from './nutrition-rules';
 import { STANDARD_NUTRIENT_KEYS } from './nutrition-rules';
+import type { OpinionColorKey } from './opinion-colors';
 import type { RecipeScore } from './recipe-rules';
 import type { TagColorKey } from './tag-colors';
 
@@ -47,6 +48,7 @@ export type RecipePicklistValue = {
   display_value: string;
   sort_order: number;
   is_protected: boolean;
+  opinion_color_key: OpinionColorKey | null;
 };
 
 export type IngredientOption = {
@@ -348,7 +350,9 @@ export async function getRecipePicklists(
 ): Promise<RecipePicklistValue[]> {
   const { data, error } = await supabase
     .from('recipe_picklist_values')
-    .select('id, account_id, category, value, display_value, sort_order, is_protected')
+    .select(
+      'id, account_id, category, value, display_value, sort_order, is_protected, opinion_color_key',
+    )
     .order('category')
     .order('sort_order');
 
@@ -527,7 +531,7 @@ export async function getRecipe(
   const { data: timeTypeValues, error: timeTypeError } = timeTypeIds.length
     ? await supabase
         .from('recipe_picklist_values')
-        .select('id, display_value')
+        .select('id, display_value, opinion_color_key')
         .in('id', timeTypeIds)
     : { data: [], error: null };
   if (timeTypeError) {
@@ -841,20 +845,23 @@ export async function getRecipeExplorerColumnValues(
   const picklistsResult = picklistIds.length
     ? await supabase
         .from('recipe_picklist_values')
-        .select('id, display_value')
+        .select('id, display_value, opinion_color_key')
         .in('id', picklistIds)
     : { data: [], error: null };
   if (picklistsResult.error) {
     throw new Error('Unable to load recipe list details.');
   }
   const picklistById = new Map(
-    (picklistsResult.data ?? []).map(({ id, display_value }) => [id, display_value]),
+    (picklistsResult.data ?? []).map(({ id, display_value, opinion_color_key }) => [
+      id,
+      { display_value, opinion_color_key },
+    ]),
   );
   const assignmentsByRecipe = new Map<string, Map<string, string[]>>();
   for (const assignment of assignmentsResult.data ?? []) {
     const categories = assignmentsByRecipe.get(assignment.recipe_id) ?? new Map();
     const values = categories.get(assignment.category) ?? [];
-    const label = picklistById.get(assignment.picklist_value_id);
+    const label = picklistById.get(assignment.picklist_value_id)?.display_value;
     if (label) values.push(label);
     categories.set(assignment.category, values);
     assignmentsByRecipe.set(assignment.recipe_id, categories);
@@ -886,10 +893,20 @@ export async function getRecipeExplorerColumnValues(
   return new Map(
     recipes.map((recipe) => {
       const assignments = assignmentsByRecipe.get(recipe.id);
-      const enthusiasm = recipe.enthusiasm_id
+      const enthusiasmOption = recipe.enthusiasm_id
         ? (picklistById.get(recipe.enthusiasm_id) ?? null)
         : null;
-      const verdict = recipe.verdict_id ? (picklistById.get(recipe.verdict_id) ?? null) : null;
+      const verdictOption = recipe.verdict_id
+        ? (picklistById.get(recipe.verdict_id) ?? null)
+        : null;
+      const enthusiasm = enthusiasmOption?.display_value ?? null;
+      const verdict = verdictOption?.display_value ?? null;
+      const opinionColorKey =
+        recipe.state === 'want_to_try'
+          ? enthusiasmOption?.opinion_color_key
+          : recipe.state === 'tried'
+            ? verdictOption?.opinion_color_key
+            : null;
       const opinion =
         recipe.state === 'want_to_try'
           ? enthusiasm
@@ -917,7 +934,9 @@ export async function getRecipeExplorerColumnValues(
             ? `${recipe.makes_quantity} ${recipe.makes_thing}`
             : null,
         equipment: sortedDisplayValues(assignments?.get('equipment')),
-        food_type: recipe.food_type_id ? (picklistById.get(recipe.food_type_id) ?? null) : null,
+        food_type: recipe.food_type_id
+          ? (picklistById.get(recipe.food_type_id)?.display_value ?? null)
+          : null,
         meal_type: sortedDisplayValues(assignments?.get('meal_type')),
         cuisine: sortedDisplayValues(assignments?.get('cuisine')),
         tags: sortedDisplayValues(recipeTagsByRecipe.get(recipe.id)?.map(({ name }) => name)),
@@ -942,6 +961,7 @@ export async function getRecipeExplorerColumnValues(
         updated_at: recipe.updated_at,
         pairs_with: pairingsByRecipe.get(recipe.id)?.join(', ') ?? null,
         opinion,
+        opinion_color_key: opinionColorKey ?? null,
       };
       const nutritionValues = nutritionValuesByRecipe.get(recipe.id);
       for (const key of STANDARD_NUTRIENT_KEYS) {
@@ -949,6 +969,123 @@ export async function getRecipeExplorerColumnValues(
         values[key] = typeof value === 'number' ? String(value) : null;
       }
       return [recipe.id, values];
+    }),
+  );
+}
+
+export async function getRecipeExplorerEnthusiasmValues(
+  supabase: RecipeSupabaseClient,
+  recipeIds: string[],
+): Promise<Map<string, { display_value: string; opinion_color_key: OpinionColorKey | null }>> {
+  if (recipeIds.length === 0) return new Map();
+
+  const { data: recipes, error: recipesError } = await supabase
+    .from('recipes')
+    .select('id, enthusiasm_id')
+    .in('id', recipeIds)
+    .eq('state', 'want_to_try');
+
+  if (recipesError) {
+    throw new Error('Unable to load recipe Enthusiasm values.');
+  }
+
+  const enthusiasmIds = [
+    ...new Set(
+      (recipes ?? []).flatMap(({ enthusiasm_id }) => (enthusiasm_id ? [enthusiasm_id] : [])),
+    ),
+  ];
+  if (enthusiasmIds.length === 0) return new Map();
+
+  const { data: picklists, error: picklistsError } = await supabase
+    .from('recipe_picklist_values')
+    .select('id, display_value, opinion_color_key')
+    .in('id', enthusiasmIds);
+
+  if (picklistsError) {
+    throw new Error('Unable to load recipe Enthusiasm values.');
+  }
+
+  const valueById = new Map(
+    (picklists ?? []).map(({ id, display_value, opinion_color_key }) => [
+      id,
+      { display_value, opinion_color_key },
+    ]),
+  );
+  return new Map(
+    (recipes ?? []).flatMap(({ id, enthusiasm_id }) => {
+      const value = enthusiasm_id ? valueById.get(enthusiasm_id) : undefined;
+      return value ? [[id, value] as const] : [];
+    }),
+  );
+}
+
+export async function getRecipeExplorerGridOpinionValues(
+  supabase: RecipeSupabaseClient,
+  recipeIds: string[],
+): Promise<
+  Map<
+    string,
+    {
+      category: 'enthusiasm' | 'verdict';
+      display_value: string;
+      opinion_color_key: OpinionColorKey | null;
+    }
+  >
+> {
+  if (recipeIds.length === 0) return new Map();
+
+  const { data: recipes, error: recipesError } = await supabase
+    .from('recipes')
+    .select('id, state, enthusiasm_id, verdict_id')
+    .in('id', recipeIds)
+    .in('state', ['want_to_try', 'tried']);
+
+  if (recipesError) {
+    throw new Error('Unable to load recipe Grid opinions.');
+  }
+
+  const activeOpinions: {
+    recipeId: string;
+    category: 'enthusiasm' | 'verdict';
+    valueId: string;
+  }[] = [];
+  for (const recipe of recipes ?? []) {
+    if (recipe.state === 'want_to_try' && recipe.enthusiasm_id) {
+      activeOpinions.push({
+        recipeId: recipe.id,
+        category: 'enthusiasm',
+        valueId: recipe.enthusiasm_id,
+      });
+    } else if (recipe.state === 'tried' && recipe.verdict_id) {
+      activeOpinions.push({
+        recipeId: recipe.id,
+        category: 'verdict',
+        valueId: recipe.verdict_id,
+      });
+    }
+  }
+  const valueIds = [...new Set(activeOpinions.map(({ valueId }) => valueId))];
+  if (valueIds.length === 0) return new Map();
+
+  const { data: picklists, error: picklistsError } = await supabase
+    .from('recipe_picklist_values')
+    .select('id, display_value, opinion_color_key')
+    .in('id', valueIds);
+
+  if (picklistsError) {
+    throw new Error('Unable to load recipe Grid opinion values.');
+  }
+
+  const valueById = new Map(
+    (picklists ?? []).map(({ id, display_value, opinion_color_key }) => [
+      id,
+      { display_value, opinion_color_key },
+    ]),
+  );
+  return new Map(
+    activeOpinions.flatMap(({ recipeId, category, valueId }) => {
+      const value = valueById.get(valueId);
+      return value ? [[recipeId, { category, ...value }] as const] : [];
     }),
   );
 }

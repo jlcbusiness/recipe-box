@@ -124,6 +124,14 @@ function createSnapshot() {
         { id: 'food-type-cake', account_id: ownerId, category: 'food_type' },
         { id: 'food-type-soup', account_id: ownerId, category: 'food_type' },
         {
+          id: '17171717-1717-4171-8171-171717171717',
+          account_id: ownerId,
+          category: 'verdict',
+          value: 'Favorite',
+          display_value: 'Favorite',
+          opinion_color_key: 'rose',
+        },
+        {
           id: cookTimeTypeId,
           account_id: ownerId,
           category: 'time_type',
@@ -301,10 +309,10 @@ function createSnapshot() {
 }
 
 describe('export rules', () => {
-  it('exports effective recipe authors with the recipe graph in schema version 17', () => {
+  it('exports effective recipe authors with the recipe graph in schema version 18', () => {
     const output = buildPortableData(createSnapshot(), { type: 'recipe', id: firstRecipeId });
 
-    expect(output.schema_version).toBe(17);
+    expect(output.schema_version).toBe(18);
     expect(output.records.recipe_ingredients[0]).toMatchObject({
       alternate_note: 'or half and half',
     });
@@ -509,7 +517,7 @@ describe('export rules', () => {
       { type: 'database' },
     );
 
-    expect(output.schema_version).toBe(17);
+    expect(output.schema_version).toBe(18);
     expect(output.account_preferences).toMatchObject({
       volume_system: 'recipe',
       weight_system: 'recipe',
@@ -529,7 +537,7 @@ describe('export rules', () => {
       new Date('2026-10-15T12:00:00.000Z'),
     );
 
-    expect(manifest.schema_version).toBe(17);
+    expect(manifest.schema_version).toBe(18);
     expect(manifest.scope).toEqual({ type: 'recipe', id: firstRecipeId });
     expect(manifest.files).toEqual([
       {
@@ -543,6 +551,19 @@ describe('export rules', () => {
         sha256: createHash('sha256').update(image).digest('hex'),
       },
     ]);
+  });
+
+  it('preserves opinion colors in owner database exports', () => {
+    const output = buildPortableData(createSnapshot(), { type: 'database' });
+    const favorite = output.records.recipe_picklist_values.find(
+      (record) => record.id === '17171717-1717-4171-8171-171717171717',
+    );
+
+    expect(favorite).toMatchObject({
+      category: 'verdict',
+      display_value: 'Favorite',
+      opinion_color_key: 'rose',
+    });
   });
 
   it('rejects duplicate, unsafe, and unsupported bundle paths', () => {

@@ -3,7 +3,7 @@
 > **Reference Note:** For the complete catalog of all requirements, edge cases,
 > UI behaviors, and design discussions, see [comprehensive reference](comprehensive-reference.md).
 
-The current product baseline is **v1.19.0**. Unscheduled improvements and
+The current product baseline is **v1.26.0**. Unscheduled improvements and
 verification follow-ups remain in the [deferred-work inventory](discussion/later.md);
 they are not blockers to this release.
 
@@ -39,6 +39,13 @@ drafted and locally tested. The fresh-repository workflow and one-time
 first-admin command are documented; hosted provider, deployment, email, import,
 Firewall, and physical-device acceptance remain outstanding. Do not mark the
 slice complete based on local tests alone.
+
+The four unnumbered Difficulty-2 Feature entries in the
+[Admin Updates effort](slices/updates/effort-4-difficulty-2-features.md) are
+implemented locally in v1.26.0: the Will not try explorer filter, desktop Grid
+Enthusiasm, Will not try photo treatment, and editable Verdict/Enthusiasm
+colors. Focused acceptance checks pass; no DLC number or tracker change was
+assigned.
 
 DLC 12 is implemented and locally accepted. The focused closure pass verifies
 496 unit tests, isolated database/API security, revision/history,

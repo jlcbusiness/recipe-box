@@ -43,6 +43,13 @@ function postRequest(body?: unknown) {
   });
 }
 
+function emptyPostRequest() {
+  return new Request('http://localhost/api/imports/uploads', {
+    method: 'POST',
+    body: '',
+  });
+}
+
 describe('import upload route', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -75,7 +82,7 @@ describe('import upload route', () => {
       from: vi.fn(() => ({ insert })),
     });
 
-    const response = await POST(postRequest());
+    const response = await POST(emptyPostRequest());
     const body = await response.json();
 
     expect(response.status).toBe(201);
