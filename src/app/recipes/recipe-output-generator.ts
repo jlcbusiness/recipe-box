@@ -202,6 +202,7 @@ const outputStyles = `
     float: none;
     margin: 12px auto;
   }
+  .recipe-output-column .recipe-instruction-photo.is-topspace { margin-top: 1lh; }
   .recipe-output-column .recipe-instruction-list p:has(.recipe-instruction-photo) { margin-bottom: 0; }
   .recipe-output-column .recipe-reader-unit-trigger,
   .recipe-output-column .recipe-reader-unit-trigger * {
@@ -1089,6 +1090,7 @@ async function getStandaloneStyles(signal: AbortSignal): Promise<string> {
       float: none !important;
       margin: 12px 0;
     }
+    .recipe-output-document .recipe-instruction-photo.is-topspace { margin-top: 1lh; }
     .recipe-output-document main.recipes-main { min-height: 0; }
     .recipe-output-document .recipe-instruction-list { list-style: decimal; counter-reset: none; }
     .recipe-output-document .recipe-instruction-list > li { display: list-item; position: static; }

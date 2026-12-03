@@ -43,29 +43,33 @@ const temperaturePattern = /(?<![\p{L}\p{N}_])([FC])!(\d+(?:\.\d+)?)\b/giu;
 const stoveHeatLabelPattern =
   /(?<![\p{L}\p{N}_])!([\p{L}\p{M}](?:[\p{L}\p{M} -]*[\p{L}\p{M}])?)!(?![\p{L}\p{N}_])/giu;
 const photoPattern =
-  /\[\[photo:([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})\]\]((?:-(?:left|center|steponly|nowrap|w?[1-9]\d{0,3})){0,5})/giu;
+  /\[\[photo:([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})\]\]((?:-(?:topspace|left|center|steponly|nowrap|w?[1-9]\d{0,3})){0,5})/giu;
 const photoPrefixPattern = /\[\[photo:/giu;
 const readablePhotoPattern =
-  /(?<![\p{L}\p{N}_])\+photo(\d{2})((?:-(?:left|center|steponly|nowrap|w[1-9]\d{0,3})){0,5})(?![\p{N}_-])/u;
+  /(?<![\p{L}\p{N}_])\+photo(\d{2})((?:-(?:topspace|left|center|steponly|nowrap|w[1-9]\d{0,3})){0,5})(?![\p{N}_-])/u;
 
 export type InstructionPhotoModifiers = {
   alignment: 'left' | 'right' | 'center';
   width?: number;
   stepOnly?: boolean;
   noWrap?: boolean;
+  topSpace?: boolean;
 };
 
 export function parseInstructionPhotoModifiers(suffix: string): InstructionPhotoModifiers | null {
-  const parts = suffix ? suffix.slice(1).split('-') : [];
-  if (parts.some((part) => !part)) {
+  const modifierTokens =
+    suffix.match(/-(?:topspace|left|center|steponly|nowrap|w?[1-9]\d{0,3})/gu) ?? [];
+  if (modifierTokens.join('') !== suffix) {
     return null;
   }
 
+  const parts = modifierTokens.map((token) => token.slice(1));
   let alignment: InstructionPhotoModifiers['alignment'] = 'right';
   let hasAlignment = false;
   let width: number | undefined;
   let stepOnly = false;
   let noWrap = false;
+  let topSpace = false;
   for (const part of parts) {
     if (part === 'left' || part === 'center') {
       if (hasAlignment) return null;
@@ -81,6 +85,11 @@ export function parseInstructionPhotoModifiers(suffix: string): InstructionPhoto
 
     if (part === 'nowrap' && !noWrap) {
       noWrap = true;
+      continue;
+    }
+
+    if (part === 'topspace' && !topSpace) {
+      topSpace = true;
       continue;
     }
 
@@ -100,6 +109,7 @@ export function parseInstructionPhotoModifiers(suffix: string): InstructionPhoto
     ...(width === undefined ? {} : { width }),
     ...(stepOnly ? { stepOnly } : {}),
     ...(noWrap ? { noWrap } : {}),
+    ...(topSpace ? { topSpace } : {}),
   };
 }
 
@@ -373,7 +383,7 @@ export function updateInstructionMarkdownFromEditor(
   );
 
   const markdownWithPhotos = updatedMarkdown.replace(
-    /(?<![\p{L}\p{N}_])\+photo(\d{2})((?:-(?:left|center|steponly|nowrap|w[1-9]\d{0,3})){0,5})(?![\p{N}_-])/gu,
+    /(?<![\p{L}\p{N}_])\+photo(\d{2})((?:-(?:topspace|left|center|steponly|nowrap|w[1-9]\d{0,3})){0,5})(?![\p{N}_-])/gu,
     (match, code: string, suffix: string) => {
       const photoId = photoIdsByCode.get(code);
       const modifiers = parseInstructionPhotoModifiers(suffix);

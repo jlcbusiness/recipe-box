@@ -79,13 +79,30 @@ export default async function HelpPage() {
             <div>
               <dt>Photo</dt>
               <dd>
-                Type <code>+p</code> to choose a recipe photo, or enter its code as{' '}
-                <code>+photoNN</code>. For example, <code>+photo37-w240-left-steponly</code> sets a
-                240px left float that stays within that step. <code>-wNN</code> sets width;
-                <code>-left</code> or <code>-center</code> sets alignment; <code>-steponly</code>{' '}
-                keeps later steps below the image; and <code>-nowrap</code> places the image on its
-                own line. Modifiers may be combined, such as <code>+photo37-center-w240</code>.
-                Without a width modifier, the image is 200px.
+                <p>
+                  Type <code>+p</code> to open a four-column photo picker at the instruction caret.
+                  Choose a thumbnail to insert <code>+photoNN</code>; its two-digit code stays the
+                  same when photos are reordered. You can also type a valid <code>+photoNN</code>{' '}
+                  directly. Press <code>Escape</code> to close the picker without removing{' '}
+                  <code>+p</code>, so you can edit or retry it.
+                </p>
+                <p>
+                  Add modifiers after <code>+photoNN</code> in any order. For example,{' '}
+                  <code>+photo37-w240-left-steponly-topspace</code> requests a 240px left-aligned
+                  photo, limits wrapping to that step, and adds one instruction-text line-height of
+                  space above it. Use <code>-w&lt;width&gt;</code> for new widths; it defaults to
+                  200px. Older saved numeric width suffixes remain readable. Photos float right by
+                  default; <code>-left</code> floats left, <code>-center</code> centers the photo on
+                  its own line, <code>-steponly</code> keeps later steps below it, and{' '}
+                  <code>-nowrap</code> puts it on its own line.
+                </p>
+                <p>
+                  <code>-topspace</code> is the only spacing modifier; existing bottom spacing stays
+                  unchanged, with no bottom-spacing modifier. <code>-left</code> and{' '}
+                  <code>-center</code> cannot be combined, nor can <code>-steponly</code> and{' '}
+                  <code>-nowrap</code>. Widths are bounded by the available space, and floated
+                  photos become left-aligned blocks on narrow screens.
+                </p>
               </dd>
             </div>
             <div>
@@ -248,6 +265,12 @@ export default async function HelpPage() {
                   <code>Escape</code> closes ingredient suggestions and keeps the typed{' '}
                   <code>#</code> text; otherwise it cancels a new step or restores the existing step
                   text.
+                </li>
+                <li>
+                  In the instruction photo picker, <code>Tab</code> moves through photo choices;
+                  <code>Enter</code> or <code>Space</code> inserts the focused photo.{' '}
+                  <code>Escape</code> closes it without removing <code>+p</code> and returns the
+                  caret after the trigger.
                 </li>
               </ul>
             </div>

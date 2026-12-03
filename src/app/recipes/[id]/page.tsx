@@ -129,6 +129,7 @@ function renderInstructionMarkdown(
                     token.alignment === 'center' ? 'is-center' : '',
                     token.stepOnly ? 'is-step-only' : '',
                     token.noWrap ? 'is-nowrap' : '',
+                    token.topSpace ? 'is-topspace' : '',
                   ]
                     .filter(Boolean)
                     .join(' ')}

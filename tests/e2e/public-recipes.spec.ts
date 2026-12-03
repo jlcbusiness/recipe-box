@@ -2723,6 +2723,10 @@ test('multi-page recipe output contains separated instruction photos and creates
           'data-print-photo-margins',
           photoStyle ? `${photoStyle.marginTop},${photoStyle.marginBottom}` : '',
         );
+        topDocument?.documentElement.setAttribute(
+          'data-print-photo-line-height',
+          photo?.parentElement ? getComputedStyle(photo.parentElement).lineHeight : '',
+        );
         topDocument?.documentElement.setAttribute('data-print-step-numbers', stepNumbers.join(','));
         topDocument?.documentElement.setAttribute(
           'data-print-ingredient-page-texts',
@@ -2783,7 +2787,7 @@ test('multi-page recipe output contains separated instruction photos and creates
       }
 
       const photo = document.createElement('span');
-      photo.className = 'recipe-instruction-photo';
+      photo.className = 'recipe-instruction-photo is-topspace';
       photo.style.cssText = 'width:120px;height:280px;background:#d5d7d1;';
       const paragraph = firstStep.querySelector('p');
       (paragraph ?? firstStep).append(photo);
@@ -2829,6 +2833,17 @@ test('multi-page recipe output contains separated instruction photos and creates
     try {
       await standalonePage.setContent(html);
       await expect(standalonePage.locator('.recipe-reading-layout')).toBeVisible();
+      const standalonePhoto = standalonePage.locator('.recipe-instruction-photo.is-topspace');
+      await expect(standalonePhoto).toHaveCount(1);
+      const standalonePhotoGeometry = await standalonePhoto.evaluate((photo) => {
+        const instruction = photo.parentElement;
+        if (!instruction) throw new Error('Expected the photo to have an instruction parent.');
+        return {
+          lineHeight: Number.parseFloat(getComputedStyle(instruction).lineHeight),
+          marginTop: Number.parseFloat(getComputedStyle(photo).marginTop),
+        };
+      });
+      expect(standalonePhotoGeometry.marginTop).toBeCloseTo(standalonePhotoGeometry.lineHeight, 1);
       expect(
         await standalonePage.evaluate(
           () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
@@ -2912,7 +2927,16 @@ test('multi-page recipe output contains separated instruction photos and creates
     expect(
       Number(await page.locator('html').getAttribute('data-print-minimum-recipe-text-size')),
     ).toBeGreaterThanOrEqual((96 * 3) / 25.4 - 0.01);
-    await expect(page.locator('html')).toHaveAttribute('data-print-photo-margins', '12px,12px');
+    const outputPhotoMargins = (
+      (await page.locator('html').getAttribute('data-print-photo-margins')) ?? ''
+    )
+      .split(',')
+      .map((value) => Number.parseFloat(value));
+    const outputPhotoLineHeight = Number.parseFloat(
+      (await page.locator('html').getAttribute('data-print-photo-line-height')) ?? '',
+    );
+    expect(outputPhotoMargins[0]).toBeCloseTo(outputPhotoLineHeight, 1);
+    expect(outputPhotoMargins[1]).toBe(12);
     await expect(page.locator('html')).toHaveAttribute(
       'data-print-metadata-labels',
       /Prep.*Cook.*Equipment/,

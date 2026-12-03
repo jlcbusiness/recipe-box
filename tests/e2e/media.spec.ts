@@ -578,6 +578,23 @@ test('owners can insert an existing recipe photo into an instruction step @e2e',
     });
     const insertedTokenEnd = triggerPosition + `+photo${photoCode}`.length;
     expect(pointerSelectionCaret).toEqual([insertedTokenEnd, insertedTokenEnd]);
+    await instruction.evaluate((element) => {
+      if (!(element instanceof HTMLTextAreaElement)) {
+        throw new Error('Expected the instruction editor to be a textarea.');
+      }
+      element.setSelectionRange(element.value.length, element.value.length);
+    });
+    await instruction.pressSequentially('+p');
+    const repeatedPhotoChoice = page
+      .getByRole('button', {
+        name: /^Insert photo \d{2}$/u,
+      })
+      .first();
+    await expect(repeatedPhotoChoice).toBeVisible();
+    await repeatedPhotoChoice.click();
+    await expect(instruction).toHaveValue(
+      `Finish the sauce. +photo${photoCode}then simmer uncovered.+photo${photoCode}`,
+    );
     await instruction.fill('Finish the sauce. then simmer uncovered.');
     await instruction.evaluate((element, position) => {
       if (!(element instanceof HTMLTextAreaElement)) {
@@ -588,7 +605,8 @@ test('owners can insert an existing recipe photo into an instruction step @e2e',
     await instruction.pressSequentially('+p');
     const keyboardPhotoChoice = page.getByRole('button', { name: /^Insert photo \d{2}$/u }).first();
     await expect(keyboardPhotoChoice).toBeVisible();
-    await keyboardPhotoChoice.focus();
+    await instruction.press('Tab');
+    await expect(keyboardPhotoChoice).toBeFocused();
     await keyboardPhotoChoice.press('Enter');
     await expect(instruction).toHaveValue(
       `Finish the sauce. +photo${photoCode}then simmer uncovered.`,
@@ -607,9 +625,9 @@ test('owners can insert an existing recipe photo into an instruction step @e2e',
       }
       element.setSelectionRange(position, position);
     }, triggerPosition);
-    await instruction.pressSequentially(`+photo${photoCode}-w200-steponly `);
+    await instruction.pressSequentially(`+photo${photoCode}-w200-steponly-topspace `);
     await expect(instruction).toHaveValue(
-      `Finish the sauce. +photo${photoCode}-w200-steponly then simmer uncovered.`,
+      `Finish the sauce. +photo${photoCode}-w200-steponly-topspace then simmer uncovered.`,
     );
     await instruction.press('Enter');
     const followingInstruction = page.getByRole('textbox', { name: 'Instruction step 2' });
@@ -620,7 +638,7 @@ test('owners can insert an existing recipe photo into an instruction step @e2e',
     const orderedPhotoInstruction = page.getByRole('textbox', {
       name: 'Instruction step 3',
     });
-    const orderedPhotoPrefix = `+photo${photoCode}-left-nowrap`;
+    const orderedPhotoPrefix = `+photo${photoCode}-topspace-left-nowrap`;
     const orderedPhotoText = `After resting,\n${orderedPhotoPrefix}\nTaste and adjust.`;
     await orderedPhotoInstruction.fill(orderedPhotoText);
     const widthInsertionPoint =
@@ -658,13 +676,20 @@ test('owners can insert an existing recipe photo into an instruction step @e2e',
     await page.goto(`/recipes/${recipeId}/edit`);
     const reopenedInstruction = page.getByRole('textbox', { name: 'Instruction step 1' });
     await expect(reopenedInstruction).toHaveValue(
-      `Finish the sauce. +photo${photoCode}-w200-steponly then simmer uncovered.`,
+      `Finish the sauce. +photo${photoCode}-w200-steponly-topspace then simmer uncovered.`,
     );
     await expect(page.getByRole('textbox', { name: 'Instruction step 3' })).toHaveValue(
       expectedOrderedPhotoText,
     );
+    await expect(page.getByRole('textbox', { name: 'Instruction step 4' })).toHaveValue(
+      `Serve immediately.\n+photo${photoCode}-center`,
+    );
     await page.goto(`/recipes/${recipeId}`);
     await expect(page.locator('.recipe-instruction-photo .framed-media-image')).toHaveCount(3);
+    const instructionPhotos = page.locator('.recipe-instruction-photo');
+    await expect(instructionPhotos.first()).toHaveClass(/is-topspace/u);
+    await expect(instructionPhotos.nth(1)).toHaveClass(/is-topspace/u);
+    await expect(instructionPhotos.nth(2)).not.toHaveClass(/is-topspace/u);
     const instructionPhoto = page.locator('.recipe-instruction-photo .framed-media-image').first();
     await instructionPhoto.click();
     const instructionViewer = page.locator('.image-viewer-dialog').nth(1);
@@ -693,6 +718,28 @@ test('owners can insert an existing recipe photo into an instruction step @e2e',
     );
     expect(photoMargins.length).toBe(3);
     expect(photoMargins.every((margin) => margin >= 96 / 25.4)).toBe(true);
+    const topSpaceGeometry = await photoElements.evaluateAll((elements) =>
+      elements.map((element) => {
+        const style = getComputedStyle(element);
+        const instruction = element.parentElement;
+        if (!instruction) throw new Error('Expected the photo to have an instruction parent.');
+        const lineHeight = Number.parseFloat(getComputedStyle(instruction).lineHeight);
+        return {
+          lineHeight,
+          marginTop: Number.parseFloat(style.marginTop),
+          marginBottom: Number.parseFloat(style.marginBottom),
+        };
+      }),
+    );
+    const [firstTopSpace, secondTopSpace, noTopSpace] = topSpaceGeometry;
+    if (!firstTopSpace || !secondTopSpace || !noTopSpace) {
+      throw new Error('Expected the top-space and default photo measurements.');
+    }
+    expect(firstTopSpace.marginTop).toBeCloseTo(firstTopSpace.lineHeight, 1);
+    expect(secondTopSpace.marginTop).toBeCloseTo(secondTopSpace.lineHeight, 1);
+    for (const photo of topSpaceGeometry) {
+      expect(photo.marginBottom).toBeCloseTo(96 / 25.4, 1);
+    }
     await expect(photoElements.first()).toHaveClass(/is-step-only/u);
     await expect(photoElements.nth(1)).toHaveCSS('float', 'none');
     await expect(photoElements.nth(1)).toHaveClass(/is-nowrap/u);
@@ -808,7 +855,9 @@ test('owners can insert an existing recipe photo into an instruction step @e2e',
       expect(leadingTextBounds.y).toBeLessThan(photoBounds.y);
       expect(followingTextBounds.y).toBeGreaterThanOrEqual(photoBounds.y + photoBounds.height - 1);
     } else {
-      expect(Math.abs(leadingTextBounds.y - photoBounds.y)).toBeLessThan(8);
+      expect(photoBounds.y - leadingTextBounds.y).toBeGreaterThanOrEqual(
+        firstTopSpace.lineHeight - 4,
+      );
       expect(leadingTextBounds.right).toBeLessThanOrEqual(photoBounds.x);
       expect(followingTextBounds.right).toBeLessThanOrEqual(photoBounds.x);
     }

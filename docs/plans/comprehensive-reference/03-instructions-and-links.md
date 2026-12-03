@@ -75,7 +75,10 @@
     `-center` centers it, `-steponly` limits text wrapping to that instruction
     step, and `-nowrap` places it on its own line so prose does not flow beside
     it. `-left` and `-center` are mutually exclusive; `-steponly` and `-nowrap`
-    cannot be combined. Authors may enter modifiers in any order, and the editor
+    cannot be combined. `-topspace` adds one instruction-text line-height of
+    outer spacing above the photo. Existing bottom margin and inter-step spacing
+    are unchanged; there is no bottom-spacing modifier. Authors may enter
+    modifiers in any order, and the editor
     preserves that order while typing, saving, and reopening. Rendering
     interprets each modifier independently of its position. Without a width
     suffix, use 200px. Existing saved numeric width suffixes remain readable;

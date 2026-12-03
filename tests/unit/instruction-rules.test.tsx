@@ -319,6 +319,41 @@ describe('instruction mention rules', () => {
     expect(unlinkInstructionPhoto(`[[photo:${photoId}]]-center-w240-steponly`, photoId)).toBe('');
   });
 
+  it('round-trips the top-space photo modifier and leaves old padding tags literal', () => {
+    const photos = [{ id: photoId, reference_code: 37 }];
+    const suffix = '-topspace';
+    expect(parseInstructionPhotoModifiers(suffix)).toEqual({
+      alignment: 'right',
+      topSpace: true,
+    });
+    const editorValue = `+photo37${suffix}`;
+    const markdown = updateInstructionMarkdownFromEditor('', editorValue, photos);
+    expect(markdown).toBe(`[[photo:${photoId}]]${suffix}`);
+    expect(getInstructionEditorValue(markdown, photos)).toBe(editorValue);
+    expect(parseInstructionMarkdown(markdown)[0]).toEqual({
+      type: 'paragraph',
+      content: [{ type: 'photo', id: photoId, topSpace: true }],
+    });
+
+    const combined = '+photo37-w240-topspace-left';
+    const combinedMarkdown = updateInstructionMarkdownFromEditor('', combined, photos);
+    expect(combinedMarkdown).toBe(`[[photo:${photoId}]]-w240-topspace-left`);
+    expect(getInstructionEditorValue(combinedMarkdown, photos)).toBe(combined);
+    expect(parseInstructionPhotoModifiers('-topspace-topspace')).toBeNull();
+    for (const unsupportedSuffix of [
+      '-padding',
+      '-padding-top',
+      '-padding-bottom',
+      '-padding-',
+      '-padding-t',
+    ]) {
+      expect(parseInstructionPhotoModifiers(unsupportedSuffix)).toBeNull();
+      expect(updateInstructionMarkdownFromEditor('', `+photo37${unsupportedSuffix}`, photos)).toBe(
+        `+photo37${unsupportedSuffix}`,
+      );
+    }
+  });
+
   it('resolves a typed photo code when prose immediately follows it', () => {
     expect(
       updateInstructionMarkdownFromEditor('', 'Sizzles. +photo18Then', [

@@ -257,7 +257,23 @@ test('an account can sign in, use the private shell, and sign out @e2e @a11y', a
       /reset remains incomplete until managed files are deleted/u,
     );
     await expect(page.getByRole('heading', { name: 'Keyboard shortcuts' })).toBeVisible();
-    await expect(page.getByText('+photo37-w240-left-steponly')).toBeVisible();
+    const photoHelp = page
+      .locator('.help-encoding-list > div')
+      .filter({ has: page.getByText('Photo', { exact: true }) });
+    await expect(photoHelp).toBeVisible();
+    await expect(photoHelp).toContainText(/Type \+p to open a four-column photo picker/u);
+    await expect(photoHelp).toContainText(
+      /-topspace is the only spacing modifier; existing bottom spacing stays unchanged/u,
+    );
+    await expect(photoHelp).toContainText(/-left and -center cannot be combined/u);
+    await expect(photoHelp).toContainText(/Widths are bounded by the available space/u);
+    const photoPickerKeyboardHelp = page
+      .getByRole('listitem')
+      .filter({ hasText: 'instruction photo picker' });
+    await expect(photoPickerKeyboardHelp).toContainText(
+      /Tab moves through photo choices;\s*Enter or Space inserts the focused photo/u,
+    );
+    await expect(photoPickerKeyboardHelp).toContainText(/Escape closes it without removing \+p/u);
     await expect(page.getByText('#sugar-sauce-1', { exact: true })).toBeVisible();
     await expect(
       page.getByRole('heading', { name: 'Editing ingredients', level: 3 }),

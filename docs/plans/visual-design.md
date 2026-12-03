@@ -1518,9 +1518,12 @@ line where it fits. A photo marker at the beginning of a new authored line
 starts on the following rendered line; inline markers retain the existing
 wrapping behavior. Text after an inline photo and later photo-free instructions
 wrap beside the float. Narrow screens use left-aligned blocks. Maintain at least
-1mm vertical separation below every photo. A later instruction containing another
-photo clears below the existing float before placing its own image. Floats end
-with the instruction list. The reference is supplemental, uses empty
+1mm vertical separation below every photo. `-topspace` adds one
+instruction-text line-height of outer spacing above the photo; existing bottom
+margin and inter-step spacing remain unchanged. The modifier preserves
+horizontal spacing, float, and text wrapping. A later instruction containing
+another photo clears below the existing float before placing its own image.
+Floats end with the instruction list. The reference is supplemental, uses empty
 alternative text, and has no caption or description. Removal confirms once and
 atomically removes the photo and all references. Private and public readers
 resolve the image only after their respective recipe authorization checks.

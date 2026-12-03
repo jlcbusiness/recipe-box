@@ -215,6 +215,7 @@ export function InstructionStepsEditor({
       start,
       end,
       `[[photo:${assetId}]]`,
+      photos,
     );
     const selectionEnd = start + `+photo${String(photo.reference_code).padStart(2, '0')}`.length;
     pendingFocus.current = { stepId, selectionStart: selectionEnd, selectionEnd };
