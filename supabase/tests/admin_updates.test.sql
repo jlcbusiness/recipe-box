@@ -3,7 +3,7 @@ begin;
 set local role postgres;
 set local search_path = extensions, public;
 
-select plan(56);
+select plan(64);
 
 insert into auth.users (
   id,
@@ -160,6 +160,61 @@ select is(
   (select kind from public.app_updates where body_markdown = 'Change the existing behavior'),
   'change',
   'Change classification is stored'
+);
+select lives_ok(
+  $$select public.admin_update_create('Far-off follow-up', 'later')$$,
+  'an admin can create an update classified as Later'
+);
+select is(
+  (select kind from public.app_updates where body_markdown = 'Far-off follow-up'),
+  'later',
+  'Later classification is stored'
+);
+select lives_ok(
+  $$select public.admin_update_update(
+    (select id from public.app_updates where body_markdown = 'Change the existing behavior'),
+    1,
+    'Change the existing behavior',
+    'later'
+  )$$,
+  'an admin can change an existing type to Later'
+);
+select is(
+  (select kind from public.app_updates where body_markdown = 'Change the existing behavior'),
+  'later',
+  'existing update can be changed to Later'
+);
+select is(
+  (select before_state ->> 'kind'
+   from public.admin_update_events
+   where update_id = (select id from public.app_updates where body_markdown = 'Change the existing behavior')
+     and event_type = 'classification_changed'
+   order by id desc limit 1),
+  'change',
+  'Later classification audit records the previous type'
+);
+select is(
+  (select after_state ->> 'kind'
+   from public.admin_update_events
+   where update_id = (select id from public.app_updates where body_markdown = 'Change the existing behavior')
+     and event_type = 'classification_changed'
+   order by id desc limit 1),
+  'later',
+  'Later classification audit records the new type'
+);
+select lives_ok(
+  $$select public.admin_update_update(
+    (select id from public.app_updates where body_markdown = 'Change the existing behavior'),
+    2,
+    'Change the existing behavior',
+    'change'
+  )$$,
+  'an admin can change an existing Later type back to Change'
+);
+select is(
+  (select kind from public.app_updates where body_markdown = 'Change the existing behavior'),
+  'change',
+  'existing update can be changed from Later'
 );
 select throws_ok(
   $$select public.admin_update_create('Invalid type', 'tweak')$$,
@@ -444,7 +499,15 @@ select is(
   'deleting the actor account does not delete global updates'
 );
 select is(
-  (select actor_id from public.admin_update_events order by id limit 1),
+  (select actor_id
+   from public.admin_update_events
+   where update_id = (
+     select id
+     from public.app_updates
+     where body_markdown = 'Fix the first issue more clearly'
+   )
+   order by id
+   limit 1),
   null::uuid,
   'deleting the actor nulls audit attribution without deleting history'
 );

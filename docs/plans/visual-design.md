@@ -654,24 +654,25 @@ classification, and row actions stay on the first row. Reflow follows the
 available text width, not a viewport breakpoint.
 Completed entries show their version in a small, borderless 8pt label centered
 in the Done column and cannot be reordered. **Fix** uses a high-contrast olive
-treatment, **Change** a high-contrast plum treatment, and **Feature** a
-high-contrast light-blue treatment.
+treatment, **Change** a high-contrast plum treatment, **Feature** a
+high-contrast light-blue treatment, and **Later** a warm amber treatment with
+a `#fff0c2` fill and `#624600` text.
 
 Clicking a text field edits it in place. Leaving the row saves a valid draft;
 Escape discards the draft. The top field promotes entered text into an update
 row, and each saved row retains an empty field above it for the next update.
-The required type picker is a compact **+ Add tag** pill until Fix, Change, or
-Feature is chosen; it can also change the type of a saved entry. Choosing a
-type while the top draft contains text creates the entry immediately; with no
-text, the type remains staged in the draft. No add, edit, archive, or restore
-action buttons or explanatory helper text are shown. A small eye/eye-off control hides
-or reveals completed entries; its icon reflects current visibility (crossed
-eye when hidden, open eye when visible), and incomplete entries are always
-visible. Each saved entry ends with an icon-only X that opens a confirmation
-before permanently deleting the entry and its audit history. Previously
-archived database entries appear as ordinary rows, without an Archived label or
-archive control. The authoring field uses plain Markdown and does not interpret
-recipe-specific autocomplete or tokens.
+The required type picker is a compact **+ Add tag** pill until Fix, Change,
+Feature, or Later is chosen; it can also change the type of a saved entry.
+Choosing a type while the top draft contains text creates the entry
+immediately; with no text, the type remains staged in the draft. No add, edit,
+archive, or restore action buttons or explanatory helper text are shown. A
+small eye/eye-off control hides or reveals completed entries; its icon reflects
+current visibility (crossed eye when hidden, open eye when visible), and
+incomplete entries are always visible. Each saved entry ends with an icon-only
+X that opens a confirmation before permanently deleting the entry and its
+audit history. Previously archived database entries appear as ordinary rows,
+without an Archived label or archive control. The authoring field uses plain
+Markdown and does not interpret recipe-specific autocomplete or tokens.
 Incomplete entries keep a persistent manual order, and newly created or
 reopened entries start at the top. Completed entries follow the incomplete
 entries and sort by completion time, newest first. The reorder handle supports
@@ -694,8 +695,9 @@ dialogs are centered in the visual viewport. Mobile rows preserve
 the compact left-center-right layout without page-level horizontal scrolling.
 Touch targets for tabs, checkboxes, type selection, the visibility control, and
 the delete action are at least 48px while their visible controls remain
-compact. The Fix, Change, and Feature text/fill pairs exceed the 4.5:1 WCAG AA contrast
-threshold. Change uses a `#eee7f4` fill and `#41325f` text.
+compact. The Fix, Change, Feature, and Later text/fill pairs exceed the 4.5:1
+WCAG AA contrast threshold. Change uses a `#eee7f4` fill and `#41325f` text;
+Later uses a `#fff0c2` fill and `#624600` text.
 
 ## Settings (Slice 14A)
 

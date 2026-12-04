@@ -658,6 +658,11 @@
   color: #173d50;
 }
 
+.admin-update-kind-tag.is-later {
+  background: #fff0c2;
+  color: #624600;
+}
+
 .admin-updates .admin-update-type-picker {
   min-width: 44px;
   min-height: 44px;

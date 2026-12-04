@@ -103,7 +103,7 @@ describe('Admin Updates API route', () => {
           '2026-11-05T00:00:00.000Z',
           0,
         ),
-        update('00000000-0000-4000-8000-000000000001', 'Open second', 'fix', null, null, 2),
+        update('00000000-0000-4000-8000-000000000001', 'Open second', 'later', null, null, 2),
         update(
           '00000000-0000-4000-8000-000000000002',
           'Archived open first',
@@ -153,7 +153,7 @@ describe('Admin Updates API route', () => {
         {
           id: '00000000-0000-4000-8000-000000000001',
           body_markdown: 'Open second',
-          kind: 'fix',
+          kind: 'later',
           completed_version: null,
           completed_at: null,
           sort_order: 2,

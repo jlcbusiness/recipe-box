@@ -295,15 +295,16 @@ delete Admin accounts or transfer Owner status.
   saves its valid draft; Escape discards it. Invalid or failed saves retain the
   draft in the row, and switching rows saves a valid draft before opening the
   next one.
-- Choosing Fix, Change, or Feature while the top draft contains text creates
+- Choosing Fix, Change, Feature, or Later while the top draft contains text creates
   the entry immediately. With no text, the type remains staged in the draft;
   saved-row type changes continue to save through the inline editor.
 - Each saved entry has Markdown body text and exactly one required
-  classification: **Fix**, **Change**, or **Feature**. Fix identifies a
-  correction to unintended behavior, Change a deliberate modification to
-  existing behavior, and Feature a new capability. No unclassified entry can
-  be submitted, and an existing classification can be changed but not cleared.
-  No additional classifications are included.
+  classification: **Fix**, **Change**, **Feature**, or **Later**. Fix identifies
+  a correction to unintended behavior, Change a deliberate modification to
+  existing behavior, Feature a new capability, and Later work deferred for a
+  future time rather than ready to pursue immediately. No unclassified entry
+  can be submitted, and an existing classification can be changed but not
+  cleared. These are the only classification choices.
 - Entry text supports safe common Markdown formatting and lists, but not raw
   HTML, images, recipe-specific tokens, or recipe autocomplete behavior.
 - The **Done** column appears first. An incomplete entry is represented by a

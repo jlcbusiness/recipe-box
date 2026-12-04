@@ -3,7 +3,7 @@
 > **Reference Note:** For the complete catalog of all requirements, edge cases,
 > UI behaviors, and design discussions, see [comprehensive reference](comprehensive-reference.md).
 
-The current product baseline is **v1.26.0**. Unscheduled improvements and
+The current product baseline is **v1.28.1**. Unscheduled improvements and
 verification follow-ups remain in the [deferred-work inventory](discussion/later.md);
 they are not blockers to this release.
 
@@ -318,6 +318,15 @@ question. Its output is a decision-log entry, not shipped code.
   clear behavior. The sticky visual copy is not in the keyboard tab order, and
   mobile rows remain unchanged. When viewport clamping makes the open
   List-columns chooser overlap fixed navigation, it stacks above the navigation.
+
+### Phase 22: Admin Updates Later type
+
+- **Admin Updates Effort 8 (implemented; app version 1.28.0):**
+  [Later entry type](slices/updates/effort-8-admin-updates-later-type.md)
+  adds Later as the fourth required, mutually exclusive classification beside
+  Fix, Change, and Feature. It reuses the existing audit and read-only API
+  paths without adding a field or changing completion and ordering behavior.
+  App version 1.28.1 refines the Later pill to a warm amber color treatment.
 
 ## Completion Rule
 

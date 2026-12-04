@@ -28,6 +28,29 @@ function updateRow(page: import('@playwright/test').Page, body: string) {
     .filter({ has: page.getByRole('checkbox', { name: `Mark "${body.slice(0, 60)}" done` }) });
 }
 
+async function getKindTagContrast(row: ReturnType<typeof updateRow>) {
+  return row.locator('.admin-update-kind-tag').evaluate((element: HTMLElement) => {
+    const luminance = (color: string) => {
+      const channels = color.match(/[\d.]+/gu);
+      if (!channels || channels.length < 3) {
+        throw new Error(`Could not read the computed color: ${color}`);
+      }
+      const [red, green, blue] = channels
+        .slice(0, 3)
+        .map(Number)
+        .map((value) => {
+          const channel = value / 255;
+          return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+        });
+      return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+    };
+    const style = getComputedStyle(element);
+    const foreground = luminance(style.color);
+    const background = luminance(style.backgroundColor);
+    return (Math.max(foreground, background) + 0.05) / (Math.min(foreground, background) + 0.05);
+  });
+}
+
 async function updateOrder(
   page: import('@playwright/test').Page,
   expectedBodies: readonly string[],
@@ -469,30 +492,7 @@ test('admins can manage classified updates and versioned completion @e2e @a11y',
     await expect(savedRow).toHaveCount(1);
     await expect(savedRow.locator('textarea')).toHaveValue(savedBody);
     await expect(savedRow.getByText('Change', { exact: true })).toBeVisible();
-    const changeContrast = await savedRow
-      .locator('.admin-update-kind-tag')
-      .evaluate((element: HTMLElement) => {
-        const luminance = (color: string) => {
-          const channels = color.match(/[\d.]+/gu);
-          if (!channels || channels.length < 3) {
-            throw new Error(`Could not read the computed color: ${color}`);
-          }
-          const [red, green, blue] = channels
-            .slice(0, 3)
-            .map(Number)
-            .map((value) => {
-              const channel = value / 255;
-              return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
-            });
-          return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
-        };
-        const style = getComputedStyle(element);
-        const foreground = luminance(style.color);
-        const background = luminance(style.backgroundColor);
-        return (
-          (Math.max(foreground, background) + 0.05) / (Math.min(foreground, background) + 0.05)
-        );
-      });
+    const changeContrast = await getKindTagContrast(savedRow);
     expect(changeContrast).toBeGreaterThanOrEqual(4.5);
     await expect(page.locator('.admin-updates [role="status"]')).not.toBeEmpty();
     const updateId = await savedRow.locator('[data-update-done]').getAttribute('data-update-done');
@@ -538,21 +538,37 @@ test('admins can manage classified updates and versioned completion @e2e @a11y',
     await textField.click();
     await textField.fill(editedText);
     const currentTypePicker = row.getByRole('combobox', { name: 'Change' });
-    const featureOption = page.getByRole('option', { name: 'Feature', exact: true });
+    const laterOption = page.getByRole('option', { name: 'Later', exact: true });
     if (testInfo.project.name === 'Fold 6') {
       await currentTypePicker.tap();
-      await featureOption.tap();
+      await expect(laterOption).toBeVisible();
+      await laterOption.tap();
     } else {
       await currentTypePicker.click();
-      await featureOption.click();
+      await expect(laterOption).toBeVisible();
+      await laterOption.click();
     }
     await page.getByRole('heading', { name: 'Application updates' }).click();
     await expect(page.locator('.admin-updates [role="status"]')).toHaveText('Update saved.');
     await expect(textField).toHaveValue(editedText);
     await expect(textField).toHaveAttribute('readonly', '');
-    await expect(row.getByRole('combobox', { name: 'Feature' })).toBeVisible();
+    await expect(row.getByRole('combobox', { name: 'Later' })).toBeVisible();
+    const laterContrast = await getKindTagContrast(row);
+    expect(laterContrast).toBeGreaterThanOrEqual(4.5);
+    await expect(row.locator('.admin-update-kind-tag')).toHaveCSS(
+      'background-color',
+      'rgb(255, 240, 194)',
+    );
+    await expect(row.locator('.admin-update-kind-tag')).toHaveCSS('color', 'rgb(98, 70, 0)');
+    await page.screenshot({ path: testInfo.outputPath('admin-updates-later.png') });
+    await page.reload();
+    await expect(page.getByRole('tabpanel', { name: 'Updates' })).toBeVisible();
+    await waitForUpdatesInteractionReady(page, useTouch);
+    await expect(row.getByRole('combobox', { name: 'Later' })).toBeVisible();
+    await expect(textField).toHaveValue(editedText);
 
-    await row.getByRole('checkbox', { name: /done/i }).click();
+    const completionCheckbox = row.getByRole('checkbox', { name: /done/i });
+    await completionCheckbox.click();
     const versionDialog = page.getByRole('dialog', { name: 'Complete update' });
     await expect(versionDialog).toBeVisible();
     await expectDialogCentered(page, versionDialog);
@@ -605,7 +621,7 @@ test('admins can manage classified updates and versioned completion @e2e @a11y',
     });
 
     await expect(textField).toHaveValue(editedText);
-    await expect(row.getByRole('combobox', { name: 'Feature' })).toBeVisible();
+    await expect(row.getByRole('combobox', { name: 'Later' })).toBeVisible();
 
     for (const width of [641, 640, 473, 390]) {
       await page.setViewportSize({ width, height: 844 });
@@ -829,6 +845,7 @@ test('admins reflow update text by available content width @e2e', async ({
       await typePicker.click();
     }
     await expect(page.getByRole('option', { name: 'Fix', exact: true })).toBeVisible();
+    await expect(page.getByRole('option', { name: 'Later', exact: true })).toBeVisible();
     await page.keyboard.press('Escape');
 
     const completionCheckbox = row.getByRole('checkbox', { name: /done/i });

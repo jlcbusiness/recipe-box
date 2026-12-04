@@ -62,8 +62,9 @@ unset ADMIN_UPDATES_API_KEY
 The response is JSON with an `updates` array. Each entry contains `id`,
 `body_markdown`, `kind`, `completed_version`, `completed_at`, `is_archived`,
 `sort_order`, `created_at`, and `updated_at`. Completed and archived entries
-are included. The API applies the Updates page's ordering rules and sets
-`Cache-Control` to prevent caching.
+are included. `kind` is one of `fix`, `change`, `feature`, or `later`. The API
+applies the Updates page's ordering rules and sets `Cache-Control` to prevent
+caching.
 
 Missing or incorrect credentials return `401`. If the server key is missing
 or the request cannot be served, the API returns `503`. Other HTTP methods
@@ -85,7 +86,7 @@ to the VS Code process:
    read -r -s ADMIN_UPDATES_API_KEY
    printf '\n'
    export ADMIN_UPDATES_API_KEY
-   code .
+   code /home/joshlamont/Code/recipe-box.code-workspace
    ```
 
    The key is not part of the command or shell history. If Copilot runs on a

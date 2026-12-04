@@ -39,6 +39,7 @@ const kindOptions: PicklistOption[] = [
   { value: 'fix', label: 'Fix' },
   { value: 'change', label: 'Change' },
   { value: 'feature', label: 'Feature' },
+  { value: 'later', label: 'Later' },
 ];
 
 const ADMIN_UPDATE_TEXT_REFLOW_THRESHOLD_PX = 192;
@@ -47,6 +48,7 @@ const kindLabels: Record<AdminUpdateKind, string> = {
   fix: 'Fix',
   change: 'Change',
   feature: 'Feature',
+  later: 'Later',
 };
 
 type UpdateEditor = {
@@ -657,7 +659,7 @@ export function AdminUpdates({ updates }: { updates: AdminUpdate[] }) {
     const kind = currentEditor.kind;
     if (!kind) {
       queuedInlineEditorRef.current = null;
-      setError('Choose Fix, Change, or Feature before saving.');
+      setError('Choose Fix, Change, Feature, or Later before saving.');
       return;
     }
     if (updateId !== null && currentEditor.revision === null) {
