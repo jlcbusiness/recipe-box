@@ -1,7 +1,8 @@
 # Admin Updates Effort Assessment
 
 **Prepared:** November 27, 2026  
-**Status:** Exploratory estimates; no implementation work included
+**Status:** Historical estimate snapshot; Sort/filter by tags was clarified
+and implemented in app version 1.27.2.
 
 ## Scope and estimate scale
 
@@ -41,7 +42,7 @@ The endpoint and response contract are documented in
 | Photo insertion turns `+p` into `+p+photo-##` and moves the cursor | 2 | M | Medium | Photo triggers and caret restoration are in [instruction-steps-editor.tsx](../../src/app/recipes/instruction-steps-editor.tsx); related insertion coverage exists in [reported-fixes.spec.ts](../../tests/e2e/reported-fixes.spec.ts). |
 | Makes accepts decimals | 3 | M | Medium | Makes is currently parsed as an integer in [recipe-rules.ts](../../src/lib/recipes/recipe-rules.ts), and [unit tests](../../tests/unit/recipe-rules.test.tsx) expect `1.5` to fail. The estimate assumes decimal values are stored, not fraction text preserved. |
 | Add `-padding`, `-top`, and `-bottom` image tags | 3 | M | Medium | Photo token parsing and insertion are in [instruction-steps-editor.tsx](../../src/app/recipes/instruction-steps-editor.tsx). This spans instruction editing and rendering, with tag syntax needing tests. |
-| Sort/filter by tags | 3 | M | Medium | A Tags filter and tag query fields already exist in [recipe-filter-builder.tsx](../../src/app/recipes/find/recipe-filter-builder.tsx) and [search.ts](../../src/lib/recipes/search.ts). The estimate assumes an additional sort/filter operation; which one is missing needs confirmation. |
+| Sort/filter by tags | 3 | M | Medium | The request was clarified to cover every visible Details column in Find and publication recipe lists, not Tags alone. Implemented in app version 1.27.2; Tag facets list individual values and match recipe membership, and compact headers use the approved context-menu, long-press, and keyboard filter behavior. See the [Effort 7 implementation brief](slices/updates/effort-7-sort-filter-by-tags.md). |
 
 ## Change
 

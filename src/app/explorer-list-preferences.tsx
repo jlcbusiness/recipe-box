@@ -3,7 +3,15 @@
 import { Settings2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import type { CSSProperties, PointerEvent, ReactNode } from 'react';
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import {
   defaultExplorerDisplayPreferences,
   type ExplorerColumnDefinition,
@@ -125,6 +133,7 @@ export function ExplorerListPreferences({
   const mobileRight = useMobileHand() === 'right' && context === 'recipes-find';
   const defaultPreferences = defaultExplorerDisplayPreferences(context, definitions);
   const [preferences, setPreferences] = useState(() => initialPreferences ?? defaultPreferences);
+  const [headerWidths, setHeaderWidths] = useState<Record<string, number>>({});
   const [isOpen, setIsOpen] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
@@ -138,6 +147,60 @@ export function ExplorerListPreferences({
   const autoSelectRequestHandledRef = useRef<string | null>(null);
   stateRef.current = state;
   preferencesRef.current = preferences;
+
+  useLayoutEffect(() => {
+    if (
+      state.view !== 'details' ||
+      (context !== 'recipes-find' && !context.startsWith('publication-recipes:'))
+    ) {
+      setHeaderWidths((current) => (Object.keys(current).length === 0 ? current : {}));
+      return;
+    }
+
+    const root = rootRef.current;
+    if (!root) return;
+    const measuredWidths: Record<string, number> = {};
+    for (const header of root.querySelectorAll<HTMLElement>('th[data-explorer-column]')) {
+      const column = header.dataset.explorerColumn;
+      const label = header.querySelector<HTMLElement>('.recipe-list-sort-header-label');
+      if (!column || !label) continue;
+
+      const labelStyle = getComputedStyle(label);
+      const probe = label.cloneNode(true) as HTMLElement;
+      probe.style.position = 'fixed';
+      probe.style.left = '-10000px';
+      probe.style.top = '0';
+      probe.style.display = 'inline-block';
+      probe.style.width = 'max-content';
+      probe.style.minWidth = 'max-content';
+      probe.style.whiteSpace = 'nowrap';
+      probe.style.overflowWrap = 'normal';
+      probe.style.font = labelStyle.font;
+      probe.style.letterSpacing = labelStyle.letterSpacing;
+      probe.style.wordSpacing = labelStyle.wordSpacing;
+      probe.style.textTransform = labelStyle.textTransform;
+      document.body.append(probe);
+      const labelWidth = probe.getBoundingClientRect().width;
+      probe.remove();
+
+      const headerStyle = getComputedStyle(header);
+      const padding =
+        Number.parseFloat(headerStyle.paddingLeft) + Number.parseFloat(headerStyle.paddingRight);
+      measuredWidths[column] = Math.max(40, Math.ceil(labelWidth + 18 + padding) + 1);
+    }
+
+    setHeaderWidths((current) => {
+      const currentKeys = Object.keys(current);
+      const measuredKeys = Object.keys(measuredWidths);
+      if (
+        currentKeys.length === measuredKeys.length &&
+        measuredKeys.every((key) => current[key] === measuredWidths[key])
+      ) {
+        return current;
+      }
+      return measuredWidths;
+    });
+  }, [context, preferences.visible_columns, state.view]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -206,6 +269,9 @@ export function ExplorerListPreferences({
       const width = preferences.column_widths[key];
       if (width !== undefined) {
         return `${Math.min(maxWidth, Math.max(minWidth, width))}px`;
+      }
+      if (headerWidths[key] !== undefined) {
+        return `${Math.max(minWidth, headerWidths[key])}px`;
       }
       if (context === 'recipes-find') {
         return `${minWidth}px`;

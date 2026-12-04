@@ -533,7 +533,7 @@
   width: 100%;
   max-width: 100%;
   min-width: 0;
-  column-gap: 3mm;
+  column-gap: 0.75mm;
   grid-template-columns: var(--explorer-list-grid-template-columns);
   border-collapse: separate;
   border-spacing: 0;
@@ -562,7 +562,8 @@
 }
 
 .private-content .recipe-list.publication-recipe-list tr th {
-  padding-right: calc(4px + 3mm);
+  padding-right: 9px;
+  padding-left: 3px;
 }
 
 .recipes-main .publication-recipe-list td a {

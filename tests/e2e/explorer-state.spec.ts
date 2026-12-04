@@ -1577,6 +1577,42 @@ test('publication recipe mobile filters follow visible columns @e2e', async ({ p
     await columnPicker.click();
     await expect(opinionOption).toHaveCount(0);
     await page.keyboard.press('Escape');
+
+    await page.setViewportSize({ width: 300, height: 675 });
+    await page.getByRole('button', { name: 'Choose List columns' }).click();
+    const columnPopover = page.locator('.explorer-list-preferences-popover');
+    await expect(columnPopover).toBeVisible();
+    const popoverBounds = await columnPopover.boundingBox();
+    expect(popoverBounds).not.toBeNull();
+    if (!popoverBounds) throw new Error('Expected the List columns chooser to be measurable.');
+    const mobileViewportWidth = await page.evaluate(
+      () => document.documentElement.clientWidth,
+    );
+    expect(popoverBounds.x).toBeGreaterThanOrEqual(8);
+    expect(popoverBounds.x + popoverBounds.width).toBeLessThanOrEqual(mobileViewportWidth - 8);
+    await expect(page.getByRole('checkbox', { name: 'Page', exact: true })).toBeInViewport();
+    const scrollMetrics = await columnPopover.evaluate((element) => ({
+      clientHeight: element.clientHeight,
+      scrollHeight: element.scrollHeight,
+    }));
+    expect(scrollMetrics.scrollHeight).toBeGreaterThan(scrollMetrics.clientHeight);
+    await columnPopover.evaluate((element) => {
+      element.scrollTop = element.scrollHeight;
+    });
+    const lastColumn = page.getByRole('checkbox', { name: 'Last Made', exact: true });
+    await expect(lastColumn).toBeInViewport();
+    const lastColumnBounds = await lastColumn.boundingBox();
+    const scrolledPopoverBounds = await columnPopover.boundingBox();
+    expect(lastColumnBounds).not.toBeNull();
+    expect(scrolledPopoverBounds).not.toBeNull();
+    if (!lastColumnBounds || !scrolledPopoverBounds) {
+      throw new Error('Expected the final column option inside the scrollable chooser.');
+    }
+    expect(lastColumnBounds.y).toBeGreaterThanOrEqual(scrolledPopoverBounds.y);
+    expect(lastColumnBounds.y + lastColumnBounds.height).toBeLessThanOrEqual(
+      scrolledPopoverBounds.y + scrolledPopoverBounds.height,
+    );
+    await page.keyboard.press('Escape');
   } finally {
     await deleteTestUser(request, user);
   }

@@ -27,7 +27,7 @@
     width: 100%;
     max-width: 100%;
     min-width: 0;
-    column-gap: 3mm;
+    column-gap: 0.75mm;
     grid-template-columns: var(--explorer-list-grid-template-columns);
     border-collapse: separate;
     border-spacing: 0;
@@ -47,6 +47,11 @@
   .find-recipes-list th,
   .find-recipes-list td {
     min-width: 0;
+  }
+
+  .private-content .recipe-list.find-recipes-list tr th {
+    padding-left: 3px;
+    padding-right: 9px;
   }
 
   .find-recipes-list th[data-explorer-column="name"],

@@ -1,4 +1,3 @@
-import { ArrowDown, ArrowUp } from 'lucide-react';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import {
@@ -73,6 +72,7 @@ import {
   RecipeSearchTabs,
 } from './recipe-search-tabs';
 import {
+  RecipeColumnSortLink,
   RecipeSearchClearFilters,
   RecipeSearchPagination,
   RecipeSearchToolbar,
@@ -104,29 +104,6 @@ type FindRecipesPageProps = {
 
 function firstValue(value: string | string[] | undefined) {
   return Array.isArray(value) ? (value[0] ?? '') : (value ?? '');
-}
-
-function recipeSortHref(
-  params: FindRecipesSearchParams,
-  currentSort: RecipeSearchSortKey,
-  currentDirection: 'asc' | 'desc',
-  targetSort: RecipeSearchSortKey,
-) {
-  const searchParams = new URLSearchParams();
-  for (const [key, value] of Object.entries(params)) {
-    if (key === 'auto_select_columns' || key === 'no_auto_select_columns' || value === undefined) {
-      continue;
-    }
-    for (const item of Array.isArray(value) ? value : [value]) searchParams.append(key, item);
-  }
-  searchParams.set('sort', targetSort);
-  searchParams.set(
-    'direction',
-    currentSort === targetSort ? (currentDirection === 'asc' ? 'desc' : 'asc') : 'asc',
-  );
-  searchParams.set('page', '1');
-  searchParams.set('view', 'details');
-  return `/recipes/find?${searchParams.toString()}`;
 }
 
 export const metadata = {
@@ -542,13 +519,14 @@ export default async function FindRecipesPage({ searchParams }: FindRecipesPageP
 
   const countLabel = `${matchingCount} ${matchingCount === 1 ? 'recipe' : 'recipes'} found`;
   const hasCriteria = Boolean(query.trim() || combinedFilters.length > 0);
-  const columnFilterOptions = {
+  const columnFilterOptions: Partial<Record<RecipeSearchColumnKey, RecipeSearchFacetOption[]>> = {
+    ...mobileColumnFacets,
     name: nameFacets,
     publication: publicationFacets,
     state: stateFacets,
     visibility: [
-      { value: 'private', label: 'Private' },
-      { value: 'linkable', label: 'Linkable' },
+      { value: 'private', label: 'Private', count: 0 },
+      { value: 'linkable', label: 'Linkable', count: 0 },
     ],
     total_time_minutes: totalTimeFacets,
     publication_page: pageFacets,
@@ -556,17 +534,11 @@ export default async function FindRecipesPage({ searchParams }: FindRecipesPageP
     citation: citationFacets,
     made_count: [],
     last_made_at: [],
-  };
-  const mobileColumnFilterOptions = {
-    ...columnFilterOptions,
     opinion: opinionFacets,
     meal_type: mealTypeFacets,
     food_type: foodTypeFacets,
   };
-  const isFilterColumn = (key: string): key is keyof typeof columnFilterOptions =>
-    key in columnFilterOptions;
-  const isMobileFilterColumn = (key: string): key is keyof typeof mobileColumnFilterOptions =>
-    key in mobileColumnFilterOptions;
+  const isFilterColumn = (key: string): key is RecipeSearchColumnKey => key in columnFilterOptions;
   const mobileColumnFilterFields = recipeColumns.map(({ key, label }) => ({
     field: key as RecipeColumnFilterKey,
     label,
@@ -574,13 +546,10 @@ export default async function FindRecipesPage({ searchParams }: FindRecipesPageP
     comparisonFilter: filters.find(
       (filter) => filter.field === getRecipeSearchComparisonColumn(key)?.filterField,
     ),
-    options:
-      (isMobileFilterColumn(key) ? mobileColumnFilterOptions[key] : undefined) ??
-      mobileColumnFacets[key as RecipeSearchColumnKey] ??
-      [],
+    options: (isFilterColumn(key) ? columnFilterOptions[key] : undefined) ?? [],
   }));
   const hasActiveFilters = Boolean(mainIngredientsOnly || combinedFilters.length > 0);
-  const columnFilter = (field: keyof typeof columnFilterOptions, compact = false) => {
+  const columnFilter = (field: RecipeSearchColumnKey, label: string, compact = false) => {
     const comparisonColumn = getRecipeSearchComparisonColumn(field);
     return (
       <RecipeColumnFilter
@@ -589,6 +558,7 @@ export default async function FindRecipesPage({ searchParams }: FindRecipesPageP
         baseQuery={query}
         columnSelections={columnSelections}
         compact={compact}
+        headerTrigger={compact}
         comparisonFilter={
           comparisonColumn
             ? filters.find((filter) => filter.field === comparisonColumn.filterField)
@@ -597,8 +567,9 @@ export default async function FindRecipesPage({ searchParams }: FindRecipesPageP
         comparisonKind={comparisonColumn?.kind}
         direction={sortDirection}
         field={field}
+        fieldLabel={label}
         mainIngredientsOnly={mainIngredientsOnly}
-        options={columnFilterOptions[field]}
+        options={columnFilterOptions[field] ?? []}
         querySubmitted={querySubmitted}
         selectedValues={columnSelections[field]}
         sort={sortKey}
@@ -805,7 +776,7 @@ export default async function FindRecipesPage({ searchParams }: FindRecipesPageP
               <table className="recipe-list find-recipes-list">
                 <thead>
                   <tr>
-                    {recipeColumns.map(({ key, label, minWidth }) => {
+                    {recipeColumns.map(({ key, label }) => {
                       const sortableOption = allSortOptions.find((option) => option.value === key);
                       const markerHeader =
                         key === 'starred' ? (
@@ -824,38 +795,25 @@ export default async function FindRecipesPage({ searchParams }: FindRecipesPageP
                           }
                           data-explorer-column={key}
                           key={key}
-                          style={{ minWidth: `${minWidth}px` }}
                           scope="col"
                         >
                           <div className="recipe-list-column-heading">
                             {sortableOption ? (
-                              <Link
-                                aria-label={`Sort by ${label} ${
-                                  sortKey === key && sortDirection === 'asc'
-                                    ? 'descending'
-                                    : 'ascending'
-                                }`}
-                                className="recipe-list-sort-header"
-                                href={recipeSortHref(
-                                  params,
-                                  sortKey,
-                                  sortDirection,
-                                  sortableOption.value,
-                                )}
+                              <RecipeColumnSortLink
+                                column={sortableOption.value}
+                                currentDirection={sortDirection}
+                                currentSort={sortKey}
+                                label={label}
+                                params={Object.entries(params)}
+                                path="/recipes/find"
                               >
                                 {markerHeader ??
                                   (key === 'score' ? <abbr title="Rating">Rtg</abbr> : label)}
-                                {sortKey === key &&
-                                  (sortDirection === 'asc' ? (
-                                    <ArrowUp aria-hidden="true" size={14} />
-                                  ) : (
-                                    <ArrowDown aria-hidden="true" size={14} />
-                                  ))}
-                              </Link>
+                              </RecipeColumnSortLink>
                             ) : (
                               (markerHeader ?? label)
                             )}
-                            {isFilterColumn(key) && columnFilter(key, true)}
+                            {isFilterColumn(key) && columnFilter(key, label, true)}
                             <ExplorerColumnResizeHandle column={key} />
                           </div>
                         </th>

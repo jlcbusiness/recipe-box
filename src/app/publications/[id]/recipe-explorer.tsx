@@ -50,7 +50,10 @@ import {
   RecipeColumnFilter,
 } from '../../recipes/find/recipe-column-filter';
 import { RecipeGridPhoto } from '../../recipes/find/recipe-grid-photo';
-import { RecipeSearchToolbar } from '../../recipes/find/recipe-search-toolbar';
+import {
+  RecipeColumnSortLink,
+  RecipeSearchToolbar,
+} from '../../recipes/find/recipe-search-toolbar';
 import { RecipeMarkerFilters } from '../../recipes/recipe-marker-filters';
 import {
   RecipeGridMarkerIndicators,
@@ -276,26 +279,6 @@ export async function PublicationRecipeExplorer({
         ] as const,
     ),
   );
-  const columnFacetOptions = {
-    ...(Object.fromEntries(columnFacetEntries) as Record<
-      | 'name'
-      | 'state'
-      | 'total_time_minutes'
-      | 'opinion'
-      | 'meal_type'
-      | 'food_type'
-      | 'publication_page'
-      | 'recipe_url'
-      | 'citation',
-      RecipeSearchFacetOption[]
-    >),
-    visibility: [
-      { value: 'private', label: 'Private' },
-      { value: 'linkable', label: 'Linkable' },
-    ],
-    made_count: [],
-    last_made_at: [],
-  };
   const mobileColumnFacets =
     view === 'details' && visibleMobileColumnFacetKeys.length > 0
       ? await getRecipeSearchColumnFacetValues(
@@ -306,9 +289,32 @@ export async function PublicationRecipeExplorer({
           publicationId,
         )
       : {};
+  const columnFacetOptions: Partial<Record<RecipeSearchColumnKey, RecipeSearchFacetOption[]>> = {
+    ...mobileColumnFacets,
+    ...(Object.fromEntries(columnFacetEntries) as Partial<
+      Record<
+        | 'name'
+        | 'state'
+        | 'total_time_minutes'
+        | 'opinion'
+        | 'meal_type'
+        | 'food_type'
+        | 'publication_page'
+        | 'recipe_url'
+        | 'citation',
+        RecipeSearchFacetOption[]
+      >
+    >),
+    visibility: [
+      { value: 'private', label: 'Private', count: 0 },
+      { value: 'linkable', label: 'Linkable', count: 0 },
+    ],
+    made_count: [],
+    last_made_at: [],
+  };
 
   const countLabel = `${matchingCount} ${matchingCount === 1 ? 'recipe' : 'recipes'} found`;
-  const columnFilter = (field: keyof typeof columnFacetOptions) => {
+  const columnFilter = (field: RecipeSearchColumnKey, label: string, compact = false) => {
     const comparisonColumn = getRecipeSearchComparisonColumn(field);
     return (
       <RecipeColumnFilter
@@ -316,23 +322,25 @@ export async function PublicationRecipeExplorer({
         baseFilters={filters.filter((filter) => filter.field !== comparisonColumn?.filterField)}
         baseQuery=""
         columnSelections={columnSelections}
+        headerTrigger={compact}
         comparisonFilter={
           comparisonColumn
             ? filters.find((filter) => filter.field === comparisonColumn.filterField)
             : undefined
         }
         comparisonKind={comparisonColumn?.kind}
+        compact={compact}
         direction={sortDirection}
         field={field}
-        options={columnFacetOptions[field]}
+        fieldLabel={label}
+        options={columnFacetOptions[field] ?? []}
         selectedValues={columnSelections[field]}
         sort={sortKey}
         view={view}
       />
     );
   };
-  const isFilterColumn = (key: string): key is keyof typeof columnFacetOptions =>
-    key in columnFacetOptions;
+  const isFilterColumn = (key: string): key is RecipeSearchColumnKey => key in columnFacetOptions;
   const mobileColumnFilterFields = recipeColumns.map(({ key, label }) => ({
     field: key as RecipeSearchColumnKey,
     label,
@@ -340,10 +348,7 @@ export async function PublicationRecipeExplorer({
     comparisonFilter: filters.find(
       (filter) => filter.field === getRecipeSearchComparisonColumn(key)?.filterField,
     ),
-    options:
-      (isFilterColumn(key) ? columnFacetOptions[key] : undefined) ??
-      mobileColumnFacets[key as RecipeSearchColumnKey] ??
-      [],
+    options: (isFilterColumn(key) ? columnFacetOptions[key] : undefined) ?? [],
   }));
   const mobileClearParams = [
     ...filters
@@ -449,27 +454,50 @@ export async function PublicationRecipeExplorer({
             <table className="recipe-list publication-recipe-list">
               <thead>
                 <tr>
-                  {recipeColumns.map(({ key, label, minWidth }) => (
-                    <th
-                      data-explorer-column={key}
-                      key={key}
-                      scope="col"
-                      style={{ minWidth: `${minWidth}px` }}
-                    >
-                      {isFilterColumn(key) ? (
-                        columnFilter(key)
-                      ) : key === 'starred' ? (
+                  {recipeColumns.map(({ key, label }) => {
+                    const sortableOption = sortOptions.find(({ value }) => value === key);
+                    const markerHeader =
+                      key === 'starred' ? (
                         <RecipeMarkerColumnHeader label={label} marker="star" />
                       ) : key === 'hearted' ? (
                         <RecipeMarkerColumnHeader label={label} marker="heart" />
-                      ) : key === 'score' ? (
-                        <abbr title="Rating">Rtg</abbr>
-                      ) : (
-                        label
-                      )}
-                      <ExplorerColumnResizeHandle column={key} />
-                    </th>
-                  ))}
+                      ) : null;
+                    return (
+                      <th
+                        aria-sort={
+                          sortKey === key
+                            ? sortDirection === 'asc'
+                              ? 'ascending'
+                              : 'descending'
+                            : undefined
+                        }
+                        data-explorer-column={key}
+                        key={key}
+                        scope="col"
+                      >
+                        <div className="recipe-list-column-heading">
+                          {sortableOption ? (
+                            <RecipeColumnSortLink
+                              column={sortableOption.value}
+                              currentDirection={sortDirection}
+                              currentSort={sortKey}
+                              label={label}
+                              params={Object.entries(searchParams)}
+                              path={path}
+                            >
+                              {markerHeader ??
+                                (key === 'score' ? <abbr title="Rating">Rtg</abbr> : label)}
+                            </RecipeColumnSortLink>
+                          ) : (
+                            (markerHeader ??
+                            (key === 'score' ? <abbr title="Rating">Rtg</abbr> : label))
+                          )}
+                          {isFilterColumn(key) && columnFilter(key, label, true)}
+                          <ExplorerColumnResizeHandle column={key} />
+                        </div>
+                      </th>
+                    );
+                  })}
                 </tr>
               </thead>
               <tbody>

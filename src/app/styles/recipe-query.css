@@ -462,7 +462,7 @@
   .explorer-list-preferences-toolbar:has(.publication-mobile-add)
     .explorer-list-preferences-popover {
     z-index: 6;
-    right: 0;
+    right: 8px;
   }
 
   .publication-recipe-list,
@@ -1421,6 +1421,7 @@
   top: calc(100% + 5px);
   right: 0;
   width: min(300px, calc(100vw - 32px));
+  min-width: 0;
   max-height: min(70vh, 420px);
   overflow: auto;
   margin: 0;
@@ -1435,9 +1436,12 @@
   .explorer-list-preferences-popover {
     position: fixed;
     top: 50%;
+    left: 8px;
     right: 8px;
     box-sizing: border-box;
-    width: min(300px, calc(100vw - 16px));
+    width: auto;
+    max-width: 300px;
+    margin-left: auto;
     transform: translateY(-50%);
   }
 }
@@ -1521,7 +1525,7 @@
 }
 
 .private-content .explorer-list-preferences-content th[data-explorer-column] {
-  padding-right: calc(4px + 3mm);
+  padding-right: 9px;
 }
 
 .private-content .explorer-list-preferences-content th[data-explorer-column="score"] abbr {
@@ -1557,8 +1561,9 @@
 }
 
 .recipe-marker-column-heading {
-  display: inline-flex;
+  display: flex;
   width: 20px;
+  height: 20px;
   align-items: center;
   justify-content: center;
 }
@@ -1603,8 +1608,33 @@
   .private-content .recipe-list.find-recipes-list tr td[data-explorer-column="score"],
   .private-content .recipe-list.find-recipes-list tr td[data-explorer-column="starred"],
   .private-content .recipe-list.find-recipes-list tr td[data-explorer-column="hearted"] {
-    padding-right: 3mm;
+    padding-right: 0.75mm;
     padding-left: 0;
+  }
+
+  .private-content .recipe-list.publication-recipe-list tr th[data-explorer-column="score"],
+  .private-content .recipe-list.publication-recipe-list tr th[data-explorer-column="starred"],
+  .private-content .recipe-list.publication-recipe-list tr th[data-explorer-column="hearted"],
+  .private-content .recipe-list.find-recipes-list tr th[data-explorer-column="score"],
+  .private-content .recipe-list.find-recipes-list tr th[data-explorer-column="starred"],
+  .private-content .recipe-list.find-recipes-list tr th[data-explorer-column="hearted"] {
+    padding-left: 3px;
+    padding-right: 9px;
+  }
+
+  .private-content
+    .explorer-list-preferences-content
+    th[data-explorer-column="score"]
+    .recipe-list-sort-header,
+  .private-content
+    .explorer-list-preferences-content
+    th[data-explorer-column="starred"]
+    .recipe-list-sort-header,
+  .private-content
+    .explorer-list-preferences-content
+    th[data-explorer-column="hearted"]
+    .recipe-list-sort-header {
+    transform: translateX(3px);
   }
 
   .private-content .recipe-list.publication-recipe-list tr,
@@ -1683,27 +1713,27 @@
 .explorer-list-preferences:not([data-visible-columns~="potassium"])
   [data-explorer-column="potassium"],
 .explorer-list-preferences:not([data-visible-columns~="score"])
-  .find-recipes-list
+  :is(.find-recipes-list, .publication-recipe-list)
   tr
   th[data-explorer-column="score"],
 .explorer-list-preferences:not([data-visible-columns~="score"])
-  .find-recipes-list
+  :is(.find-recipes-list, .publication-recipe-list)
   tr
   td[data-explorer-column="score"],
 .explorer-list-preferences:not([data-visible-columns~="starred"])
-  .find-recipes-list
+  :is(.find-recipes-list, .publication-recipe-list)
   tr
   th[data-explorer-column="starred"],
 .explorer-list-preferences:not([data-visible-columns~="starred"])
-  .find-recipes-list
+  :is(.find-recipes-list, .publication-recipe-list)
   tr
   td[data-explorer-column="starred"],
 .explorer-list-preferences:not([data-visible-columns~="hearted"])
-  .find-recipes-list
+  :is(.find-recipes-list, .publication-recipe-list)
   tr
   th[data-explorer-column="hearted"],
 .explorer-list-preferences:not([data-visible-columns~="hearted"])
-  .find-recipes-list
+  :is(.find-recipes-list, .publication-recipe-list)
   tr
   td[data-explorer-column="hearted"],
 .explorer-list-preferences:not([data-visible-columns~="prep_time_minutes"])

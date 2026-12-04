@@ -232,6 +232,17 @@ Recipe and publication discovery is optimized for quick, occasional lookup:
   publication filters sit below the view and column controls. Keep Choose
   columns attached to the view controls and publication actions beside them
   without overlap.
+- **Recipe Details column controls:** In Find and publication-scoped recipe
+  Details views, every visible recipe column has a sort header and filter
+  control; hidden columns do not expose per-column controls. Column-filter
+  edits remain staged until **Apply**. Sorting or changing direction preserves
+  applied filters and resets pagination; changing view preserves the applied
+  criteria. Find Query's rule submission remains separate from column-filter
+  submission.
+- **Tags column filters:** Offer each distinct assigned tag independently,
+  rather than combined tag sets. Selecting a tag matches recipes assigned it
+  even when they have additional tags; selecting multiple tags matches any
+  selected tag.
 - **Will not try visibility:** Find Search and each publication recipe
   explorer provide an immediate, URL-backed toggle, on by default, that
   includes recipes whose State is **Will not try**. Turning it off excludes

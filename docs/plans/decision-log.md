@@ -377,6 +377,27 @@ replace them with true lowercase text and normal glyph forms. This supersedes
 the initial Amount Type label styling; semantic values and accessible names
 remain unchanged.
 
+## Admin Updates Effort 7: Tag facet semantics
+
+Treat Tags as a multi-select membership filter, not a facet of combined tag
+sets. Offer each assigned tag as an individual option; selecting one matches
+every recipe assigned that tag, including recipes with additional tags.
+Selecting multiple tags matches any selected tag, and untagged recipes remain
+available through **Blank**. This makes each reusable tag independently
+filterable and countable. See the
+[Effort 7 implementation brief](slices/updates/effort-7-sort-filter-by-tags.md).
+
+## Admin Updates Effort 7: Details header controls
+
+On 2026-12-03, remove the visible filter icon from Details headers and open the
+existing staged filter from right-click, touch long-press, or Context Menu /
+Shift+F10 on the focused sort link. An ordinary click continues to sort.
+Long-press cancels on pointer movement or cancellation. Keep default column
+widths to the label and sort indicator while preserving saved widths and resize
+handles; labels may wrap at spaces but never within a word. Keep the mobile
+column chooser within an 8px viewport inset. See the
+[Effort 7 implementation brief](slices/updates/effort-7-sort-filter-by-tags.md).
+
 ## Recording New Decisions
 
 Add a decision only when it changes data ownership, public behavior, a future

@@ -1904,8 +1904,24 @@ Clearing removes Query, main-ingredient, marker, and
 column-value filters while preserving the Search text, current mode, sort, and
 view; reset pagination. Use a pale-green hover treatment and retain the visible
 gold keyboard-focus outline. In Details view, match the Clear all border color
-to the column picklist border. Desktop header filters remain unchanged. In the
-mobile column-value popover, keep the values
+to the column picklist border. On desktop Details, do not show a filter icon in a column header. An ordinary
+click on its sort link sorts the column; right-click, touch long-press (cancel
+on pointer movement or cancellation), and the Context Menu key or Shift+F10
+while the sort link is focused open that column's staged filter menu. Keep the
+sort indicator beside its label. Every visible Details header remains
+sortable; a new sort starts ascending and repeated clicks alternate direction.
+Tags facets list individual assigned tag names, not combinations; selecting a
+tag matches recipes assigned that tag even when they have additional tags.
+Keep Details column gutters compact: use a 0.75mm table gutter and 3px
+horizontal header insets. Default recipe column widths fit the label and sort
+indicator plus compact insets, while explicit saved widths remain unchanged.
+Keep the 18px resize hit target clear of the indicator; ordinary columns may
+shrink to 40px, while Rating stays at least 64px and Star/Heart at least 56px.
+Allow header labels to wrap at spaces, never within a word; let the table scroll
+horizontally rather than force a word break or page overflow. Keep the mobile
+List-columns chooser within an 8px viewport inset and its options vertically
+scrollable.
+In the mobile column-value popover, keep the values
 independently scrollable and place Select all/Deselect all beside Apply in a
 shared footer so both actions fit on short screens.
 

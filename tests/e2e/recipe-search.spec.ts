@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, type Locator, type Page, test } from '@playwright/test';
+import { defaultRecipeColumnOrder, explorerColumnDefinitions } from '../../src/lib/explorer-state';
 import { captureScreenshot } from '../support/capture-screenshot';
 import { createTestUser, deleteTestUser, getLocalSupabaseConfig } from '../support/local-supabase';
 
@@ -34,6 +35,7 @@ async function createContractRecipe(
     enthusiasmId?: string;
     reason?: string;
     score?: number;
+    tagIds?: string[];
   },
 ): Promise<string> {
   const headers = { apikey: anonKey, Authorization: `Bearer ${accessToken}` };
@@ -87,7 +89,7 @@ async function createContractRecipe(
       p_publication_page: null,
       p_recipe_url: null,
       p_recipe_relationships: { site_listing: null, pairings: [], references: [] },
-      p_tag_ids: [],
+      p_tag_ids: recipe.tagIds ?? [],
       p_ingredient_sets: [{ id: ingredientSetId, label: 'Main', position: 0 }],
       p_score: recipe.score ?? null,
       p_makes_quantity: null,
@@ -100,6 +102,155 @@ async function createContractRecipe(
   expect(response.ok(), responseBody).toBeTruthy();
   const [createdRecipe] = JSON.parse(responseBody) as { id: string; version: number }[];
   return createdRecipe.id;
+}
+
+async function saveExplorerState(
+  request: import('@playwright/test').APIRequestContext,
+  config: Awaited<ReturnType<typeof getLocalSupabaseConfig>>,
+  user: Awaited<ReturnType<typeof createTestUser>>,
+  context: string,
+  visibleColumns: string[],
+) {
+  const response = await request.post(`${config.apiUrl}/rest/v1/rpc/update_explorer_state`, {
+    headers: {
+      apikey: config.anonKey,
+      Authorization: `Bearer ${user.accessToken}`,
+    },
+    data: {
+      p_context_key: context,
+      p_state: {
+        schema_version: 2,
+        display_preferences: { visible_columns: visibleColumns, column_widths: {} },
+        column_filters: {},
+        filters: [],
+        sort: 'name',
+        direction: 'asc',
+        view: 'details',
+      },
+    },
+  });
+  expect(response.ok(), await response.text()).toBeTruthy();
+}
+
+async function expectRecipeColumnHeaderSpacing(table: Locator) {
+  const headers = table.locator('thead th:visible');
+  const geometry = await headers.evaluateAll((elements) => {
+    const bounds = (element: Element) => {
+      const { left, right } = element.getBoundingClientRect();
+      return { left, right };
+    };
+
+    return elements.map((header, index) => {
+      const heading = header.querySelector('.recipe-list-column-heading');
+      const sort = header.querySelector('.recipe-list-sort-header');
+      const filter = header.querySelector('.recipe-column-filter-trigger-compact');
+      if (!heading || !sort || filter) {
+        throw new Error('Expected a sortable Details header without a filter icon.');
+      }
+      const label = sort.querySelector('.recipe-list-sort-header-label') ?? sort;
+      const sortIndicator = sort.querySelector(':scope > svg');
+
+      const cellBounds = bounds(header);
+      const headingBounds = bounds(heading);
+      const sortContentBounds = bounds(sortIndicator ?? label);
+      const previousBounds = index > 0 ? bounds(elements[index - 1]) : null;
+
+      return {
+        column: header.getAttribute('data-explorer-column'),
+        cellWidth: cellBounds.right - cellBounds.left,
+        labelClientWidth: label.clientWidth,
+        labelScrollWidth: label.scrollWidth,
+        sortWidth: sort.getBoundingClientRect().width,
+        leftInset: headingBounds.left - cellBounds.left,
+        labelOverflows: label.scrollWidth > label.clientWidth,
+        hasSortIndicator: Boolean(sortIndicator),
+        rightInset: cellBounds.right - sortContentBounds.right,
+        columnGap: previousBounds ? cellBounds.left - previousBounds.right : 0,
+      };
+    });
+  });
+
+  for (const header of geometry) {
+    expect(header.leftInset, `${header.column} left inset`).toBeGreaterThanOrEqual(-0.5);
+    expect(header.leftInset, `${header.column} left inset`).toBeLessThanOrEqual(4);
+    expect(
+      header.labelOverflows,
+      `${header.column} label should fit (${header.labelScrollWidth}px content in ${header.labelClientWidth}px; ${header.cellWidth}px track, ${header.sortWidth}px sort link)`,
+    ).toBe(false);
+    if (header.hasSortIndicator) {
+      expect(
+        header.rightInset,
+        `${header.column} sort-indicator right inset`,
+      ).toBeGreaterThanOrEqual(-0.5);
+      expect(header.rightInset, `${header.column} sort-indicator right inset`).toBeLessThanOrEqual(
+        10,
+      );
+    }
+    expect(header.columnGap, `${header.column} preceding column gap`).toBeLessThanOrEqual(4);
+  }
+}
+
+async function createSearchTestPublication(
+  request: import('@playwright/test').APIRequestContext,
+  config: Awaited<ReturnType<typeof getLocalSupabaseConfig>>,
+  user: Awaited<ReturnType<typeof createTestUser>>,
+  name: string,
+) {
+  const response = await request.post(`${config.apiUrl}/rest/v1/rpc/create_publication`, {
+    headers: {
+      apikey: config.anonKey,
+      Authorization: `Bearer ${user.accessToken}`,
+    },
+    data: {
+      p_name: name,
+      p_publication_type: 'book',
+      p_author: null,
+      p_edition: null,
+      p_isbn: null,
+      p_retailer_url: null,
+      p_issue: null,
+      p_site_url: null,
+    },
+  });
+  expect(response.ok(), await response.text()).toBeTruthy();
+  return (await response.json()) as string;
+}
+
+async function createSearchTestTag(
+  request: import('@playwright/test').APIRequestContext,
+  config: Awaited<ReturnType<typeof getLocalSupabaseConfig>>,
+  user: Awaited<ReturnType<typeof createTestUser>>,
+  name: string,
+) {
+  const headers = {
+    apikey: config.anonKey,
+    Authorization: `Bearer ${user.accessToken}`,
+  };
+  const revisionResponse = await request.get(
+    `${config.apiUrl}/rest/v1/tag_catalog_revisions?select=revision`,
+    { headers },
+  );
+  expect(revisionResponse.ok(), await revisionResponse.text()).toBeTruthy();
+  const [{ revision }] = (await revisionResponse.json()) as { revision: number }[];
+  const addResponse = await request.post(`${config.apiUrl}/rest/v1/rpc/manage_tag_catalog`, {
+    headers,
+    data: {
+      p_action: 'add',
+      p_expected_revision: revision,
+      p_tag_id: null,
+      p_name: name,
+      p_replacement_id: null,
+    },
+  });
+  expect(addResponse.ok(), await addResponse.text()).toBeTruthy();
+  const catalogResponse = await request.get(
+    `${config.apiUrl}/rest/v1/tags?select=id,name&name=eq.${encodeURIComponent(name)}`,
+    { headers },
+  );
+  expect(catalogResponse.ok(), await catalogResponse.text()).toBeTruthy();
+  const [tag] = (await catalogResponse.json()) as { id: string; name: string }[];
+  expect(tag?.name).toBe(name);
+  return tag.id;
 }
 
 async function setContractRecipePrivacy(
@@ -1403,10 +1554,11 @@ test('Find Recipes centers and resizes Rating and marker columns in Search and Q
       expect(
         Math.abs(visibleCenter - (contentBounds.x + contentBounds.width / 2)),
       ).toBeLessThanOrEqual(1);
+      const verticalOffset =
+        cellBounds.y + cellBounds.height / 2 - (contentBounds.y + contentBounds.height / 2);
       expect(
-        Math.abs(
-          cellBounds.y + cellBounds.height / 2 - (contentBounds.y + contentBounds.height / 2),
-        ),
+        Math.abs(verticalOffset),
+        `${column} content vertical center offset: ${verticalOffset}px`,
       ).toBeLessThanOrEqual(1);
     };
     const expectResizeHandleCentered = async (column: string) => {
@@ -1929,10 +2081,27 @@ test('Find mobile Details aligns active markers with recipe titles @e2e', async 
         '0px',
       );
     };
+    const expectColumnPopoverWithinViewport = async () => {
+      await listColumnsButton.click();
+      const popover = page.locator('.explorer-list-preferences-popover');
+      await expect(popover).toBeVisible();
+      const [bounds, viewportWidth] = await Promise.all([
+        popover.boundingBox(),
+        page.evaluate(() => document.documentElement.clientWidth),
+      ]);
+      if (!bounds) throw new Error('Expected the Find List columns chooser to be measurable.');
+      expect(bounds.x).toBeGreaterThanOrEqual(8);
+      expect(bounds.x + bounds.width).toBeLessThanOrEqual(viewportWidth - 8);
+      await page.keyboard.press('Escape');
+    };
 
     await expect(listColumnsButton).toHaveCSS('width', '40px');
     await expect(listColumnsButton).toHaveCSS('height', '40px');
     await expectColumnChooserConnected();
+    await page.addStyleTag({ content: 'html { scrollbar-gutter: stable; }' });
+    await page.setViewportSize({ width: 300, height: 675 });
+    await expectColumnPopoverWithinViewport();
+    await page.setViewportSize({ width: 390, height: 844 });
     await page.getByRole('tab', { name: 'Query' }).click();
     await expect(page.locator('.recipe-marker-filters')).toHaveCount(0);
     await expect(listColumnsButton).toHaveCSS('width', '40px');
@@ -4454,6 +4623,449 @@ test('Find Recipes shows a recoverable query error and preserves filters @e2e', 
   }
 });
 
+test('Find Details exposes filter and sort controls for every visible recipe column @e2e', async ({
+  page,
+  request,
+}) => {
+  test.skip(
+    (page.viewportSize()?.width ?? 1280) <= 720,
+    'Details table column controls are desktop-only.',
+  );
+  test.setTimeout(90_000);
+  const user = await createTestUser(request);
+
+  try {
+    const config = await getLocalSupabaseConfig();
+    await createContractRecipe(request, config.apiUrl, config.anonKey, user.accessToken, {
+      name: 'Visible column coverage recipe',
+      state: 'want_to_try',
+      totalTime: null,
+      notes: '',
+    });
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/');
+    await page.getByLabel('Email').fill(user.email);
+    await page.getByLabel('Password').fill(user.password);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(page).toHaveURL(/\/publications$/);
+    const table = page.locator('.find-recipes-list');
+    const findVisibleColumns = defaultRecipeColumnOrder.filter((key) => key !== 'name');
+    const findColumnGroups = [findVisibleColumns.slice(0, 30), findVisibleColumns.slice(30)];
+    for (const visibleColumns of findColumnGroups) {
+      await saveExplorerState(request, config, user, 'recipes-find', visibleColumns);
+      await page.goto(
+        '/recipes/find?q=Visible%20column%20coverage&sort=name&direction=asc&view=details',
+      );
+      await expect(table.locator('tbody tr')).toHaveCount(1);
+      const visibleColumnKeys = new Set(
+        (
+          (await page.locator('.explorer-list-preferences').getAttribute('data-visible-columns')) ??
+          ''
+        ).split(/\s+/),
+      );
+      const displayedColumns = explorerColumnDefinitions['recipes-find'].filter(({ key }) =>
+        visibleColumnKeys.has(key),
+      );
+      await expect(table.locator('thead th:visible')).toHaveCount(displayedColumns.length);
+      for (const { key, label } of displayedColumns) {
+        const header = table.locator(`thead th[data-explorer-column="${key}"]:visible`);
+        await expect(header).toBeVisible();
+        await expect(header.locator('.recipe-column-filter-trigger-compact')).toHaveCount(0);
+        await expect(header.getByRole('button', { name: `Filter ${label}` })).toHaveCount(0);
+        await expect(header.getByRole('link', { name: `Sort by ${label} ` })).toHaveCount(1);
+        await expect(header.locator('.recipe-column-filter')).toHaveCount(1);
+        await header.scrollIntoViewIfNeeded();
+        await page.evaluate(
+          () =>
+            new Promise<void>((resolve) =>
+              requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+            ),
+        );
+        await header.locator('.recipe-list-sort-header').click({ button: 'right' });
+        const filterPopover = header.locator('.recipe-column-filter-popover');
+        await expect(filterPopover).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(filterPopover).toHaveCount(0);
+      }
+      await expectRecipeColumnHeaderSpacing(table);
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+      ).toBe(true);
+    }
+  } finally {
+    await deleteTestUser(request, user);
+  }
+});
+
+test('Find Details header labels wrap only between words @e2e', async ({ page, request }) => {
+  test.skip(
+    (page.viewportSize()?.width ?? 1280) <= 720,
+    'Details table header wrapping is desktop-only.',
+  );
+  const user = await createTestUser(request);
+
+  try {
+    const config = await getLocalSupabaseConfig();
+    await saveExplorerState(request, config, user, 'recipes-find', ['main_ingredients']);
+    await createContractRecipe(request, config.apiUrl, config.anonKey, user.accessToken, {
+      name: 'Header word wrap recipe',
+      state: 'want_to_try',
+      totalTime: null,
+      notes: '',
+    });
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/');
+    await page.getByLabel('Email').fill(user.email);
+    await page.getByLabel('Password').fill(user.password);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(page).toHaveURL(/\/publications$/);
+    await page.goto('/recipes/find?q=Header%20word%20wrap&sort=name&direction=asc&view=details');
+
+    const label = page.locator(
+      '.find-recipes-list th[data-explorer-column="main_ingredients"] .recipe-list-sort-header-label',
+    );
+    const metrics = await label.evaluate((element) => {
+      const textNode = element.firstChild;
+      if (!textNode || textNode.nodeType !== Node.TEXT_NODE) {
+        throw new Error('Expected the Main Ingredients header label to be plain text.');
+      }
+      const text = textNode.textContent ?? '';
+      const matches = [...text.matchAll(/\S+/gu)];
+      const canvas = document.createElement('canvas');
+      const context = canvas.getContext('2d');
+      if (!context || matches.length < 2) throw new Error('Expected a measurable multiword label.');
+      const sortLink = element.closest('.recipe-list-sort-header');
+      if (!sortLink) throw new Error('Expected a sortable header link.');
+      context.font = getComputedStyle(element).font;
+      const wordWidths = matches.map((match) => context.measureText(match[0]).width);
+      const longestWordWidth = Math.max(...wordWidths);
+      const fullTextWidth = context.measureText(text).width;
+      const probe = element.cloneNode(true) as HTMLSpanElement;
+      probe.style.position = 'fixed';
+      probe.style.left = '-10000px';
+      probe.style.top = '0';
+      probe.style.display = 'block';
+      probe.style.minWidth = '0';
+      probe.style.font = getComputedStyle(element).font;
+      document.body.append(probe);
+      const probeTextNode = probe.firstChild;
+      if (!probeTextNode || probeTextNode.nodeType !== Node.TEXT_NODE) {
+        probe.remove();
+        throw new Error('Expected the cloned header label to contain plain text.');
+      }
+      const lineCount = () => {
+        const range = document.createRange();
+        range.selectNodeContents(probe);
+        return range.getClientRects().length;
+      };
+      const wordFragmentCounts = () =>
+        matches.map((match) => {
+          const start = match.index ?? 0;
+          const range = document.createRange();
+          range.setStart(probeTextNode, start);
+          range.setEnd(probeTextNode, start + match[0].length);
+          return range.getClientRects().length;
+        });
+
+      const wrapWidth = (longestWordWidth + fullTextWidth) / 2;
+      probe.style.width = `${wrapWidth}px`;
+      const wrapsAtSpace = lineCount() > 1;
+      const spaceWrapWordFragments = wordFragmentCounts();
+
+      const narrowWidth = Math.max(1, longestWordWidth / 2);
+      probe.style.width = `${narrowWidth}px`;
+      const narrowWordFragments = wordFragmentCounts();
+      probe.remove();
+
+      return { wrapsAtSpace, spaceWrapWordFragments, narrowWordFragments };
+    });
+    expect(metrics.wrapsAtSpace).toBe(true);
+    expect(metrics.spaceWrapWordFragments.every((count) => count === 1)).toBe(true);
+    expect(metrics.narrowWordFragments.every((count) => count === 1)).toBe(true);
+  } finally {
+    await deleteTestUser(request, user);
+  }
+});
+
+test('Publication Details filters visible columns and sorts by Tags @e2e', async ({
+  page,
+  request,
+}) => {
+  test.skip(
+    (page.viewportSize()?.width ?? 1280) <= 720,
+    'Details table column controls are desktop-only.',
+  );
+  test.setTimeout(90_000);
+  const user = await createTestUser(request);
+
+  try {
+    const config = await getLocalSupabaseConfig();
+    const publicationId = await createSearchTestPublication(
+      request,
+      config,
+      user,
+      'Visible column publication',
+    );
+    const alphabeticTagId = await createSearchTestTag(request, config, user, 'Aardvark');
+    const zebraTagId = await createSearchTestTag(request, config, user, 'Zebra');
+    await createContractRecipe(request, config.apiUrl, config.anonKey, user.accessToken, {
+      name: 'Tag Sort Alpha Name',
+      state: 'want_to_try',
+      totalTime: null,
+      notes: '',
+      publicationId,
+      tagIds: [zebraTagId],
+    });
+    await createContractRecipe(request, config.apiUrl, config.anonKey, user.accessToken, {
+      name: 'Tag Sort Zulu Name',
+      state: 'want_to_try',
+      totalTime: null,
+      notes: '',
+      publicationId,
+      tagIds: [alphabeticTagId],
+    });
+    await createContractRecipe(request, config.apiUrl, config.anonKey, user.accessToken, {
+      name: 'Tag Sort Outside Name',
+      state: 'want_to_try',
+      totalTime: null,
+      notes: '',
+      tagIds: [alphabeticTagId],
+    });
+    const publicationContext = `publication-recipes:${publicationId}`;
+    const publicationVisibleColumns = defaultRecipeColumnOrder.filter(
+      (key) => key !== 'publication' && key !== 'name',
+    );
+    const publicationColumnGroups = [
+      publicationVisibleColumns.slice(0, 30),
+      publicationVisibleColumns.slice(30),
+    ];
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/');
+    await page.getByLabel('Email').fill(user.email);
+    await page.getByLabel('Password').fill(user.password);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(page).toHaveURL(/\/publications$/);
+    const table = page.locator('.publication-recipe-list');
+    const rows = table.locator('tbody tr');
+    for (const visibleColumns of publicationColumnGroups) {
+      await saveExplorerState(request, config, user, publicationContext, visibleColumns);
+      await page.goto(`/publications/${publicationId}?view=details&sort=name&direction=asc`);
+      await expect(rows).toHaveCount(2);
+      const visibleColumnKeys = new Set(
+        (
+          (await page.locator('.explorer-list-preferences').getAttribute('data-visible-columns')) ??
+          ''
+        ).split(/\s+/),
+      );
+      for (const key of ['score', 'starred', 'hearted']) {
+        if (!visibleColumnKeys.has(key)) {
+          await expect(table.locator(`thead th[data-explorer-column="${key}"]`)).toBeHidden();
+        }
+      }
+      const publicationColumns = explorerColumnDefinitions['publication-recipes'].filter(
+        ({ key }) => visibleColumnKeys.has(key),
+      );
+      await expect(table.locator('thead th:visible')).toHaveCount(publicationColumns.length);
+      for (const { key, label } of publicationColumns) {
+        const header = table.locator(`thead th[data-explorer-column="${key}"]:visible`);
+        await expect(header).toBeVisible();
+        await expect(header.locator('.recipe-column-filter-trigger-compact')).toHaveCount(0);
+        await expect(header.getByRole('button', { name: `Filter ${label}` })).toHaveCount(0);
+        await expect(header.getByRole('link', { name: `Sort by ${label} ` })).toHaveCount(1);
+        await expect(header.locator('.recipe-column-filter')).toHaveCount(1);
+        await header.scrollIntoViewIfNeeded();
+        await page.evaluate(
+          () =>
+            new Promise<void>((resolve) =>
+              requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+            ),
+        );
+        await header.locator('.recipe-list-sort-header').click({ button: 'right' });
+        const filterPopover = header.locator('.recipe-column-filter-popover');
+        await expect(filterPopover).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(filterPopover).toHaveCount(0);
+      }
+      await expectRecipeColumnHeaderSpacing(table);
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+      ).toBe(true);
+    }
+
+    await saveExplorerState(
+      request,
+      config,
+      user,
+      publicationContext,
+      publicationVisibleColumns.slice(0, 30),
+    );
+    await page.goto(`/publications/${publicationId}?view=details&sort=name&direction=asc`);
+    const firstRecipeName = () =>
+      rows.first().locator('.publication-recipe-title-link').textContent();
+    await page.getByRole('link', { name: 'Sort by Tags ascending' }).click();
+    await expect(page).toHaveURL(/[?&]sort=tags(?:&|$)/);
+    await expect.poll(firstRecipeName).toBe('Tag Sort Zulu Name');
+    await page.getByRole('link', { name: 'Sort by Tags descending' }).click();
+    await expect(page).toHaveURL(/[?&]direction=desc(?:&|$)/);
+    await expect.poll(firstRecipeName).toBe('Tag Sort Alpha Name');
+
+    const tagHeader = table.locator('thead th[data-explorer-column="tags"]');
+    await tagHeader.locator('.recipe-list-sort-header').click({ button: 'right' });
+    const tagFilter = tagHeader.locator('.recipe-column-filter-popover');
+    await expect(tagFilter.getByRole('checkbox', { name: 'Zebra' })).toBeChecked();
+    await tagFilter.getByRole('checkbox', { name: 'Zebra' }).uncheck();
+    await expect(rows).toHaveCount(2);
+    await tagFilter.getByRole('button', { name: 'Apply' }).click();
+    await expect(page).toHaveURL(/[?&]column_tags=Aardvark(?:&|$)/);
+    await expect(rows).toHaveCount(1);
+    await expect(rows.first()).toContainText('Tag Sort Zulu Name');
+    await expect(rows.first()).not.toContainText('Tag Sort Outside Name');
+  } finally {
+    await deleteTestUser(request, user);
+  }
+});
+
+test('Tag column filters use individual values and match recipe membership @e2e', async ({
+  page,
+  request,
+}) => {
+  test.skip(
+    (page.viewportSize()?.width ?? 1280) <= 720,
+    'Details table column controls are desktop-only.',
+  );
+  const user = await createTestUser(request);
+
+  try {
+    const config = await getLocalSupabaseConfig();
+    const publicationId = await createSearchTestPublication(
+      request,
+      config,
+      user,
+      'Tag membership publication',
+    );
+    const tagAId = await createSearchTestTag(request, config, user, 'Aardvark');
+    const tagBId = await createSearchTestTag(request, config, user, 'Blueberry');
+    const tagCId = await createSearchTestTag(request, config, user, 'Clementine');
+    const recipes = [
+      { name: 'Tag facet A only', tagIds: [tagAId] },
+      { name: 'Tag facet A and B', tagIds: [tagAId, tagBId] },
+      { name: 'Tag facet C only', tagIds: [tagCId] },
+      { name: 'Tag facet no tags', tagIds: [] },
+    ];
+    for (const recipe of recipes) {
+      await createContractRecipe(request, config.apiUrl, config.anonKey, user.accessToken, {
+        ...recipe,
+        state: 'want_to_try',
+        totalTime: null,
+        notes: '',
+        publicationId,
+      });
+    }
+
+    const facetResponse = await request.post(
+      `${config.apiUrl}/rest/v1/rpc/recipe_search_column_facet_values`,
+      {
+        headers: {
+          apikey: config.anonKey,
+          Authorization: `Bearer ${user.accessToken}`,
+        },
+        data: {
+          p_query: 'Tag facet',
+          p_filters: [],
+          p_column_keys: ['tags'],
+          p_publication_id: publicationId,
+        },
+      },
+    );
+    expect(facetResponse.ok(), await facetResponse.text()).toBeTruthy();
+    const tagFacetCounts = Object.fromEntries(
+      (
+        (await facetResponse.json()) as {
+          facet_value: string;
+          recipe_count: number;
+        }[]
+      ).map(({ facet_value, recipe_count }) => [facet_value, recipe_count]),
+    );
+    expect(tagFacetCounts).toEqual({
+      Aardvark: 2,
+      Blueberry: 1,
+      Clementine: 1,
+      __blank__: 1,
+    });
+
+    await saveExplorerState(request, config, user, 'recipes-find', ['tags']);
+    await saveExplorerState(request, config, user, `publication-recipes:${publicationId}`, [
+      'tags',
+    ]);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/');
+    await page.getByLabel('Email').fill(user.email);
+    await page.getByLabel('Password').fill(user.password);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(page).toHaveURL(/\/publications$/);
+
+    const contexts = [
+      {
+        tableSelector: '.find-recipes-list',
+        url: '/recipes/find?q=Tag%20facet&sort=name&direction=asc&view=details',
+      },
+      {
+        tableSelector: '.publication-recipe-list',
+        url: `/publications/${publicationId}?view=details&sort=name&direction=asc`,
+      },
+    ];
+    for (const { tableSelector, url } of contexts) {
+      await page.goto(url);
+      const table = page.locator(tableSelector);
+      const rows = table.locator('tbody tr');
+      await expect(rows).toHaveCount(4);
+
+      const tagHeader = table.locator('thead th[data-explorer-column="tags"]');
+      await tagHeader.locator('.recipe-list-sort-header').click({ button: 'right' });
+      const tagFilter = tagHeader.locator('.recipe-column-filter-popover');
+      for (const tag of ['Aardvark', 'Blueberry', 'Clementine']) {
+        await expect(tagFilter.getByRole('checkbox', { name: tag, exact: true })).toBeChecked();
+      }
+      await expect(tagFilter.getByRole('checkbox', { name: 'Blank', exact: true })).toBeChecked();
+      await expect(
+        tagFilter.getByRole('checkbox', { name: 'Aardvark, Blueberry', exact: true }),
+      ).toHaveCount(0);
+      await tagFilter.getByRole('checkbox', { name: 'Blueberry', exact: true }).uncheck();
+      await tagFilter.getByRole('checkbox', { name: 'Clementine', exact: true }).uncheck();
+      await tagFilter.getByRole('checkbox', { name: 'Blank', exact: true }).uncheck();
+      await expect(rows).toHaveCount(4);
+      expect(new URL(page.url()).searchParams.has('column_tags')).toBe(false);
+      await tagFilter.getByRole('button', { name: 'Apply' }).click();
+
+      await expect(page).toHaveURL(/[?&]column_tags=Aardvark(?:&|$)/);
+      await expect(rows).toHaveCount(2);
+      await expect(rows.filter({ hasText: 'Tag facet A only' })).toHaveCount(1);
+      await expect(rows.filter({ hasText: 'Tag facet A and B' })).toHaveCount(1);
+      await expect(rows.filter({ hasText: 'Tag facet C only' })).toHaveCount(0);
+
+      await tagHeader.locator('.recipe-list-sort-header').click({ button: 'right' });
+      const multipleTagFilter = tagHeader.locator('.recipe-column-filter-popover');
+      await expect(
+        multipleTagFilter.getByRole('checkbox', { name: 'Aardvark', exact: true }),
+      ).toBeChecked();
+      await expect(
+        multipleTagFilter.getByRole('checkbox', { name: 'Blueberry', exact: true }),
+      ).not.toBeChecked();
+      await expect(
+        multipleTagFilter.getByRole('checkbox', { name: 'Clementine', exact: true }),
+      ).not.toBeChecked();
+      await expect(
+        multipleTagFilter.getByRole('checkbox', { name: 'Blank', exact: true }),
+      ).not.toBeChecked();
+      await multipleTagFilter.getByRole('checkbox', { name: 'Clementine', exact: true }).check();
+      await multipleTagFilter.getByRole('button', { name: 'Apply' }).click();
+      await expect(rows).toHaveCount(3);
+    }
+  } finally {
+    await deleteTestUser(request, user);
+  }
+});
+
 test('Find Recipes sorts Details headers, toggles direction, and vertically centers headings @e2e', async ({
   page,
   request,
@@ -4523,6 +5135,44 @@ test('Find Recipes sorts Details headers, toggles direction, and vertically cent
     await expect(page).toHaveURL(/sort=hearted.*direction=asc/u);
     await page.getByRole('link', { name: 'Sort by Rating ascending' }).click();
     await expect(page).toHaveURL(/sort=score.*direction=asc/u);
+
+    const nameHeader = table.locator('thead th[data-explorer-column="name"]');
+    const nameSortLink = nameHeader.locator('.recipe-list-sort-header');
+    const nameFilter = nameHeader.locator('.recipe-column-filter-popover');
+    const originalUrl = page.url();
+    await nameSortLink.focus();
+    await page.keyboard.press('Shift+F10');
+    await expect(nameFilter).toBeVisible();
+    await expect(page).toHaveURL(originalUrl);
+    await page.keyboard.press('Escape');
+    await expect(nameSortLink).toBeFocused();
+
+    const nameSortBounds = await nameSortLink.boundingBox();
+    if (!nameSortBounds) throw new Error('Expected the Name sort link to be measurable.');
+    const pointer = {
+      pointerId: 77,
+      pointerType: 'touch',
+      isPrimary: true,
+      button: 0,
+      clientX: nameSortBounds.x + nameSortBounds.width / 2,
+      clientY: nameSortBounds.y + nameSortBounds.height / 2,
+    };
+    await nameSortLink.dispatchEvent('pointerdown', pointer);
+    await nameSortLink.dispatchEvent('pointermove', {
+      ...pointer,
+      clientX: pointer.clientX + 20,
+    });
+    await page.waitForTimeout(600);
+    await expect(nameFilter).toHaveCount(0);
+    await nameSortLink.dispatchEvent('pointerup', pointer);
+
+    await nameSortLink.dispatchEvent('pointerdown', pointer);
+    await page.waitForTimeout(600);
+    await expect(nameFilter).toBeVisible();
+    await nameSortLink.dispatchEvent('pointerup', pointer);
+    await nameSortLink.dispatchEvent('click');
+    await expect(page).toHaveURL(originalUrl);
+    await page.keyboard.press('Escape');
 
     await page.getByRole('button', { name: 'Choose List columns' }).click();
     const opinionColumn = page.getByRole('checkbox', { name: 'Opinion' });
@@ -4723,6 +5373,10 @@ test('recipe search RPC honors typed filters, ranking, stable sorting, and page 
     ]);
     expect(stablePages.flat().map(({ total_count }) => total_count)).toEqual([3, 3, 3]);
     expect(await search({ sort: 'state', limit: 1, offset: 3 })).toEqual([]);
+    for (const sort of defaultRecipeColumnOrder) {
+      expect(await names({ sort, direction: 'asc' }), `Ascending ${sort} sort`).toHaveLength(3);
+      expect(await names({ sort, direction: 'desc' }), `Descending ${sort} sort`).toHaveLength(3);
+    }
   } finally {
     await deleteTestUser(request, user);
   }

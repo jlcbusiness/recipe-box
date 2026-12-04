@@ -379,13 +379,14 @@ describe('explorer state contract', () => {
     ).toBe('details');
   });
 
-  it('accepts compact Rating and marker columns at their supported minimum widths', () => {
+  it('accepts recipe columns at their compact minimum width', () => {
     const definitions = new Map(
       explorerColumnDefinitions['recipes-find'].map(({ key, label, minWidth }) => [
         key,
         { label, minWidth },
       ]),
     );
+    expect(definitions.get('name')).toEqual({ label: 'Name', minWidth: 40 });
     expect(definitions.get('score')).toEqual({ label: 'Rating', minWidth: 64 });
     expect(definitions.get('starred')).toEqual({ label: 'Star', minWidth: 56 });
     expect(definitions.get('hearted')).toEqual({ label: 'Heart', minWidth: 56 });
@@ -407,7 +408,7 @@ describe('explorer state contract', () => {
         ...state,
         display_preferences: {
           ...state.display_preferences,
-          column_widths: { score: 63, starred: 55, hearted: 55 },
+          column_widths: { score: 63, starred: 56, hearted: 56 },
         },
       }),
     ).toBeNull();
@@ -438,7 +439,7 @@ describe('explorer state contract', () => {
       createExplorerState('recipes-find', {
         ...base,
         schema_version: 2,
-        display_preferences: { visible_columns: [], column_widths: { name: 79 } },
+        display_preferences: { visible_columns: [], column_widths: { name: 39 } },
       }),
     ).toBeNull();
     expect(

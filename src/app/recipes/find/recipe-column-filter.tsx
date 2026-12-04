@@ -114,6 +114,7 @@ export function RecipeColumnFilter({
   comparisonFilter,
   mainIngredientsOnly = false,
   compact = false,
+  headerTrigger = false,
   options,
   querySubmitted = false,
   selectedValues,
@@ -131,6 +132,7 @@ export function RecipeColumnFilter({
   comparisonFilter?: RecipeSearchFilter;
   mainIngredientsOnly?: boolean;
   compact?: boolean;
+  headerTrigger?: boolean;
   options: RecipeColumnFilterOption[];
   querySubmitted?: boolean;
   selectedValues?: string[];
@@ -216,7 +218,10 @@ export function RecipeColumnFilter({
 
   useLayoutEffect(() => {
     if (!open) return;
-    const bounds = triggerRef.current?.getBoundingClientRect();
+    const anchor = headerTrigger
+      ? containerRef.current?.parentElement?.querySelector<HTMLElement>('.recipe-list-sort-header')
+      : triggerRef.current;
+    const bounds = anchor?.getBoundingClientRect();
     const menu = menuRef.current;
     if (!bounds || !menu) return;
 
@@ -241,7 +246,118 @@ export function RecipeColumnFilter({
       Math.min(desiredTop, viewportTop + viewportHeight - menuHeight - 12),
     );
     setMenuPosition({ top, left });
-  }, [open]);
+  }, [headerTrigger, open]);
+
+  useEffect(() => {
+    if (!headerTrigger) return;
+    const sortLink =
+      containerRef.current?.parentElement?.querySelector<HTMLAnchorElement>(
+        '.recipe-list-sort-header',
+      );
+    if (!sortLink) return;
+
+    let activePointer: {
+      id: number;
+      x: number;
+      y: number;
+      activated: boolean;
+    } | null = null;
+    let longPressTimer: number | null = null;
+    let clickResetTimer: number | null = null;
+    let suppressNextClick = false;
+
+    function cancelLongPress() {
+      if (longPressTimer !== null) window.clearTimeout(longPressTimer);
+      longPressTimer = null;
+      activePointer = null;
+    }
+
+    function clearClickReset() {
+      if (clickResetTimer !== null) window.clearTimeout(clickResetTimer);
+      clickResetTimer = null;
+    }
+
+    function openFromContextMenu(event: MouseEvent) {
+      event.preventDefault();
+      setOpen(true);
+    }
+
+    function openFromKeyboard(event: KeyboardEvent) {
+      if (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10')) return;
+      event.preventDefault();
+      setOpen(true);
+    }
+
+    function startLongPress(event: PointerEvent) {
+      if (event.pointerType !== 'touch' || !event.isPrimary) return;
+      cancelLongPress();
+      activePointer = {
+        id: event.pointerId,
+        x: event.clientX,
+        y: event.clientY,
+        activated: false,
+      };
+      longPressTimer = window.setTimeout(() => {
+        if (activePointer?.id !== event.pointerId) return;
+        activePointer.activated = true;
+        setOpen(true);
+      }, 500);
+    }
+
+    function cancelOnMovement(event: PointerEvent) {
+      if (activePointer?.id !== event.pointerId) return;
+      if (Math.hypot(event.clientX - activePointer.x, event.clientY - activePointer.y) > 10) {
+        cancelLongPress();
+      }
+    }
+
+    function finishLongPress(event: PointerEvent) {
+      if (activePointer?.id !== event.pointerId) return;
+      const activated = activePointer.activated;
+      cancelLongPress();
+      if (!activated) return;
+      suppressNextClick = true;
+      clearClickReset();
+      clickResetTimer = window.setTimeout(() => {
+        suppressNextClick = false;
+        clickResetTimer = null;
+      }, 1000);
+    }
+
+    function cancelOnPointerCancel(event: PointerEvent) {
+      if (activePointer?.id !== event.pointerId) return;
+      cancelLongPress();
+      suppressNextClick = false;
+      clearClickReset();
+    }
+
+    function preventSortAfterLongPress(event: MouseEvent) {
+      if (!suppressNextClick) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      suppressNextClick = false;
+      clearClickReset();
+    }
+
+    sortLink.addEventListener('contextmenu', openFromContextMenu);
+    sortLink.addEventListener('keydown', openFromKeyboard);
+    sortLink.addEventListener('pointerdown', startLongPress);
+    sortLink.addEventListener('pointermove', cancelOnMovement);
+    sortLink.addEventListener('pointerup', finishLongPress);
+    sortLink.addEventListener('pointercancel', cancelOnPointerCancel);
+    sortLink.addEventListener('click', preventSortAfterLongPress);
+    return () => {
+      cancelLongPress();
+      clearClickReset();
+      sortLink.removeEventListener('contextmenu', openFromContextMenu);
+      sortLink.removeEventListener('keydown', openFromKeyboard);
+      sortLink.removeEventListener('pointerdown', startLongPress);
+      sortLink.removeEventListener('pointermove', cancelOnMovement);
+      sortLink.removeEventListener('pointerup', finishLongPress);
+      sortLink.removeEventListener('pointercancel', cancelOnPointerCancel);
+      sortLink.removeEventListener('click', preventSortAfterLongPress);
+    };
+  }, [headerTrigger]);
 
   useEffect(() => {
     if (!open) return;
@@ -265,7 +381,13 @@ export function RecipeColumnFilter({
       if (event.key === 'Escape') {
         event.preventDefault();
         setOpen(false);
-        triggerRef.current?.focus();
+        if (headerTrigger) {
+          containerRef.current?.parentElement
+            ?.querySelector<HTMLElement>('.recipe-list-sort-header')
+            ?.focus();
+        } else {
+          triggerRef.current?.focus();
+        }
       }
     }
 
@@ -286,7 +408,7 @@ export function RecipeColumnFilter({
       document.removeEventListener('scroll', closeOnPageScroll, true);
       window.removeEventListener('resize', closeOnPageScroll);
     };
-  }, [open, picklistScope]);
+  }, [headerTrigger, open, picklistScope]);
 
   function toggleMenu() {
     setOpen((current) => !current);
@@ -297,17 +419,19 @@ export function RecipeColumnFilter({
       className={`recipe-column-filter${selectedValues || comparisonFilter ? ' is-filtered' : ''}`}
       ref={containerRef}
     >
-      <button
-        aria-label={`Filter ${label}`}
-        aria-expanded={open}
-        className={`recipe-column-filter-trigger${compact ? ' recipe-column-filter-trigger-compact' : ''}`}
-        onClick={toggleMenu}
-        ref={triggerRef}
-        title={`Filter ${label}`}
-        type="button"
-      >
-        {compact ? <Filter aria-hidden="true" size={14} /> : label}
-      </button>
+      {!headerTrigger && (
+        <button
+          aria-label={`Filter ${label}`}
+          aria-expanded={open}
+          className={`recipe-column-filter-trigger${compact ? ' recipe-column-filter-trigger-compact' : ''}`}
+          onClick={toggleMenu}
+          ref={triggerRef}
+          title={`Filter ${label}`}
+          type="button"
+        >
+          {compact ? <Filter aria-hidden="true" size={14} /> : label}
+        </button>
+      )}
       {open && (
         <div className="recipe-column-filter-popover" ref={menuRef} style={menuPosition}>
           <form action={action} method="get">

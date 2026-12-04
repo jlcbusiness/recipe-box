@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import type { ReactNode } from 'react';
 import type {
   RecipeSearchColumnSelections,
   RecipeSearchFilter,
@@ -74,6 +75,54 @@ function controlHref({
   if (tab) params.set('tab', tab);
   if (querySubmitted) params.set('query_submitted', '1');
   return `${path}?${params.toString()}`;
+}
+
+export function RecipeColumnSortLink({
+  children,
+  column,
+  currentDirection,
+  currentSort,
+  label,
+  params,
+  path,
+}: {
+  children: ReactNode;
+  column: RecipeSearchSortKey;
+  currentDirection: 'asc' | 'desc';
+  currentSort: RecipeSearchSortKey;
+  label: string;
+  params: Iterable<readonly [string, string | string[] | undefined]>;
+  path: string;
+}) {
+  const isCurrentSort = currentSort === column;
+  const nextDirection = isCurrentSort && currentDirection === 'asc' ? 'desc' : 'asc';
+  const searchParams = new URLSearchParams();
+  for (const [key, value] of params) {
+    if (key === 'auto_select_columns' || key === 'no_auto_select_columns' || value === undefined) {
+      continue;
+    }
+    for (const item of Array.isArray(value) ? value : [value]) searchParams.append(key, item);
+  }
+  searchParams.set('sort', column);
+  searchParams.set('direction', nextDirection);
+  searchParams.set('page', '1');
+  searchParams.set('view', 'details');
+
+  return (
+    <Link
+      aria-label={`Sort by ${label} ${nextDirection === 'asc' ? 'ascending' : 'descending'}`}
+      className="recipe-list-sort-header"
+      href={`${path}?${searchParams.toString()}`}
+    >
+      <span className="recipe-list-sort-header-label">{children}</span>
+      {isCurrentSort &&
+        (currentDirection === 'asc' ? (
+          <ArrowUp aria-hidden="true" size={14} />
+        ) : (
+          <ArrowDown aria-hidden="true" size={14} />
+        ))}
+    </Link>
+  );
 }
 
 export function RecipeSearchToolbar({
