@@ -296,7 +296,7 @@ question. Its output is a decision-log entry, not shipped code.
 
 ### Phase 21: Recipe-explorer column controls
 
-- **Admin Updates Effort 7 (implemented; app version 1.27.2):**
+- **Admin Updates Effort 7 (implemented; app version 1.27.4):**
   [Sort and filter visible recipe columns](slices/updates/effort-7-sort-filter-by-tags.md)
   extends Find and publication Details filters and sorting to every visible
   recipe column. Filters remain staged until Apply. Tag facets list individual
@@ -306,7 +306,18 @@ question. Its output is a decision-log entry, not shipped code.
   selected keyboard command; labels wrap only between words. Focused E2E
   coverage opens the filter for every visible column in both contexts and
   verifies Tag draft changes leave results and the URL unchanged before Apply
-  ([tests](../../tests/e2e/recipe-search.spec.ts)).
+  ([tests](../../tests/e2e/recipe-search.spec.ts)). Desktop Details headers stay
+  at the viewport top during vertical scrolling; horizontal scrolling remains
+  synchronized. Divider double-click fits visible rows only, with the Name
+  left divider fitting all visible columns. The Name divider remains reachable
+  after fit-all; non-Name text columns share a 320px maximum while Name keeps
+  720px and numeric/date columns retain narrower caps. Publication Details
+  keeps Name at least 120px to reserve space for its title and Edit target;
+  Find retains its 40px Name minimum. Publication Details exposes a
+  column-only **Clear columns** recovery action without changing Find's global
+  clear behavior. The sticky visual copy is not in the keyboard tab order, and
+  mobile rows remain unchanged. When viewport clamping makes the open
+  List-columns chooser overlap fixed navigation, it stacks above the navigation.
 
 ## Completion Rule
 

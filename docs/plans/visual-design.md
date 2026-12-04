@@ -1892,14 +1892,15 @@ pressed state, and preserve the other URL-backed criteria. Use the same
 decorative pot-with-red-X icon as the Made-unavailable indicator. Query
 continues to use its staged State filter.
 Marker-column headers use the same artwork with screen-reader labels.
-On mobile Details, replace the horizontal per-column filter bar with a field
-picker and Filter button. Offer only filterable columns that are currently
-visible; every visible recipe column is filterable, and changing column
-visibility updates the picker immediately. Show **Clear all** at the opposite
-end of the mobile Details column-filter row; in mobile List/Grid and all
-desktop views, right-align it in the shared result-controls toolbar. Show it
-whenever any filter is active. This result-toolbar **Clear all** applies
-immediately. Use a consistent 40px height for every Clear all control.
+On mobile Details in Find, replace the horizontal per-column filter bar with a
+field picker and Filter button. Offer only filterable columns that are
+currently visible; every visible recipe column is filterable, and changing
+column visibility updates the picker immediately. Show **Clear all** at the
+opposite end of the mobile Details column-filter row; in mobile List/Grid and
+all desktop Find views, right-align it in the shared result-controls toolbar.
+Show it whenever any filter is active. This result-toolbar **Clear all**
+applies immediately. Use a consistent 40px height for every Clear all
+control.
 Clearing removes Query, main-ingredient, marker, and
 column-value filters while preserving the Search text, current mode, sort, and
 view; reset pagination. Use a pale-green hover treatment and retain the visible
@@ -1910,6 +1911,12 @@ on pointer movement or cancellation), and the Context Menu key or Shift+F10
 while the sort link is focused open that column's staged filter menu. Keep the
 sort indicator beside its label. Every visible Details header remains
 sortable; a new sort starts ascending and repeated clicks alternate direction.
+In publication Details, show a desktop **Clear columns** action in the shared
+result-controls toolbar whenever column filters are active. It clears only
+column-value selections and column-comparison filters, preserves publication
+scope and other filters, and resets pagination. At 720px and below, keep the
+same action in the mobile column-filter row and do not duplicate it in the
+toolbar. Keep Find's **Clear all filters** global behavior unchanged.
 Tags facets list individual assigned tag names, not combinations; selecting a
 tag matches recipes assigned that tag even when they have additional tags.
 Keep Details column gutters compact: use a 0.75mm table gutter and 3px
@@ -2163,6 +2170,8 @@ On mobile, keep the chooser within the viewport and allow its options to scroll
 vertically when they exceed the available height.
 On desktop, clamp the chooser to the viewport when it opens or resizes; page
 scrolling moves it with its trigger without changing its horizontal position.
+When viewport clamping makes the open chooser overlap fixed navigation, keep
+the chooser above the navigation; an open account menu remains above it.
 When the chooser is omitted in List or Grid, keep the View group’s outer
 right border and radius; when it is rendered, retain the divider between View
 and Choose List columns while keeping both groups connected.
@@ -2170,30 +2179,46 @@ and Choose List columns while keeping both groups connected.
 On recipe Details tables, drag a visible column divider to resize. Center
 Rating, Star, and Heart values and headers in both axes, accounting for the
 visible divider spacing; retain 64px as Rating's minimum and 56px for each
-marker column so labels, icons, and the resize hit area fit.
-Set other minimums from the header text and its controls rather than using a
-blanket width: Publication needs 152px for its label and filter control, while
-Visibility needs 136px and Main Ingredients needs 152px for their labels and
-filter controls; Makes needs 96px for its label and sort indicator. Keep every
-column at least its configured minimum. When the recipe table exceeds its
-viewport, scroll horizontally within the table instead of compressing headers
-or values, and show a small italic hint above the table explaining that
-Shift+scroll or a sideways trackpad swipe reveals more columns. Hide the hint
-when the table fits, and keep the page itself from scrolling horizontally. On
-desktop, table row separators span the full row across column gaps instead of
-breaking at each cell.
-Show the
-column-resize cursor at the divider and support mouse, pen, and touch pointer
-input. Use a touch hit area centered on the visible divider. Width changes apply
-during the drag and persist when the pointer is released. Bound widths to
-prevent clipped controls or unusably wide columns. Resizing is intentionally
-pointer/touch-only and has no keyboard equivalent; the chooser, search, filters,
-sort, view, and other explorer controls remain keyboard-operable.
+marker column. Use each recipe column's configured minimum and maximum widths:
+in Find, ordinary columns including Name can shrink to 40px. In publication
+Details, keep Name at least 120px so its wrapped title and 44px Edit target fit
+with their 4px gap and at least 72px for a title word. Constrain the desktop
+title row to its available link width and clip any single word wider than that
+slot without breaking the word. Other ordinary columns can shrink to 40px.
+Non-Name text columns, including State, URL, and Occasion Details, share a 320px
+maximum; retain narrower configured maxima for structured numeric and date
+columns, and cap Name at 720px. Keep the 18px resize hit target clear of the header label and
+sort indicator, with equal 3px horizontal insets. The measured header minimum
+must fit its label and sort indicator without breaking words. When the recipe
+table exceeds its viewport, scroll horizontally within the table instead of
+compressing headers or values, and show a small italic hint above the table
+explaining that Shift+scroll or a sideways trackpad swipe reveals more columns.
+Hide the hint when the table fits, and keep the page itself from scrolling
+horizontally. On desktop, table row separators span the full row across column
+gaps instead of breaking at each cell.
 
-On narrow layouts, preserve the existing responsive rows with hidden table
-headers; do not show resize handles or introduce page-level horizontal
-scrolling. A failed preference save leaves the current layout usable and
-announces that the change was not saved.
+Double-clicking a visible column divider fits that column to the widest content
+among body rows intersecting the viewport, including the header label and sort
+indicator as a minimum. Clamp the result to that column's configured bounds and
+do not fetch more rows. Show a divider on the left edge of Name; double-clicking
+it fits all visible columns by the same rule. Persist fitted widths through the
+existing explorer preferences.
+
+Keep the Details header row at the top of the desktop viewport while recipe
+rows continue scrolling beneath it; synchronize it with horizontal table
+scrolling. The visual sticky copy is hidden from the accessibility tree and its
+controls are removed from sequential Tab order; keep the original header
+keyboard-accessible. At 720px and below, do not show the sticky copy or resize
+handles; preserve the responsive rows with hidden table headers and no
+page-level horizontal scrolling.
+
+Show the column-resize cursor at the divider and support mouse, pen, and touch
+pointer input. Use a touch hit area centered on the visible divider. Width
+changes apply during the drag and persist when the pointer is released.
+Resizing and auto-fit are pointer/touch-only and have no keyboard equivalent;
+the chooser, search, filters, sort, view, and other explorer controls remain
+keyboard-operable. A failed preference save leaves the current layout usable
+and announces that the change was not saved.
 
 ## Accessibility And Interaction
 

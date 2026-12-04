@@ -814,7 +814,7 @@ export default async function FindRecipesPage({ searchParams }: FindRecipesPageP
                               (markerHeader ?? label)
                             )}
                             {isFilterColumn(key) && columnFilter(key, label, true)}
-                            <ExplorerColumnResizeHandle column={key} />
+                            <ExplorerColumnResizeHandle column={key} fitAll={key === 'name'} />
                           </div>
                         </th>
                       );

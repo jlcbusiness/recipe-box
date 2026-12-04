@@ -1,23 +1,28 @@
 # Admin Updates Effort 7: Sort and filter visible recipe columns
 
 **Status:** The original all-column and Tag-membership behavior was implemented
-in app version 1.27.1. The approved Details-header interaction and chooser
-follow-up are implemented in app version 1.27.2. Focused Chromium and Fold 6
-checks pass. The coverage follow-up now verifies filter opening for every
-visible column and that Tag drafts do not affect results before Apply. The
-compact-width migration was applied locally only; no remote migration was run.
-The production build passes. The full test suite, dedicated performance
-profile, and comprehensive accessibility audit remain unverified.
+in app version 1.27.1. The Details-header interaction and chooser follow-up
+were implemented in 1.27.2; sticky headers, viewport-only auto-fit, and the
+Name-edge fit-all gesture were implemented in 1.27.3. The divider, filter
+recovery, publication Name/Edit layout, chooser layering, and fit-all
+measurement follow-ups are implemented in app version 1.27.7. Focused
+Chromium checks (including 641px chooser-overlap hit testing), typecheck,
+targeted lint, and isolated production builds pass. The compact-width migration
+was applied locally only; no remote migration was run. The full test suite,
+dedicated performance profile, and comprehensive accessibility audit remain
+unverified.
 
 ## Selected Admin Update
 
 - **ID:** `bb21ca30-f9f1-4d6f-991b-3d6cee33129c`
 - **Kind:** Fix
-- **Archived:** No
+- **Archived:** No at selection time
 - **Current entry:** “can't sort/filter by tags?”
 
-This is the matching non-completed entry in the fresh Admin Updates response.
-The tracker entry will not be changed as part of implementation.
+This matched the non-completed entry in the 2026-12-02 response. A subsequent
+read-only fetch on 2026-12-03 did not include this ID in its non-completed
+results; its current tracker status is not inferred. No tracker entry was
+changed as part of implementation.
 
 ## Requested outcome
 
@@ -213,7 +218,8 @@ facets before implementation.
 
 ## Implementation result
 
-Implemented as one integrated effort; no sub-slices were needed.
+The original sort/filter implementation was delivered as one integrated effort.
+Two newly reported bug-fix follow-ups are proposed as separate sub-slices below.
 
 - Find and publication Details now offer staged filters and sorting for every
   visible recipe column. Generic facets reuse the batched request-time query;
@@ -324,8 +330,9 @@ sort indicator, and allow wrapping only between words.
    forcing a word break or page overflow.
 5. Constrain the mobile List-columns chooser to the viewport with an 8px side
    inset and a usable minimum width, and keep its options vertically scrollable
-   when they exceed available height. Preserve immediate visibility saving,
-   Reset, and account/context persistence.
+   when they exceed available height. Keep the open chooser above fixed
+   navigation when viewport clamping makes their bounds overlap. Preserve
+   immediate visibility saving, Reset, and account/context persistence.
 6. Size recipe Details columns to their natural header label plus the sort
    indicator and compact cell insets, while preserving explicit saved widths.
    Keep the 18px resize hit target clear of the indicator and use a 40px
@@ -354,15 +361,42 @@ filtering mouse-only.
   header sizing, explicit-width preservation, resizing, and persistence of
   compact widths through the RPC.
 - Responsive browser checks cover chooser content and geometry at 300px, 352px,
-  and 390px viewports, plus desktop; verify the panel stays inside the viewport,
-  its rows remain legible and scrollable, and the page has no horizontal
-  overflow.
+  390px, and 641px viewports, plus desktop; verify the panel stays inside the
+  viewport, remains above fixed navigation when overlapping it, and its rows
+  remain legible and scrollable without horizontal page overflow.
 - Header checks assert the icon is absent, the chosen keyboard interaction is
   available, the sort indicator remains adjacent to the label, labels do not
   split inside words, columns fit their labels and indicators, and the existing
   resize hit area remains usable.
 - Update this brief, the visual guide, and relevant workstream/roadmap records
   to match the verified result. Assess versioning only after implementation.
+
+### Further follow-up: sticky headers and auto-fit (requested)
+
+The user requests that the Find and publication Details column-name row stick
+to the top of the viewport while page scrolling continues through recipe rows.
+They also request double-click auto-fit on a column divider and a visible left
+divider on Name whose double-click fits every visible column.
+
+- Use the existing Details table and horizontal-scroll patterns; do not change
+  Library, Grid, mobile card rows, or filter/sort semantics.
+- Keep the Details header row sticky at the top of the viewport. The recipe
+  rows continue normal vertical scrolling beneath it, and horizontal table
+  scrolling continues to work.
+- Double-clicking a column's right divider fits that column to the widest
+  content among body rows intersecting the viewport, including the header's
+  label and sort indicator as a minimum. Clamp to the column's configured
+  maximum; do not fetch additional rows.
+- Add a visible left divider to the Name header. Double-clicking it applies
+  the same viewport-based fit to every visible column. Save fitted widths
+  through the existing explorer-preferences path.
+- Keep header text and sort indicators clear of resize separators. Header
+  labels may wrap at spaces, never within a word; make left and right header
+  insets equal without reducing the 18px resize target.
+- Acceptance tests cover sticky behavior and continued row scrolling in Find
+  and publication Details, individual and all-column auto-fit from viewport
+  rows, width caps and persistence, header/separator clearance, and horizontal
+  scrolling.
 
 ### Verification result
 
@@ -391,6 +425,73 @@ filtering mouse-only.
   suite was run. Dedicated all-columns performance profiling and a
   comprehensive accessibility audit remain deferred; the approved keyboard,
   focus, and interaction paths have focused browser coverage.
+
+### Sticky-header and auto-fit follow-up verification
+
+- Four focused Chromium E2E tests pass. They cover sticky headers and continued
+  row scrolling in Find and publication Details; visible-column filters and
+  sorting; individual and all-column auto-fit from viewport-intersecting rows;
+  width caps and persistence; header clearance; horizontal synchronization;
+  Tag membership; and the 720px mobile breakpoint.
+- Desktop screenshots at 721px were inspected for both Details tables. At
+  720px, the sticky copy is absent and the page has no horizontal overflow.
+- A focused test exposed keyboard-tab stops inside the `aria-hidden` sticky
+  copy. Its controls are now excluded from sequential Tab navigation while
+  remaining available to pointer input; the original header remains the
+  keyboard-accessible version. The Tag membership test now waits for header
+  scrolling to settle before right-clicking, matching the existing filter-test
+  pattern.
+- `npm run typecheck`, targeted Biome lint, and `npm run build` pass. Biome
+  reports 38 non-blocking warnings across the targeted files, including
+  existing selector-specificity and `innerText` warnings. The app version is
+  1.27.3, and package/lockfile versions match.
+- No full test suite, dedicated performance profile, mobile screenshot review,
+  or comprehensive accessibility audit was run.
+
+## Completed follow-up sub-slices
+
+The user approved two follow-ups after the 1.27.3 implementation. Both are
+implemented in version 1.27.4:
+
+1. [Preserve the Name divider after fit-all](sub-slices/admin-updates-effort-7-name-fit-divider.md)
+   verifies the Name/Publication divider remains aligned and reachable by
+   horizontal scrolling, and applies a shared 320px maximum to non-Name text
+   columns while retaining narrower numeric/date limits.
+2. [Recover from empty publication Details filters](sub-slices/admin-updates-effort-7-publication-filter-reset.md)
+   adds a desktop toolbar “Clear columns” action whenever publication Details
+   column filters are active. It reuses Find's button styling/placement, but
+   clears only column filters and leaves Find's global “Clear all filters”
+   semantics unchanged. It addresses Admin Update
+   `e45518fd-6c1e-41bf-ba19-8850e8cd6a73`.
+
+The focused Chromium E2E tests passed for publication filter recovery and
+Name-divider fit-all behavior in Find and publication Details. The 14 focused
+width-preference unit tests and repository typecheck passed. Targeted Biome lint
+and formatting checks passed; four existing `innerText` warnings remain, and
+the filter component has an unrelated existing formatter discrepancy. Focused
+Markdown lint passed apart from two existing decision-log findings (MD013 and
+MD033). The isolated production build passed, and its temporary output was
+removed. Full-suite, performance, and comprehensive accessibility checks remain
+unverified.
+
+The user separately requested a publication Details Name/Edit overlap
+correction, outside the current Admin Updates queue. It is implemented in
+version 1.27.5: publication Name has a 120px minimum to reserve the 44px Edit
+target, 4px gap, and 72px title slot; the title is constrained to its link.
+Find retains its 40px Name minimum, and mobile keeps its existing title and
+Edit treatment. Focused unit and desktop/mobile Chromium geometry checks cover
+the context-specific minimum and non-overlap behavior.
+
+A later responsive chooser correction is implemented in version 1.27.6. When
+viewport clamping places the open List-columns chooser over fixed navigation,
+the chooser now stacks above the navigation while the account menu retains
+priority. The publication Details E2E check verifies that the chooser overlaps
+the navigation and receives the topmost hit at the overlap.
+
+A fit-all measurement correction is implemented in version 1.27.7. It measures
+the direct table cell rather than a duplicate column marker in mobile metadata
+nested inside Name. Focused Chromium coverage verifies the State column fits
+its full value and horizontal cell spacing in Find and publication Details.
 
 ## References
 

@@ -398,6 +398,28 @@ handles; labels may wrap at spaces but never within a word. Keep the mobile
 column chooser within an 8px viewport inset. See the
 [Effort 7 implementation brief](slices/updates/effort-7-sort-filter-by-tags.md).
 
+## Admin Updates Effort 7: sticky Details headers and auto-fit
+
+On desktop Find and publication Details tables, keep the header at the viewport
+top while rows scroll, and synchronize it with horizontal scrolling. Double-
+clicking a column divider fits from viewport-intersecting rows only, clamps to
+configured bounds, and persists the width; the Name left divider fits all
+visible columns. Do not fetch additional rows. Keep the visual sticky copy
+outside the accessibility tree and Tab order, retain the original keyboard-
+accessible header, and do not show the sticky copy on mobile. See the
+[Effort 7 implementation brief](slices/updates/effort-7-sort-filter-by-tags.md).
+
+## Admin Updates Effort 7: fit-all divider and publication filter recovery
+
+After Name fit-all, keep its divider aligned with the Name column and reachable
+through horizontal scrolling. Use a shared 320px maximum for non-Name text
+columns; retain Name's 720px maximum and narrower configured bounds for
+numeric/date columns. In publication Details, show **Clear columns** whenever
+column filters are active, including at zero results; clear only column
+filters, reset pagination, and preserve other filters and sort/view state.
+Keep Find's **Clear all filters** semantics unchanged. See the [Effort 7
+implementation brief](slices/updates/effort-7-sort-filter-by-tags.md).
+
 ## Recording New Decisions
 
 Add a decision only when it changes data ownership, public behavior, a future

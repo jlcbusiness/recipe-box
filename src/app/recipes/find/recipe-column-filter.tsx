@@ -697,14 +697,14 @@ export function MobileRecipeColumnFilters({
           })}
           {querySubmitted && <input name="query_submitted" type="hidden" value="1" />}
           <button
-            aria-label="Clear all column filters"
+            aria-label="Clear columns"
             className="recipe-explorer-trigger find-recipes-mobile-clear-button"
             disabled={!hasActiveFilters}
-            title="Clear all column filters"
+            title="Clear columns"
             type="submit"
           >
             <FilterX aria-hidden="true" size={16} />
-            <span>Clear all</span>
+            <span>Clear columns</span>
           </button>
         </form>
       )}

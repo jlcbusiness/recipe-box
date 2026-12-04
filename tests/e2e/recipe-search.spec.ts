@@ -110,6 +110,7 @@ async function saveExplorerState(
   user: Awaited<ReturnType<typeof createTestUser>>,
   context: string,
   visibleColumns: string[],
+  columnWidths: Record<string, number> = {},
 ) {
   const response = await request.post(`${config.apiUrl}/rest/v1/rpc/update_explorer_state`, {
     headers: {
@@ -120,7 +121,7 @@ async function saveExplorerState(
       p_context_key: context,
       p_state: {
         schema_version: 2,
-        display_preferences: { visible_columns: visibleColumns, column_widths: {} },
+        display_preferences: { visible_columns: visibleColumns, column_widths: columnWidths },
         column_filters: {},
         filters: [],
         sort: 'name',
@@ -152,7 +153,8 @@ async function expectRecipeColumnHeaderSpacing(table: Locator) {
 
       const cellBounds = bounds(header);
       const headingBounds = bounds(heading);
-      const sortContentBounds = bounds(sortIndicator ?? label);
+      const labelBounds = bounds(label);
+      const sortIndicatorBounds = bounds(sortIndicator ?? label);
       const previousBounds = index > 0 ? bounds(elements[index - 1]) : null;
 
       return {
@@ -164,7 +166,8 @@ async function expectRecipeColumnHeaderSpacing(table: Locator) {
         leftInset: headingBounds.left - cellBounds.left,
         labelOverflows: label.scrollWidth > label.clientWidth,
         hasSortIndicator: Boolean(sortIndicator),
-        rightInset: cellBounds.right - sortContentBounds.right,
+        indicatorGap: sortIndicator ? sortIndicatorBounds.left - labelBounds.right : 0,
+        indicatorRightInset: cellBounds.right - sortIndicatorBounds.right,
         columnGap: previousBounds ? cellBounds.left - previousBounds.right : 0,
       };
     });
@@ -178,13 +181,14 @@ async function expectRecipeColumnHeaderSpacing(table: Locator) {
       `${header.column} label should fit (${header.labelScrollWidth}px content in ${header.labelClientWidth}px; ${header.cellWidth}px track, ${header.sortWidth}px sort link)`,
     ).toBe(false);
     if (header.hasSortIndicator) {
-      expect(
-        header.rightInset,
-        `${header.column} sort-indicator right inset`,
-      ).toBeGreaterThanOrEqual(-0.5);
-      expect(header.rightInset, `${header.column} sort-indicator right inset`).toBeLessThanOrEqual(
-        10,
+      expect(header.indicatorGap, `${header.column} sort-indicator gap`).toBeGreaterThanOrEqual(
+        -0.5,
       );
+      expect(header.indicatorGap, `${header.column} sort-indicator gap`).toBeLessThanOrEqual(6);
+      expect(
+        header.indicatorRightInset,
+        `${header.column} sort indicator clears the resize target`,
+      ).toBeGreaterThanOrEqual(8.5);
     }
     expect(header.columnGap, `${header.column} preceding column gap`).toBeLessThanOrEqual(4);
   }
@@ -4787,6 +4791,618 @@ test('Find Details header labels wrap only between words @e2e', async ({ page, r
   }
 });
 
+test('Find and publication Details keep headers sticky and fit visible cells @e2e', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(120_000);
+  const user = await createTestUser(request);
+  const config = await getLocalSupabaseConfig();
+  const publicationId = await createSearchTestPublication(
+    request,
+    config,
+    user,
+    `Auto-fit viewport publication ${randomUUID()}`,
+  );
+  const visibleNames = Array.from(
+    { length: 12 },
+    (_, index) => `Auto-fit viewport row ${String(index).padStart(2, '0')}`,
+  );
+  const offscreenLongName = `Auto-fit viewport row ZZ ${'W'.repeat(100)}`;
+
+  try {
+    for (const name of [...visibleNames, offscreenLongName]) {
+      await createContractRecipe(request, config.apiUrl, config.anonKey, user.accessToken, {
+        name,
+        state: 'want_to_try',
+        totalTime: null,
+        notes: '',
+        publicationId,
+      });
+    }
+
+    await page.setViewportSize({ width: 721, height: 540 });
+    await page.goto('/');
+    await page.getByLabel('Email').fill(user.email);
+    await page.getByLabel('Password').fill(user.password);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeVisible();
+
+    const horizontalWidths: Record<string, number> = {
+      publication: 320,
+      publication_page: 320,
+      recipe_url: 320,
+    };
+    const sharedVisibleColumns = [
+      'state',
+      'makes',
+      'equipment',
+      'recipe_url',
+      'occasion_details',
+      'serves',
+      'food_type',
+      'meal_type',
+      'cuisine',
+      'tags',
+      'main_ingredients',
+      'publication_page',
+    ];
+    const contexts = [
+      {
+        key: 'recipes-find',
+        path: '/recipes/find?q=Auto-fit%20viewport&sort=name&direction=asc&view=details',
+        tableSelector: '.recipe-list-scroll > .find-recipes-list',
+        visibleColumns: ['publication', ...sharedVisibleColumns],
+      },
+      {
+        key: `publication-recipes:${publicationId}`,
+        path: `/publications/${publicationId}?view=details&sort=name&direction=asc`,
+        tableSelector: '.recipe-list-scroll > .publication-recipe-list',
+        visibleColumns: sharedVisibleColumns,
+      },
+    ];
+
+    for (const context of contexts) {
+      const narrowWidths = Object.fromEntries(
+        context.visibleColumns.map((column) => [column, horizontalWidths[column] ?? 40]),
+      );
+      await saveExplorerState(
+        request,
+        config,
+        user,
+        context.key,
+        context.visibleColumns,
+        narrowWidths,
+      );
+      const persistedStateResponse = await request.get(
+        `${config.apiUrl}/rest/v1/explorer_state?select=state&context_key=eq.${encodeURIComponent(context.key)}`,
+        {
+          headers: {
+            apikey: config.anonKey,
+            Authorization: `Bearer ${user.accessToken}`,
+          },
+        },
+      );
+      expect(persistedStateResponse.ok(), await persistedStateResponse.text()).toBeTruthy();
+      const [savedExplorerState] = (await persistedStateResponse.json()) as {
+        state: { display_preferences: { visible_columns: string[] } };
+      }[];
+      expect(savedExplorerState?.state.display_preferences.visible_columns).toContain('makes');
+      await page.goto(context.path);
+      const table = page.locator(context.tableSelector);
+      const rows = table.locator('tbody tr');
+      await expect(rows).toHaveCount(visibleNames.length + 1);
+      await expect(table.locator('thead th[data-explorer-column="makes"]')).toBeVisible();
+
+      const originalHeaderRow = table.locator('thead tr');
+      await originalHeaderRow.scrollIntoViewIfNeeded();
+      const headerDocumentTop = await originalHeaderRow.evaluate(
+        (element) => element.getBoundingClientRect().top + window.scrollY,
+      );
+      await page.evaluate((top) => window.scrollTo(0, top), headerDocumentTop);
+      await page.evaluate(() => window.scrollBy(0, 80));
+      const stickyHeaderOverlay = page.locator('.recipe-list-sticky-header');
+      const stickyHeader = stickyHeaderOverlay.locator('thead tr');
+      await expect(stickyHeader).toBeVisible();
+      const stickyHeaderTabIndexes = await stickyHeaderOverlay
+        .locator('a[href], button, input, select, textarea, [tabindex]')
+        .evaluateAll((elements) => elements.map((element) => (element as HTMLElement).tabIndex));
+      expect(stickyHeaderTabIndexes.every((tabIndex) => tabIndex < 0)).toBe(true);
+      await expect
+        .poll(async () => Math.round((await stickyHeader.boundingBox())?.y ?? -999))
+        .toBe(0);
+
+      const firstRowTop = (await rows.first().boundingBox())?.y;
+      if (firstRowTop === undefined)
+        throw new Error('Expected the first recipe row to be visible.');
+      await page.evaluate(() => window.scrollBy(0, 80));
+      await expect
+        .poll(async () => Math.round((await stickyHeader.boundingBox())?.y ?? -999))
+        .toBe(0);
+      expect((await originalHeaderRow.boundingBox())?.y ?? 0).toBeLessThan(0);
+      const scrolledRowTop = (await rows.first().boundingBox())?.y;
+      if (scrolledRowTop === undefined)
+        throw new Error('Expected recipe rows to remain measurable.');
+      expect(firstRowTop - scrolledRowTop).toBeGreaterThanOrEqual(70);
+
+      const longRow = rows.filter({ hasText: offscreenLongName });
+      await expect(longRow).toHaveCount(1);
+      expect((await longRow.boundingBox())?.y ?? 0).toBeGreaterThan(
+        page.viewportSize()?.height ?? 0,
+      );
+
+      await expectRecipeColumnHeaderSpacing(table);
+      const headerInsets = await table.locator('thead th:visible').evaluateAll((headers) =>
+        headers.map((header) => {
+          const style = getComputedStyle(header);
+          return {
+            left: Number.parseFloat(style.paddingLeft),
+            right: Number.parseFloat(style.paddingRight),
+          };
+        }),
+      );
+      expect(headerInsets.every(({ left, right }) => Math.abs(left - right) <= 0.5)).toBe(true);
+      const horizontalScroller = page.locator('.recipe-list-scroll');
+      const scrollGeometry = await horizontalScroller.evaluate((element) => {
+        const table = element.querySelector<HTMLElement>('table');
+        return {
+          scrollWidth: element.scrollWidth,
+          clientWidth: element.clientWidth,
+          tableWidth: table?.getBoundingClientRect().width,
+          gridTemplateColumns: table ? getComputedStyle(table).gridTemplateColumns : null,
+          displayedColumns: Array.from(
+            table?.querySelectorAll<HTMLElement>('thead th[data-explorer-column]') ?? [],
+            (header) => header.dataset.explorerColumn,
+          ),
+        };
+      });
+      expect(
+        scrollGeometry.scrollWidth,
+        JSON.stringify({ context: context.key, ...scrollGeometry }),
+      ).toBeGreaterThan(scrollGeometry.clientWidth);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+        page.viewportSize()?.width ?? 0,
+      );
+      const stickyNameHeader = stickyHeaderOverlay.locator('th[data-explorer-column="name"]');
+      const initialNameLeft = (await stickyNameHeader.boundingBox())?.x;
+      if (initialNameLeft === undefined)
+        throw new Error('Expected the sticky Name header to be measurable.');
+      await horizontalScroller.evaluate((element) => {
+        element.scrollLeft = 80;
+      });
+      await expect
+        .poll(() => horizontalScroller.evaluate((element) => element.scrollLeft))
+        .toBeGreaterThan(0);
+      const horizontalScrollLeft = await horizontalScroller.evaluate(
+        (element) => element.scrollLeft,
+      );
+      await expect
+        .poll(async () => Math.round((await stickyNameHeader.boundingBox())?.x ?? -999))
+        .toBe(Math.round(initialNameLeft - horizontalScrollLeft));
+      await horizontalScroller.evaluate((element) => {
+        element.scrollLeft = 0;
+      });
+      await expect
+        .poll(async () => Math.round((await stickyNameHeader.boundingBox())?.x ?? -999))
+        .toBe(Math.round(initialNameLeft));
+
+      const nameHeader = stickyNameHeader;
+      const nameResizeHandle = nameHeader.locator('[data-explorer-resize-column="name"]');
+      const initialNameWidth = (await nameHeader.boundingBox())?.width;
+      if (initialNameWidth === undefined)
+        throw new Error('Expected the Name header to be measurable.');
+      await nameResizeHandle.dblclick();
+      await expect
+        .poll(async () => Math.round((await nameHeader.boundingBox())?.width ?? 0))
+        .toBeGreaterThan(Math.round(initialNameWidth));
+      expect(Math.round((await nameHeader.boundingBox())?.width ?? 0)).toBeLessThan(300);
+
+      const stateHeader = stickyHeaderOverlay.locator('th[data-explorer-column="state"]');
+      const initialStateWidth = (await stateHeader.boundingBox())?.width;
+      if (initialStateWidth === undefined)
+        throw new Error('Expected the State header to be measurable.');
+      const fitAllHandle = nameHeader.locator('[data-explorer-fit-all-columns]');
+      await expect(fitAllHandle).toBeVisible();
+      await fitAllHandle.dblclick();
+      await expect
+        .poll(async () => Math.round((await stateHeader.boundingBox())?.width ?? 0))
+        .toBeGreaterThan(Math.round(initialStateWidth));
+      const stateCell = rows.first().locator(':scope > td[data-explorer-column="state"]');
+      await expect(stateCell).toHaveCount(1);
+      const minimumStateWidth = await stateCell.evaluate((cell) => {
+        const style = getComputedStyle(cell);
+        const canvas = document.createElement('canvas');
+        const context = canvas.getContext('2d');
+        if (!context) throw new Error('Expected a canvas context to measure State content.');
+        context.font = style.font;
+        const contentWidth = context.measureText(cell.textContent?.trim() ?? '').width;
+        const horizontalSpace =
+          Number.parseFloat(style.paddingLeft) +
+          Number.parseFloat(style.paddingRight) +
+          Number.parseFloat(style.borderLeftWidth) +
+          Number.parseFloat(style.borderRightWidth);
+        return Math.ceil(contentWidth + horizontalSpace);
+      });
+      const fittedStateWidth = (await stateHeader.boundingBox())?.width;
+      if (fittedStateWidth === undefined)
+        throw new Error('Expected the fitted State column to be measurable.');
+      expect(fittedStateWidth).toBeGreaterThanOrEqual(minimumStateWidth);
+
+      await longRow.scrollIntoViewIfNeeded();
+      const longRowBounds = await longRow.boundingBox();
+      expect(longRowBounds?.y).toBeLessThan(page.viewportSize()?.height ?? 0);
+      expect((longRowBounds?.y ?? 0) + (longRowBounds?.height ?? 0)).toBeGreaterThan(0);
+      await fitAllHandle.dblclick();
+      await expect
+        .poll(async () => Math.round((await nameHeader.boundingBox())?.width ?? 0))
+        .toBe(720);
+      const nextColumn = context.key === 'recipes-find' ? 'publication' : 'state';
+      const nextHeader = stickyHeaderOverlay.locator(`th[data-explorer-column="${nextColumn}"]`);
+      await expect(nextHeader).toHaveCount(1);
+      await horizontalScroller.evaluate((scroller) => {
+        const name = scroller.querySelector<HTMLElement>('th[data-explorer-column="name"]');
+        if (!name) throw new Error('Expected the Name header inside the horizontal scroller.');
+        const scrollerBounds = scroller.getBoundingClientRect();
+        const nameBounds = name.getBoundingClientRect();
+        scroller.scrollLeft += nameBounds.right - (scrollerBounds.right - 20);
+      });
+      await expect
+        .poll(() => horizontalScroller.evaluate((element) => element.scrollLeft))
+        .toBeGreaterThan(0);
+      const originalNameHeader = table.locator('th[data-explorer-column="name"]');
+      await expect
+        .poll(async () => {
+          const [originalBounds, stickyBounds] = await Promise.all([
+            originalNameHeader.boundingBox(),
+            nameHeader.boundingBox(),
+          ]);
+          if (!originalBounds || !stickyBounds) return null;
+          return Math.round(originalBounds.x - stickyBounds.x);
+        })
+        .toBe(0);
+      const [nameBounds, nameHandleBounds, nextBounds, scrollerBounds] = await Promise.all([
+        nameHeader.boundingBox(),
+        nameResizeHandle.boundingBox(),
+        nextHeader.boundingBox(),
+        horizontalScroller.boundingBox(),
+      ]);
+      if (!nameBounds || !nameHandleBounds || !nextBounds || !scrollerBounds) {
+        throw new Error('Expected the Name divider and following column to be measurable.');
+      }
+      expect(
+        Math.abs(
+          nameHandleBounds.x + nameHandleBounds.width / 2 - (nameBounds.x + nameBounds.width),
+        ),
+      ).toBeLessThanOrEqual(1);
+      expect(nextBounds.x).toBeGreaterThanOrEqual(nameBounds.x + nameBounds.width);
+      expect(nameHandleBounds.x).toBeGreaterThanOrEqual(scrollerBounds.x - 1);
+      expect(nameHandleBounds.x + nameHandleBounds.width).toBeLessThanOrEqual(
+        scrollerBounds.x + scrollerBounds.width + 1,
+      );
+      await page.mouse.move(
+        nameHandleBounds.x + nameHandleBounds.width / 2 - 2,
+        nameHandleBounds.y + nameHandleBounds.height / 2,
+      );
+      await page.mouse.down();
+      await page.mouse.move(
+        nameHandleBounds.x + nameHandleBounds.width / 2 - 42,
+        nameHandleBounds.y + nameHandleBounds.height / 2,
+        { steps: 4 },
+      );
+      await page.mouse.up();
+      await expect
+        .poll(async () => Math.round((await nameHeader.boundingBox())?.width ?? 0))
+        .toBe(680);
+      await horizontalScroller.evaluate((element) => {
+        element.scrollLeft = 0;
+      });
+      await expect
+        .poll(async () => horizontalScroller.evaluate((element) => element.scrollLeft))
+        .toBe(0);
+      await expect
+        .poll(async () => {
+          const [originalBounds, stickyBounds] = await Promise.all([
+            originalNameHeader.boundingBox(),
+            nameHeader.boundingBox(),
+          ]);
+          if (!originalBounds || !stickyBounds) return null;
+          return Math.round(originalBounds.x - stickyBounds.x);
+        })
+        .toBe(0);
+      await fitAllHandle.dblclick();
+      await expect
+        .poll(async () => Math.round((await nameHeader.boundingBox())?.width ?? 0))
+        .toBe(720);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+        page.viewportSize()?.width ?? 0,
+      );
+
+      const stateUrl = `${config.apiUrl}/rest/v1/explorer_state?select=state&context_key=eq.${encodeURIComponent(context.key)}`;
+      const stateHeaders = {
+        apikey: config.anonKey,
+        Authorization: `Bearer ${user.accessToken}`,
+      };
+      await expect
+        .poll(
+          async () => {
+            const response = await request.get(stateUrl, { headers: stateHeaders });
+            expect(response.ok(), await response.text()).toBeTruthy();
+            const [savedState] = (await response.json()) as {
+              state: { display_preferences: { column_widths: Record<string, number> } };
+            }[];
+            return savedState.state.display_preferences.column_widths.name;
+          },
+          { timeout: 10_000 },
+        )
+        .toBe(720);
+      const stateResponse = await request.get(stateUrl, { headers: stateHeaders });
+      expect(stateResponse.ok(), await stateResponse.text()).toBeTruthy();
+      const [savedState] = (await stateResponse.json()) as {
+        state: { display_preferences: { column_widths: Record<string, number> } };
+      }[];
+      expect(savedState.state.display_preferences.column_widths.name).toBe(720);
+    }
+
+    await page.setViewportSize({ width: 720, height: 540 });
+    await expect(page.locator('.recipe-list-sticky-header')).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      page.viewportSize()?.width ?? 0,
+    );
+  } finally {
+    await deleteTestUser(request, user);
+  }
+});
+
+test('Publication Details keeps the edit action clear of recipe names @e2e', async ({
+  page,
+  request,
+}) => {
+  test.skip(
+    (page.viewportSize()?.width ?? 1280) <= 720,
+    'Publication Details uses mobile rows at this viewport.',
+  );
+  const user = await createTestUser(request);
+  const config = await getLocalSupabaseConfig();
+  const publicationId = await createSearchTestPublication(
+    request,
+    config,
+    user,
+    `Edit action width publication ${randomUUID()}`,
+  );
+  const recipeName = 'Crisp Chickpea Flatbread';
+
+  try {
+    await createContractRecipe(request, config.apiUrl, config.anonKey, user.accessToken, {
+      name: recipeName,
+      state: 'want_to_try',
+      totalTime: null,
+      notes: '',
+      publicationId,
+    });
+    await saveExplorerState(request, config, user, `publication-recipes:${publicationId}`, [], {
+      name: 40,
+    });
+
+    await page.setViewportSize({ width: 721, height: 540 });
+    await page.goto('/');
+    await page.getByLabel('Email').fill(user.email);
+    await page.getByLabel('Password').fill(user.password);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeVisible();
+    await page.goto(`/publications/${publicationId}?view=details&sort=name&direction=asc`);
+
+    const nameCell = page
+      .locator('.publication-recipe-list tbody tr')
+      .filter({ hasText: recipeName })
+      .locator('td[data-explorer-column="name"]');
+    await expect(nameCell).toBeVisible();
+    const geometry = await nameCell.evaluate((cell) => {
+      const actions = cell.querySelector<HTMLElement>('.publication-recipe-title-actions');
+      const title = cell.querySelector<HTMLElement>('.mobile-details-title-text');
+      const edit = cell.querySelector<HTMLElement>('.publication-recipe-edit-link');
+      const titleText = title?.textContent?.trim() ?? '';
+      const measurementContext = document.createElement('canvas').getContext('2d');
+      if (!actions || !title || !edit || !measurementContext) {
+        throw new Error('Expected the Name cell title and edit controls to be measurable.');
+      }
+
+      measurementContext.font = getComputedStyle(title).font;
+      const longestWordWidth = Math.max(
+        ...titleText.split(/\s+/).map((word) => measurementContext.measureText(word).width),
+      );
+      const cellStyle = getComputedStyle(cell);
+      const cellPadding =
+        Number.parseFloat(cellStyle.paddingLeft) + Number.parseFloat(cellStyle.paddingRight);
+      const columnWidth = cell.getBoundingClientRect().width;
+      const editBounds = edit.getBoundingClientRect();
+
+      return {
+        columnWidth,
+        requiredWidth:
+          cellPadding +
+          editBounds.width +
+          Number.parseFloat(getComputedStyle(actions).columnGap) +
+          longestWordWidth,
+        editLeft: editBounds.left,
+        textRight: title.getBoundingClientRect().right,
+      };
+    });
+
+    expect(geometry.columnWidth).toBeGreaterThanOrEqual(geometry.requiredWidth - 1);
+    expect(geometry.textRight).toBeLessThanOrEqual(geometry.editLeft + 1);
+
+    await page.setViewportSize({ width: 720, height: 540 });
+    const mobileGeometry = await nameCell.evaluate((cell) => {
+      const title = cell.querySelector<HTMLElement>('.mobile-details-title-text');
+      const edit = cell.querySelector<HTMLElement>('.publication-recipe-edit-link');
+      if (!title || !edit) {
+        throw new Error('Expected the mobile Name cell title and edit controls.');
+      }
+      const editBounds = edit.getBoundingClientRect();
+      return {
+        textRight: title.getBoundingClientRect().right,
+        editLeft: editBounds.left,
+        editWidth: editBounds.width,
+        editHeight: editBounds.height,
+      };
+    });
+    expect(mobileGeometry.editWidth).toBeGreaterThanOrEqual(44);
+    expect(mobileGeometry.editHeight).toBeGreaterThanOrEqual(44);
+    expect(mobileGeometry.textRight).toBeLessThanOrEqual(mobileGeometry.editLeft + 1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      720,
+    );
+  } finally {
+    await deleteTestUser(request, user);
+  }
+});
+
+test('Publication Details lets users clear columns and preserves other filters @e2e', async ({
+  page,
+  request,
+}) => {
+  test.skip(
+    (page.viewportSize()?.width ?? 1280) <= 720,
+    'Publication Details desktop toolbar controls are desktop-only.',
+  );
+  test.setTimeout(60_000);
+  const user = await createTestUser(request);
+  const config = await getLocalSupabaseConfig();
+
+  try {
+    const publicationId = await createSearchTestPublication(
+      request,
+      config,
+      user,
+      `Clear columns publication ${randomUUID()}`,
+    );
+    const starredRecipeName = `Clear columns starred ${randomUUID()}`;
+    const unstarredRecipeName = `Clear columns unstarred ${randomUUID()}`;
+    const starredRecipeId = await createContractRecipe(
+      request,
+      config.apiUrl,
+      config.anonKey,
+      user.accessToken,
+      {
+        name: starredRecipeName,
+        state: 'want_to_try',
+        totalTime: null,
+        notes: '',
+        publicationId,
+      },
+    );
+    await setContractRecipeMarker(
+      request,
+      config.apiUrl,
+      config.anonKey,
+      user.accessToken,
+      starredRecipeId,
+      'star',
+    );
+    await createContractRecipe(request, config.apiUrl, config.anonKey, user.accessToken, {
+      name: unstarredRecipeName,
+      state: 'want_to_try',
+      totalTime: null,
+      notes: '',
+      publicationId,
+    });
+
+    await page.goto('/');
+    await page.getByLabel('Email').fill(user.email);
+    await page.getByLabel('Password').fill(user.password);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeVisible();
+    await page.setViewportSize({ width: 1280, height: 900 });
+
+    const starredFilter = { field: 'starred', operator: 'is', value: ['true'] };
+    const params = new URLSearchParams({
+      column_name: '__none__',
+      filter: JSON.stringify(starredFilter),
+      sort: 'state',
+      direction: 'desc',
+      page: '3',
+      view: 'details',
+    });
+    const filteredPath = `/publications/${publicationId}?${params.toString()}`;
+    await page.goto(filteredPath);
+
+    await page.setViewportSize({ width: 641, height: 900 });
+    await page.getByRole('button', { name: 'Choose List columns' }).click();
+    await expect(page.getByRole('group', { name: 'List columns' })).toBeVisible();
+    const columnChooserLayers = await page.evaluate(() => {
+      const navigation = document.querySelector<HTMLElement>('.private-nav');
+      const controls = document.querySelector<HTMLElement>('.explorer-list-preferences-controls');
+      const chooser = document.querySelector<HTMLElement>('.explorer-list-preferences-popover');
+      if (!navigation || !controls || !chooser) return null;
+      const navigationBounds = navigation.getBoundingClientRect();
+      const chooserBounds = chooser.getBoundingClientRect();
+      const overlapsNavigation =
+        chooserBounds.left < navigationBounds.right &&
+        chooserBounds.right > navigationBounds.left &&
+        chooserBounds.top < navigationBounds.bottom &&
+        chooserBounds.bottom > navigationBounds.top;
+      const overlapPoint = {
+        x: Math.max(chooserBounds.left, navigationBounds.left) + 10,
+        y: Math.max(chooserBounds.top, navigationBounds.top) + 20,
+      };
+      const topmostAtOverlap = document.elementFromPoint(overlapPoint.x, overlapPoint.y);
+      return {
+        controlsZIndex: Number.parseInt(getComputedStyle(controls).zIndex, 10),
+        navigationZIndex: Number.parseInt(getComputedStyle(navigation).zIndex, 10),
+        overlapsNavigation,
+        topmostAtOverlapIsChooser: Boolean(topmostAtOverlap && chooser.contains(topmostAtOverlap)),
+      };
+    });
+    if (!columnChooserLayers) throw new Error('Expected navigation and column chooser layers.');
+    expect(columnChooserLayers.controlsZIndex).toBeGreaterThan(
+      columnChooserLayers.navigationZIndex,
+    );
+    expect(columnChooserLayers.overlapsNavigation).toBe(true);
+    expect(columnChooserLayers.topmostAtOverlapIsChooser).toBe(true);
+    await page.keyboard.press('Escape');
+    await page.setViewportSize({ width: 1280, height: 900 });
+
+    await expect(page.getByText('0 recipes found')).toBeVisible();
+    await expect(page.getByText('No recipes match these column filters.')).toBeVisible();
+
+    const desktopClear = page.getByRole('link', { name: 'Clear columns', exact: true });
+    await expect(desktopClear).toBeVisible();
+    await desktopClear.focus();
+    await expect(desktopClear).toBeFocused();
+    await page.keyboard.press('Enter');
+
+    const expectOnlyStarredRecipe = async () => {
+      await expect(page.getByText('1 recipe found')).toBeVisible();
+      await expect(page.getByText(starredRecipeName, { exact: true })).toBeVisible();
+      await expect(page.getByText(unstarredRecipeName, { exact: true })).toHaveCount(0);
+      const currentUrl = new URL(page.url());
+      expect(currentUrl.pathname).toBe(`/publications/${publicationId}`);
+      expect(currentUrl.searchParams.has('column_name')).toBe(false);
+      expect(currentUrl.searchParams.get('filter')).toBe(JSON.stringify(starredFilter));
+      expect(currentUrl.searchParams.get('sort')).toBe('state');
+      expect(currentUrl.searchParams.get('direction')).toBe('desc');
+      expect(currentUrl.searchParams.get('page') ?? '1').toBe('1');
+      expect(currentUrl.searchParams.get('view')).toBe('details');
+    };
+    await expectOnlyStarredRecipe();
+    await expect(page.getByRole('link', { name: 'Clear columns', exact: true })).toHaveCount(0);
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(filteredPath);
+    const mobileFilters = page.getByRole('navigation', {
+      name: 'Filter publication recipe columns',
+    });
+    await expect(
+      mobileFilters.getByRole('button', { name: 'Clear columns', exact: true }),
+    ).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Clear columns', exact: true })).toBeHidden();
+    await mobileFilters.getByRole('button', { name: 'Clear columns', exact: true }).click();
+    await expectOnlyStarredRecipe();
+  } finally {
+    await deleteTestUser(request, user);
+  }
+});
+
 test('Publication Details filters visible columns and sorts by Tags @e2e', async ({
   page,
   request,
@@ -5021,6 +5637,13 @@ test('Tag column filters use individual values and match recipe membership @e2e'
       await expect(rows).toHaveCount(4);
 
       const tagHeader = table.locator('thead th[data-explorer-column="tags"]');
+      await tagHeader.scrollIntoViewIfNeeded();
+      await page.evaluate(
+        () =>
+          new Promise<void>((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+          ),
+      );
       await tagHeader.locator('.recipe-list-sort-header').click({ button: 'right' });
       const tagFilter = tagHeader.locator('.recipe-column-filter-popover');
       for (const tag of ['Aardvark', 'Blueberry', 'Clementine']) {

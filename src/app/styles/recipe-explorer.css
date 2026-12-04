@@ -51,7 +51,7 @@
 
   .private-content .recipe-list.find-recipes-list tr th {
     padding-left: 3px;
-    padding-right: 9px;
+    padding-right: 3px;
   }
 
   .find-recipes-list th[data-explorer-column="name"],
@@ -1182,6 +1182,15 @@
   min-width: 0;
   flex: 1 1 auto;
   width: auto;
+}
+
+@media (min-width: 721px) {
+  .publication-recipe-title-actions > .publication-recipe-title-link > .mobile-details-title-row {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    overflow: hidden;
+  }
 }
 
 .publication-recipe-title-actions > .publication-recipe-edit-link {

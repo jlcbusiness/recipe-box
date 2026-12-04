@@ -1212,6 +1212,10 @@
   justify-content: flex-end;
 }
 
+.explorer-list-preferences-controls:has(.explorer-list-preferences-popover) {
+  z-index: 21;
+}
+
 .explorer-list-preferences-trigger {
   display: inline-grid;
   width: 40px;
@@ -1525,18 +1529,18 @@
 }
 
 .private-content .explorer-list-preferences-content th[data-explorer-column] {
-  padding-right: 9px;
+  padding-right: 3px;
 }
 
 .private-content .explorer-list-preferences-content th[data-explorer-column="score"] abbr {
   text-decoration: none;
 }
 
-.explorer-column-resize-handle {
+.explorer-column-resize-handle,
+.explorer-column-fit-all-handle {
   position: absolute;
   z-index: 2;
   top: 0;
-  right: -9px;
   bottom: 0;
   width: 18px;
   touch-action: none;
@@ -1544,19 +1548,34 @@
   cursor: col-resize;
 }
 
-.explorer-column-resize-handle::after {
+.explorer-column-resize-handle {
+  right: -9px;
+}
+
+.explorer-column-fit-all-handle {
+  left: -9px;
+}
+
+.explorer-column-resize-handle::after,
+.explorer-column-fit-all-handle::after {
   position: absolute;
   top: 22%;
-  left: 50%;
   bottom: 22%;
   width: 0;
-  transform: translateX(-50%);
   border-left: 1px solid var(--line-strong);
   content: "";
 }
 
+.explorer-column-resize-handle::after,
+.explorer-column-fit-all-handle::after {
+  left: 50%;
+  transform: translateX(-50%);
+}
+
 .explorer-column-resize-handle:hover::after,
-.explorer-column-resize-handle:active::after {
+.explorer-column-resize-handle:active::after,
+.explorer-column-fit-all-handle:hover::after,
+.explorer-column-fit-all-handle:active::after {
   border-left-color: var(--gold);
 }
 
@@ -1619,7 +1638,7 @@
   .private-content .recipe-list.find-recipes-list tr th[data-explorer-column="starred"],
   .private-content .recipe-list.find-recipes-list tr th[data-explorer-column="hearted"] {
     padding-left: 3px;
-    padding-right: 9px;
+    padding-right: 3px;
   }
 
   .private-content

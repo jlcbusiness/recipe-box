@@ -1,7 +1,7 @@
-import { Pencil } from 'lucide-react';
+import { FilterX, Pencil } from 'lucide-react';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import {
   createExplorerState,
   defaultExplorerDisplayPreferences,
@@ -361,6 +361,15 @@ export async function PublicationRecipeExplorer({
   const hasColumnFilters =
     Object.values(columnSelections).some((values) => values !== undefined) ||
     filters.some(isRecipeSearchComparisonFilter);
+  const clearColumnsHref = searchHref({
+    path,
+    columnSelections: {},
+    filters: filters.filter((filter) => !isRecipeSearchComparisonFilter(filter)),
+    sortKey,
+    sortDirection,
+    page: 1,
+    view,
+  });
   const resultsHref = (nextPage: number) =>
     searchHref({
       path,
@@ -404,6 +413,7 @@ export async function PublicationRecipeExplorer({
         toolbar={toolbar}
         toolbarTrailing={
           <RecipeMarkerFilters
+            key="marker-filters"
             action={path}
             columnSelections={columnSelections}
             direction={sortDirection}
@@ -412,7 +422,24 @@ export async function PublicationRecipeExplorer({
             view={view}
           />
         }
-        toolbarAction={mobileToolbarActions}
+        toolbarAction={
+          <Fragment key="toolbar-action">
+            {mobileToolbarActions}
+            {view === 'details' && hasColumnFilters && (
+              <div className="recipe-explorer-clear-filters-container recipe-explorer-clear-filters-toolbar recipe-explorer-clear-filters-for-details">
+                <Link
+                  aria-label="Clear columns"
+                  className="recipe-explorer-trigger recipe-explorer-clear-filters"
+                  href={clearColumnsHref}
+                  title="Clear columns"
+                >
+                  <FilterX aria-hidden="true" size={17} />
+                  <span>Clear columns</span>
+                </Link>
+              </div>
+            )}
+          </Fragment>
+        }
       >
         <p className="find-recipes-count" role="status">
           {countLabel}
@@ -493,7 +520,7 @@ export async function PublicationRecipeExplorer({
                             (key === 'score' ? <abbr title="Rating">Rtg</abbr> : label))
                           )}
                           {isFilterColumn(key) && columnFilter(key, label, true)}
-                          <ExplorerColumnResizeHandle column={key} />
+                          <ExplorerColumnResizeHandle column={key} fitAll={key === 'name'} />
                         </div>
                       </th>
                     );

@@ -73,6 +73,8 @@ describe('explorer state contract', () => {
     expect(publicationRecipeColumns.find(({ key }) => key === 'recipe_url')?.defaultVisible).toBe(
       true,
     );
+    expect(recipeFindColumns.find(({ key }) => key === 'name')?.minWidth).toBe(40);
+    expect(publicationRecipeColumns.find(({ key }) => key === 'name')?.minWidth).toBe(120);
     expect(recipeFindColumns.find(({ key }) => key === 'publication')?.defaultVisible).toBe(false);
     expect(defaultRecipeFindColumns.find(({ key }) => key === 'makes')?.defaultVisible).toBe(false);
     expect(defaultRecipeFindColumns.find(({ key }) => key === 'made_count')?.defaultVisible).toBe(

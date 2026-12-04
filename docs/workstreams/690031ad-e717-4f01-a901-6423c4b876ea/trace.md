@@ -235,3 +235,153 @@ Session: `690031ad-e717-4f01-a901-6423c4b876ea`.
   two new relative test links resolve. Repository-wide `npm run lint:md`
   reports existing lint errors in unmodified files; no unrelated cleanup was
   made.
+
+## 2026-12-03 checkpoint — Sticky Details headers and viewport auto-fit
+
+Session: `690031ad-e717-4f01-a901-6423c4b876ea`.
+
+- Refetched Admin Updates through its read-only API. The previously selected
+  Effort 7 ID was absent from the returned non-completed entries; no tracker
+  state was inferred or changed.
+- Added Find and publication Details coverage for sticky headers, continued
+  row scrolling, viewport-only auto-fit, width caps/persistence, header
+  clearance, horizontal scrolling, and the 720px mobile boundary. Desktop
+  screenshots at 721px were inspected and the temporary captures were removed.
+- A focused regression initially found keyboard-tab stops inside the
+  aria-hidden sticky copy. Added a MutationObserver that removes descendants
+  from sequential Tab order while leaving pointer interactions intact; the
+  original header remains available for keyboard navigation.
+- A Tag membership test failed because its right-click happened before header
+  scrolling settled. Applied the existing two-animation-frame wait used by the
+  all-column filter test; the isolated Tag test and final four-test Chromium
+  selection passed.
+- An initial typecheck found nullable-root narrowing in the delegated
+  double-click handler, and Biome flagged hook dependencies. Stabilized the
+  column definitions and fit callback; the final typecheck passes.
+- `npx biome lint` on the changed application, style, and E2E files exits
+  successfully with 38 non-blocking warnings. `npm run build` passes.
+- Bumped app metadata from 1.27.2 to 1.27.3 with
+  `npm version patch --no-git-tag-version --ignore-scripts`; `package.json` and
+  `package-lock.json` both report 1.27.3. No remote migration or tracker write
+  was performed.
+
+## 2026-12-03 checkpoint — Publication filter recovery and fit-all divider
+
+Session: `690031ad-e717-4f01-a901-6423c4b876ea`.
+
+- Resumed the Effort 7 workstream and checked its current save point, checklist,
+  repository guidance, and the configured Admin Updates host allowlist. Read
+  the repository-local API URL as configuration; no credential value was
+  inspected or printed.
+- Made one read-only Admin Updates GET. Six non-completed entries were
+  returned; the publication Details filter-recovery Fix matched ID
+  `e45518fd-6c1e-41bf-ba19-8850e8cd6a73`. No tracker state was changed.
+- Used the shared Playwright page to inspect Find column widths and the
+  publication Details view. Applying `column_name=__none__` reproduced the
+  zero-result publication state with no reset button or link. Navigating back
+  to the clean Details URL restored all five rows.
+- Confirmed the source config caps State at 180px, URL at 240px, and Occasion
+  Details at 320px. The Name/Publication divider was visible before fit-all;
+  fit-all was not triggered in the shared account so its saved widths remain
+  unchanged. The existing E2E test does not assert post-fit divider behavior.
+- Added two proposed sub-slice briefs and linked them from the Effort 7 brief.
+  Updated the checklist and save point to await user review. No production code,
+  tests, package version, or tracker state changed.
+
+## Session 690031ad-e717-4f01-a901-6423c4b876ea — 2026-12-03 follow-up completion
+
+- `npm version patch --no-git-tag-version --ignore-scripts` — bumped package
+  metadata to 1.27.4.
+- Focused Chromium Playwright run for publication Clear columns recovery and
+  Name-divider fit-all — 2 tests passed; included desktop/mobile recovery,
+  keyboard activation, divider alignment/reachability, and overflow checks.
+- `npx vitest run tests/unit/explorer-list-preferences.test.tsx` — 14 tests
+  passed.
+- `npm run typecheck` — passed.
+- Targeted Biome lint and formatting checks — passed; four existing
+  `innerText` warnings remain, and an unrelated formatter discrepancy in the
+  filter component was left unchanged.
+- Focused Markdown lint — nine files passed; the decision log has existing
+  MD013 and MD033 findings outside the added section.
+- `NEXT_DIST_DIR=.next-effort7-validation npm run build` — production build
+  passed; isolated output and generated temporary config references were
+  removed/restored.
+- `git diff --check` — passed. The existing development server remained
+  available after validation.
+
+## Session 690031ad-e717-4f01-a901-6423c4b876ea — 2026-12-04 publication Name/Edit correction
+
+- Fetched current Admin Updates entries through the configured HTTPS host;
+  none matched the Name/Edit correction. The user approved proceeding as a
+  standalone request.
+- Inspected current repository guidance, worktree state, visual contract,
+  publication Name markup/styles, column-width rules, and the existing
+  sticky-header/auto-fit tests.
+- Added a unit assertion for the publication-only 120px Name minimum, preserving
+  Find's 40px minimum. The initial focused unit test failed as expected.
+- Added an isolated publication Details browser test. Before implementation it
+  reproduced a 76px Name cell where the title/action layout required 119px.
+- Implemented the publication-only Name minimum and desktop title-row width
+  constraint. The focused desktop/mobile geometry test passed; the mobile
+  screenshot retained the 44px Edit target and no page-level horizontal
+  overflow.
+- The existing sticky-header/fit-all E2E initially exposed an invalid/stale
+  fixture (unsupported visible columns and a hidden next column). Updated its
+  seed to use supported columns per context and verified the test passes in
+  Find and publication Details.
+- Ran 18 focused explorer-state unit tests, the edit-action and fit-all
+  Chromium E2E tests, TypeScript typecheck, targeted Biome checks, and focused
+  Markdown lint; all passed. Biome emitted seven pre-existing warnings.
+- Ran repository-wide Markdown lint; it failed on unrelated pre-existing
+  findings. The five changed Markdown files passed focused lint.
+- Ran an isolated production build with `NEXT_DIST_DIR=.next-validation`; the
+  build passed. Restored Next-generated `tsconfig.json` and `next-env.d.ts`
+  changes and removed the temporary output directory.
+- Bumped version 1.27.4 to 1.27.5; package and lockfile versions match.
+  `git diff --check` passed.
+
+## Session 690031ad-e717-4f01-a901-6423c4b876ea — 2026-12-03 chooser-layering follow-up
+
+- Reproduced the reported layering case at a 641px CSS viewport: the chooser
+  overlaps the fixed navigation rail. The controls container is z-index 21
+  while the chooser is open; navigation is z-index 20.
+- Strengthened publication Details E2E coverage to require actual geometry
+  overlap and verify `elementFromPoint` returns an element inside the chooser.
+  The focused Chromium test passed after this assertion was added.
+- Inspected the shared browser at the overlapping viewport. The chooser
+  rendered above the navigation and received the hit test; closed it and
+  restored the viewport to 1047x648.
+- `npx tsc --noEmit` passed. Targeted Biome checks passed with existing
+  warnings; the CSS lint-only check passed, while the combined CSS formatter
+  check reports an unrelated existing indentation difference near the start
+  of `recipe-query.css`.
+- Focused Markdown lint passed for the visual guide, Effort 7 brief, and
+  roadmap. Linting the assessment also reports 30 existing MD060 table-spacing
+  findings on unchanged rows; no unrelated table cleanup was made.
+- `NEXT_DIST_DIR=.next-validation npm run build` passed. Next added isolated
+  output references to `tsconfig.json` and `next-env.d.ts`; restored those
+  generated changes and removed `.next-validation`.
+- Bumped app version 1.27.5 to 1.27.6; package and lockfile versions match.
+  `git diff --check` passed. The full suite, performance profile, and
+  comprehensive accessibility audit remain unverified.
+
+## 2026-12-03 — Fit-all measurement correction
+
+Session: `690031ad-e717-4f01-a901-6423c4b876ea`
+
+- Updated `src/app/explorer-list-preferences.tsx` to select direct table cells
+  for fit-all measurement, avoiding duplicate column markers in nested mobile
+  metadata.
+- Strengthened the auto-fit E2E assertion in
+  `tests/e2e/recipe-search.spec.ts`; focused Chromium test passed (1 test).
+- `npx tsc --noEmit` passed. Targeted Biome completed with exit code 0 and
+  reported four non-blocking `innerText` warnings in the E2E file.
+- Bumped app and lockfile versions to 1.27.7 with
+  `npm version patch --no-git-tag-version --ignore-scripts`.
+- Updated the Effort 7 brief, effort assessment, Name-divider sub-slice, and
+  workstream records.
+- Focused Markdown lint passed for the three updated planning documents;
+  `git diff --check` passed.
+- `NEXT_DIST_DIR=.next-e7-fit-validation npm run build` passed. Removed the
+  isolated output and restored the TypeScript config references generated by
+  that build.

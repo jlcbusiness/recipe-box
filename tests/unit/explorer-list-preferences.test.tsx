@@ -224,7 +224,7 @@ describe('ExplorerListPreferences', () => {
     const root = view.container.querySelector<HTMLElement>('.explorer-list-preferences');
 
     expect(root?.style.getPropertyValue('--explorer-list-grid-template-columns')).toBe(
-      '720px 320px 180px 160px',
+      '720px 320px 320px 160px',
     );
   });
 
@@ -253,14 +253,20 @@ describe('ExplorerListPreferences', () => {
     const view = renderPreferences({
       context: 'publication-recipes:cf1130fe-6225-4fd7-b6fc-3711ae656315',
       initialPreferences: {
-        visible_columns: ['state', 'total_time_minutes'],
-        column_widths: { name: 900, state: 440, total_time_minutes: 440 },
+        visible_columns: ['state', 'recipe_url', 'occasion_details', 'total_time_minutes'],
+        column_widths: {
+          name: 900,
+          state: 440,
+          recipe_url: 440,
+          occasion_details: 440,
+          total_time_minutes: 440,
+        },
       },
     });
     const root = view.container.querySelector<HTMLElement>('.explorer-list-preferences');
 
     expect(root?.style.getPropertyValue('--explorer-list-grid-template-columns')).toBe(
-      '720px 180px 160px',
+      '720px 320px 320px 320px 160px',
     );
   });
 

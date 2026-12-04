@@ -63,6 +63,7 @@ const nameColumn: ExplorerColumnDefinition = {
 
 const recipeMinimumColumnWidth = 40;
 const recipeNameColumn = { ...nameColumn, minWidth: recipeMinimumColumnWidth };
+const publicationRecipeNameMinimumWidth = 120;
 
 const recipeColumnDefinitions: ExplorerColumnDefinition[] = [
   {
@@ -286,13 +287,11 @@ export const explorerColumnDefinitions: Record<
       maxWidth: 600,
     },
   ],
-  'publication-recipes': recipeColumns([
-    'publication',
-    'state',
-    'visibility',
-    'starred',
-    'hearted',
-  ]).filter(({ key }) => key !== 'publication'),
+  'publication-recipes': recipeColumns(['publication', 'state', 'visibility', 'starred', 'hearted'])
+    .filter(({ key }) => key !== 'publication')
+    .map((column) =>
+      column.key === 'name' ? { ...column, minWidth: publicationRecipeNameMinimumWidth } : column,
+    ),
 };
 
 export const defaultRecipeColumnOrder = ['name', ...recipeColumnDefinitions.map(({ key }) => key)];

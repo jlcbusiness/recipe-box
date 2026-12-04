@@ -9,6 +9,7 @@ import {
   useContext,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -54,9 +55,7 @@ function columnMaxWidth(column: ExplorerColumnDefinition) {
   const maxWidths: Record<string, number> = {
     created_at: 180,
     recipe_count: 120,
-    recipe_url: 240,
     serves: 120,
-    state: 180,
     total_time_minutes: 160,
     updated_at: 180,
   };
@@ -67,13 +66,15 @@ function updateColumnWidth(
   drag: ActiveColumnDrag,
   clientX: number,
   definitions: ExplorerColumnDefinition[],
+  headerWidths: Record<string, number>,
 ) {
   const definition = definitions.find(({ key }) => key === drag.column);
   if (!definition) return drag.initialPreferences;
 
+  const minimumWidth = Math.max(definition.minWidth, headerWidths[drag.column] ?? 0);
   const width = Math.min(
     definition.maxWidth,
-    Math.max(definition.minWidth, Math.round(drag.startWidth + clientX - drag.startX)),
+    Math.max(minimumWidth, Math.round(drag.startWidth + clientX - drag.startX)),
   );
   const columnWidths = { ...drag.initialPreferences.column_widths };
   if (width === drag.startWidth && columnWidths[drag.column] === undefined) {
@@ -84,14 +85,89 @@ function updateColumnWidth(
   return { ...drag.initialPreferences, column_widths: columnWidths };
 }
 
-export function ExplorerColumnResizeHandle({ column }: { column: string }) {
+function measureCellContentWidth(cell: HTMLElement, root: HTMLElement) {
+  const sourceTable = cell.closest('table');
+  if (!sourceTable) return cell.scrollWidth;
+
+  const measurementTable = document.createElement('table');
+  measurementTable.className = sourceTable.className;
+  Object.assign(measurementTable.style, {
+    display: 'block',
+    left: '-10000px',
+    maxWidth: 'none',
+    position: 'fixed',
+    top: '0',
+    visibility: 'hidden',
+    width: 'max-content',
+  });
+
+  const body = document.createElement('tbody');
+  body.style.display = 'block';
+  const row = document.createElement('tr');
+  row.style.display = 'block';
+  const probe = cell.cloneNode(true) as HTMLElement;
+  Object.assign(probe.style, {
+    display: getComputedStyle(cell).display,
+    flex: '0 0 auto',
+    maxWidth: 'none',
+    minWidth: 'max-content',
+    overflow: 'visible',
+    overflowWrap: 'normal',
+    textOverflow: 'clip',
+    whiteSpace: 'nowrap',
+    width: 'max-content',
+  });
+  for (const descendant of probe.querySelectorAll<HTMLElement>('*')) {
+    Object.assign(descendant.style, {
+      flex: '0 0 auto',
+      maxWidth: 'none',
+      overflow: 'visible',
+      overflowWrap: 'normal',
+      textOverflow: 'clip',
+      whiteSpace: 'nowrap',
+    });
+  }
+  for (const child of Array.from(probe.children) as HTMLElement[]) {
+    Object.assign(child.style, {
+      maxWidth: 'none',
+      minWidth: 'max-content',
+      width: 'max-content',
+    });
+  }
+
+  row.append(probe);
+  body.append(row);
+  measurementTable.append(body);
+  root.append(measurementTable);
+  const width = Math.ceil(probe.getBoundingClientRect().width);
+  measurementTable.remove();
+  return width;
+}
+
+export function ExplorerColumnResizeHandle({
+  column,
+  fitAll = false,
+}: {
+  column: string;
+  fitAll?: boolean;
+}) {
   return (
-    <span
-      aria-hidden="true"
-      className="explorer-column-resize-handle"
-      data-explorer-resize-column={column}
-      title={`Drag to resize ${column.replaceAll('_', ' ')} column`}
-    />
+    <>
+      {fitAll && (
+        <span
+          aria-hidden="true"
+          className="explorer-column-fit-all-handle"
+          data-explorer-fit-all-columns=""
+          title="Double-click to fit all visible columns"
+        />
+      )}
+      <span
+        aria-hidden="true"
+        className="explorer-column-resize-handle"
+        data-explorer-resize-column={column}
+        title={`Drag to resize ${column.replaceAll('_', ' ')} column`}
+      />
+    </>
   );
 }
 
@@ -122,12 +198,17 @@ export function ExplorerListPreferences({
   showControl?: boolean;
   children: ReactNode;
 }) {
-  const definitions = (columnDefinitions ?? contextColumns(context)).map((column) => ({
-    ...column,
-    maxWidth: columnMaxWidth(column),
-  }));
-  const widthBoundsByColumn = new Map(
-    definitions.map(({ key, minWidth, maxWidth }) => [key, { minWidth, maxWidth }]),
+  const definitions = useMemo(
+    () =>
+      (columnDefinitions ?? contextColumns(context)).map((column) => ({
+        ...column,
+        maxWidth: columnMaxWidth(column),
+      })),
+    [columnDefinitions, context],
+  );
+  const widthBoundsByColumn = useMemo(
+    () => new Map(definitions.map(({ key, minWidth, maxWidth }) => [key, { minWidth, maxWidth }])),
+    [definitions],
   );
   const router = useRouter();
   const mobileRight = useMobileHand() === 'right' && context === 'recipes-find';
@@ -160,10 +241,15 @@ export function ExplorerListPreferences({
     const root = rootRef.current;
     if (!root) return;
     const measuredWidths: Record<string, number> = {};
+    const displayedColumns = new Set(
+      definitions
+        .filter(({ key, required }) => required || preferences.visible_columns.includes(key))
+        .map(({ key }) => key),
+    );
     for (const header of root.querySelectorAll<HTMLElement>('th[data-explorer-column]')) {
       const column = header.dataset.explorerColumn;
       const label = header.querySelector<HTMLElement>('.recipe-list-sort-header-label');
-      if (!column || !label) continue;
+      if (!column || !displayedColumns.has(column) || !label) continue;
 
       const labelStyle = getComputedStyle(label);
       const probe = label.cloneNode(true) as HTMLElement;
@@ -186,7 +272,7 @@ export function ExplorerListPreferences({
       const headerStyle = getComputedStyle(header);
       const padding =
         Number.parseFloat(headerStyle.paddingLeft) + Number.parseFloat(headerStyle.paddingRight);
-      measuredWidths[column] = Math.max(40, Math.ceil(labelWidth + 18 + padding) + 1);
+      measuredWidths[column] = Math.max(40, Math.ceil(labelWidth + 23 + padding) + 1);
     }
 
     setHeaderWidths((current) => {
@@ -200,7 +286,7 @@ export function ExplorerListPreferences({
       }
       return measuredWidths;
     });
-  }, [context, preferences.visible_columns, state.view]);
+  }, [context, definitions, preferences.visible_columns, state.view]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -260,18 +346,23 @@ export function ExplorerListPreferences({
     };
   }, [isOpen]);
 
-  const visibleColumns = new Set(preferences.visible_columns);
-  const displayedDefinitions = definitions.filter(
-    ({ key, required }) => required || visibleColumns.has(key),
+  const visibleColumns = useMemo(
+    () => new Set(preferences.visible_columns),
+    [preferences.visible_columns],
+  );
+  const displayedDefinitions = useMemo(
+    () => definitions.filter(({ key, required }) => required || visibleColumns.has(key)),
+    [definitions, visibleColumns],
   );
   const gridTemplate = displayedDefinitions
     .map(({ key, minWidth, maxWidth }) => {
       const width = preferences.column_widths[key];
+      const minimumWidth = Math.max(minWidth, headerWidths[key] ?? minWidth);
       if (width !== undefined) {
-        return `${Math.min(maxWidth, Math.max(minWidth, width))}px`;
+        return `${Math.min(maxWidth, Math.max(minimumWidth, width))}px`;
       }
       if (headerWidths[key] !== undefined) {
-        return `${Math.max(minWidth, headerWidths[key])}px`;
+        return `${Math.max(minimumWidth, headerWidths[key])}px`;
       }
       if (context === 'recipes-find') {
         return `${minWidth}px`;
@@ -288,7 +379,7 @@ export function ExplorerListPreferences({
     Object.entries(preferences.column_widths).map(([key, width]) => {
       const bounds = widthBoundsByColumn.get(key);
       const clampedWidth = bounds
-        ? Math.min(bounds.maxWidth, Math.max(bounds.minWidth, width))
+        ? Math.min(bounds.maxWidth, Math.max(bounds.minWidth, headerWidths[key] ?? 0, width))
         : width;
       return [`--explorer-column-width-${key}`, `${clampedWidth}px`];
     }),
@@ -298,7 +389,10 @@ export function ExplorerListPreferences({
     ...widthStyles,
   } as CSSProperties;
   const visibleColumnAttribute = displayedDefinitions.map(({ key }) => key).join(' ');
-  const displayedColumnKeys = displayedDefinitions.map(({ key }) => key);
+  const displayedColumnKeys = useMemo(
+    () => displayedDefinitions.map(({ key }) => key),
+    [displayedDefinitions],
+  );
 
   const updatePreferences = useCallback((next: ExplorerDisplayPreferences) => {
     preferencesRef.current = next;
@@ -394,6 +488,77 @@ export function ExplorerListPreferences({
     persistPreferences(next, true);
   }
 
+  const fitColumns = useCallback(
+    (columns: string[]) => {
+      if (window.innerWidth <= 720) return;
+      const root = rootRef.current;
+      const table = root?.querySelector<HTMLTableElement>('.recipe-list-scroll table');
+      if (!root || !table) return;
+
+      const visibleRows = Array.from(
+        table.querySelectorAll<HTMLTableRowElement>('tbody tr'),
+      ).filter((row) => {
+        const bounds = row.getBoundingClientRect();
+        return bounds.height > 0 && bounds.bottom > 0 && bounds.top < window.innerHeight;
+      });
+      const nextWidths = { ...preferencesRef.current.column_widths };
+      const columnsToFit = [...new Set(columns)].filter((column) =>
+        displayedColumnKeys.includes(column),
+      );
+
+      for (const key of columnsToFit) {
+        const definition = definitions.find((item) => item.key === key);
+        if (!definition) continue;
+
+        let width = headerWidths[key] ?? definition.minWidth;
+        for (const row of visibleRows) {
+          // Mobile metadata repeats column keys inside Name; measure the table cell itself.
+          const cell = row.querySelector<HTMLElement>(`:scope > td[data-explorer-column="${key}"]`);
+          if (cell) width = Math.max(width, measureCellContentWidth(cell, root));
+        }
+
+        nextWidths[key] = Math.min(
+          definition.maxWidth,
+          Math.max(definition.minWidth, Math.ceil(width)),
+        );
+      }
+
+      if (columnsToFit.length === 0) return;
+      const next = { ...preferencesRef.current, column_widths: nextWidths };
+      updatePreferences(next);
+      persistPreferences(next);
+    },
+    [definitions, displayedColumnKeys, headerWidths, persistPreferences, updatePreferences],
+  );
+
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    const rootElement = root;
+
+    const handleDoubleClick = (event: globalThis.MouseEvent) => {
+      const target = document.elementFromPoint(event.clientX, event.clientY);
+      if (!(target instanceof Element) || !rootElement.contains(target)) return;
+      const fitHandle = target.closest('[data-explorer-fit-all-columns]');
+      const resizeHandle = target.closest<HTMLElement>('[data-explorer-resize-column]');
+      if (fitHandle) {
+        event.preventDefault();
+        event.stopPropagation();
+        fitColumns(displayedColumnKeys);
+        return;
+      }
+
+      const column = resizeHandle?.dataset.explorerResizeColumn;
+      if (!column) return;
+      event.preventDefault();
+      event.stopPropagation();
+      fitColumns([column]);
+    };
+
+    rootElement.addEventListener('dblclick', handleDoubleClick);
+    return () => rootElement.removeEventListener('dblclick', handleDoubleClick);
+  }, [displayedColumnKeys, fitColumns]);
+
   function handlePointerDown(event: PointerEvent<HTMLDivElement>) {
     const target = event.target as Element;
     const handle = target.closest<HTMLElement>('[data-explorer-resize-column]');
@@ -405,6 +570,7 @@ export function ExplorerListPreferences({
     event.preventDefault();
     event.stopPropagation();
     const savedWidth = preferencesRef.current.column_widths[column];
+    const minimumWidth = Math.max(definition.minWidth, headerWidths[column] ?? 0);
     const rowPadding =
       Number.parseFloat(getComputedStyle(header.parentElement ?? header).paddingLeft) || 0;
     dragRef.current = {
@@ -413,8 +579,8 @@ export function ExplorerListPreferences({
       startX: event.clientX,
       startWidth:
         savedWidth !== undefined
-          ? Math.min(definition.maxWidth, Math.max(definition.minWidth, savedWidth))
-          : Math.round(header.getBoundingClientRect().width + rowPadding),
+          ? Math.min(definition.maxWidth, Math.max(minimumWidth, savedWidth))
+          : Math.max(minimumWidth, Math.round(header.getBoundingClientRect().width + rowPadding)),
       initialPreferences: preferencesRef.current,
     };
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -423,14 +589,14 @@ export function ExplorerListPreferences({
   function handlePointerMove(event: PointerEvent<HTMLDivElement>) {
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
-    updatePreferences(updateColumnWidth(drag, event.clientX, definitions));
+    updatePreferences(updateColumnWidth(drag, event.clientX, definitions, headerWidths));
   }
 
   function handlePointerUp(event: PointerEvent<HTMLDivElement>) {
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
 
-    const next = updateColumnWidth(drag, event.clientX, definitions);
+    const next = updateColumnWidth(drag, event.clientX, definitions, headerWidths);
     dragRef.current = null;
     updatePreferences(next);
     if (next.column_widths[drag.column] !== drag.initialPreferences.column_widths[drag.column]) {

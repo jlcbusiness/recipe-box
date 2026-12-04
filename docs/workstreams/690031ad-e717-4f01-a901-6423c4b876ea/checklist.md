@@ -39,3 +39,65 @@
   Apply; run the focused verification checks.
 - [x] Record the unrun full suite, dedicated performance profile, and
   comprehensive accessibility audit as non-blocking follow-up checks.
+- [x] Add failing browser coverage for sticky headers and viewport-based
+  individual/all-column auto-fit in Find and publication Details.
+- [x] Implement the sticky Details header, Name-edge fit-all control,
+  viewport-based width measurement, and symmetric non-overlapping headers.
+- [x] Keep the aria-hidden sticky copy out of sequential Tab order while
+  preserving pointer interactions, and verify the 720px mobile boundary.
+- [x] Reconcile the visual guide, effort brief, roadmap, and workstream records;
+  run focused checks and bump the patch version to 1.27.3.
+- [x] Review and approve the Name-divider and publication-filter-reset
+  sub-slices before production changes.
+- [x] Reproduce the Name-divider behavior in an isolated Playwright account
+  and verify alignment, reachability, and horizontal overflow after fit-all.
+- [x] Add focused Playwright coverage and implement publication Details
+  filter-recovery behavior for desktop and mobile.
+- [x] Finish targeted lint, documentation checks, and production build; record
+  the final verification and remaining unverified checks.
+- [x] Record full-suite, performance-profile, and comprehensive accessibility
+  checks as unverified rather than implying they passed.
+
+## Additional publication Name/Edit correction
+
+- [x] Fetch the current Admin Updates list and get approval to handle this
+  correction as a standalone request because no matching entry was present.
+- [x] Reproduce the narrow publication Name/Edit collision with an isolated
+  browser test.
+- [x] Reserve publication Details Name width for the edit target and constrain
+  the title without changing Find's Name minimum or mobile treatment.
+- [x] Verify desktop/mobile geometry and preserve sticky-header fit-all
+  behavior.
+- [x] Reconcile the visual guide, Effort 7 brief, assessment, roadmap, and
+  workstream records; bump the app patch version.
+- [x] Run focused unit/E2E, type, lint, documentation, whitespace, and isolated
+  production-build checks; record remaining unverified scope.
+
+## Additional List-columns chooser layering correction
+
+- [x] Reproduce the chooser overlapping fixed navigation at a 641px viewport
+  and verify it receives pointer hits above the navigation.
+- [x] Raise the chooser's stacking context only while open and assert the
+  actual overlap and topmost hit in publication Details E2E coverage.
+- [x] Update the visual contract, Effort 7 brief, assessment, and roadmap; bump
+  the app patch version to 1.27.6.
+- [x] Verify focused Chromium, typecheck, targeted lint, documentation, an
+  isolated production build, package-version consistency, and whitespace;
+  clean up build output and restore the shared browser viewport.
+- [x] Record the full suite, performance profile, and comprehensive
+  accessibility audit as unverified.
+
+## Additional fit-all measurement correction
+
+- [x] Trace the incorrect fit-all measurement to duplicate column markers in
+  mobile metadata nested inside the Name cell.
+- [x] Measure direct row table cells and strengthen the focused auto-fit
+  regression for the complete State value and its horizontal spacing.
+- [x] Pass the focused Chromium test, TypeScript, targeted Biome, focused
+  Markdown, whitespace, and isolated production-build checks.
+- [x] Bump the patch version to 1.27.7 and update the Effort 7 brief,
+  assessment, and Name-divider follow-up status.
+- [x] Clean up isolated build output and restore only the build-generated
+  TypeScript config references.
+- [x] Record full-suite, performance-profile, and comprehensive accessibility
+  checks as unverified.

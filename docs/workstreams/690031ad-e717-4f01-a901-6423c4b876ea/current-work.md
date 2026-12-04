@@ -106,34 +106,95 @@
   Focused Markdown lint passed for all five changed Markdown files, and both
   new relative test links resolve. Repository-wide Markdown lint still reports
   existing issues in unmodified files; no unrelated cleanup was made.
+- 2026-12-04 — A fresh Admin Updates fetch had no matching Name/Edit entry; the
+  user approved handling the correction as a standalone request. An isolated
+  browser test reproduced the 76px Name cell against 119px of required
+  title/action space. Publication Details now uses a 120px Name minimum and
+  constrains the desktop title row; Find keeps its 40px minimum. Desktop and
+  mobile geometry checks pass, as does the existing fit-all E2E after its
+  fixture was corrected to seed supported context columns. The 18 focused unit
+  tests, typecheck, targeted Biome/Markdown checks, and isolated build pass.
+  Version 1.27.5 is recorded. Repository-wide Markdown lint still reports
+  unrelated existing findings; full-suite, performance, and comprehensive
+  accessibility checks remain unverified.
+- 2026-12-03 — The user requested a further Details-header follow-up: keep the
+  column-name row sticky while recipe rows continue scrolling, fit a column or
+  all visible columns from cells intersecting the viewport, and make the Name
+  edge the fit-all trigger. The shared page shows saved narrow widths allowing
+  unbreakable header labels to overflow their cells. The brief records the
+  scope and acceptance checks.
+- 2026-12-03 — Implemented sticky desktop headers, horizontal synchronization,
+  viewport-only auto-fit, width caps/persistence, and the Name-edge fit-all
+  gesture. A focused test found keyboard tab stops in the aria-hidden sticky
+  copy; those controls are now removed from sequential Tab order. The Tag
+  filter test also needed the established scroll-settling wait before
+  right-click. Four focused Chromium tests, typecheck, targeted Biome lint, and
+  the production build pass; version 1.27.3 is recorded. Desktop screenshots at
+  721px were inspected, and the 720px mobile boundary has no sticky copy or
+  page-level overflow. Full-suite, performance, and comprehensive accessibility
+  checks remain unverified.
+- 2026-12-03 — Resumed Effort 7 for two reported Details-view bugs. A fresh
+  Admin Updates fetch matched the publication filter-recovery report
+  (`e45518fd-6c1e-41bf-ba19-8850e8cd6a73`). Playwright reproduced zero results
+  with no reset action on desktop, then restored the clean publication route
+  and confirmed all five rows returned. The current configured maxima are
+  State 180px, URL 240px, and Occasion Details 320px. The divider issue has
+  not yet been reproduced after fit-all; avoid changing the shared user's
+  saved widths and verify it with an isolated Playwright account. Two proposed
+  sub-slice briefs are awaiting review; no production code or tracker state
+  changed.
+- 2026-12-03 — The user approved both follow-up briefs. Added publication
+  Details **Clear columns** recovery that preserves non-column criteria,
+  standardized State and URL to the shared 320px text-column maximum, and
+  covered the Name divider after fit-all in an isolated account. Focused
+  Chromium E2E coverage passed for desktop/mobile recovery and divider
+  alignment/reachability; all 14 width-preference unit tests and typecheck
+  passed. The app version is 1.27.4. Targeted lint/format checks and the
+  isolated production build passed. Nine Markdown files passed focused lint;
+  the decision log still has two pre-existing MD013/MD033 findings. Full-suite,
+  performance-profile, and comprehensive accessibility checks remain
+  unverified.
+- 2026-12-03 (environment date) — Continued Effort 7 for the reported
+  List-columns chooser overlay. At a 641px CSS viewport, the chooser overlaps
+  fixed navigation; the open controls layer now sits above navigation, and the
+  E2E test verifies both the overlap and the chooser receiving the topmost hit.
+  Updated the product docs and bumped the app to 1.27.6. Focused Chromium,
+  typecheck, targeted lint, focused Markdown, isolated production build, and
+  whitespace checks pass. Full suite, performance, and comprehensive
+  accessibility remain unverified.
+- 2026-12-03 — The user reported that Name-edge fit-all still left columns
+  undersized. Find's Name cell contains nested mobile metadata with duplicate
+  column markers, so the measurement could select a nested span instead of the
+  direct table cell. Fit-all now targets direct row cells, and the focused
+  Chromium regression confirms State fits its complete value plus horizontal
+  spacing in both Find and publication Details. Typecheck and the targeted
+  Biome check pass; Biome reports four non-blocking `innerText` warnings in
+  the E2E file. The isolated production build and focused Markdown/whitespace
+  checks pass. App and lockfile versions match at 1.27.7; full-suite,
+  performance, and comprehensive accessibility checks remain unverified.
 
 ## Save Point
 
-- **Goal/status:** The original implementation, Tag membership behavior,
-  approved Details-header/chooser follow-up, and focused coverage follow-up are
-  implemented in app version 1.27.2. Focused acceptance checks pass; the
-  compact-width migration was applied locally only. The production build
-  passes, and the shared dev page renders after restarting its long-running
-  server. Full-suite, dedicated performance, and comprehensive accessibility
-  checks remain unverified.
+- **Goal/status:** The Effort 7 implementation and follow-ups, including the
+  publication Name/Edit, chooser-layering, and direct-cell fit-all
+  measurement corrections, are implemented in app version 1.27.7.
 - **Repository/branch:** `/home/joshlamont/Code/recipe-box`, `main`.
-- **Current step:** Focused coverage and documentation close-out is complete.
-- **Last verified result:** The Find/publication all-column and Tag-membership
-  E2E tests passed (3/3); the publication all-column test passed five
-  consecutive runs. Focused unit tests passed (29/29), `npm run typecheck`
-  passed, and Biome exited successfully with four existing `innerText`
-  warnings. Earlier seven focused Chromium tests and one Fold 6 mobile chooser
-  test passed; the latter covers 390px, 352px, and 300px layouts. The
-  production build passed, and the shared page renders after restarting the
-  old dev server. Focused Markdown lint passed for all five changed files,
-  and the new relative test links resolve.
-- **Next action:** None for this close-out. The full suite, dedicated
-  performance profiling, and comprehensive accessibility audit remain
-  deferred; no remote migration was run.
+- **Current step:** The direct-cell fit-all correction and focused
+  verification are complete.
+- **Last verified result:** The focused Chromium auto-fit test passes and
+  confirms the State column accommodates the full value plus horizontal cell
+  spacing in Find and publication Details. Typecheck, targeted Biome, focused
+  Markdown, whitespace, and isolated production build checks pass; package
+  and lockfile versions match at 1.27.7.
+- **Next action:** None. Full-suite, performance-profile, and comprehensive
+  accessibility checks remain unverified. The targeted Biome run reports four
+  non-blocking `innerText` warnings in the E2E file; they are outside this
+  measurement correction.
+  See [checklist.md](./checklist.md) and [trace.md](./trace.md).
 - **Checklist:** [checklist.md](./checklist.md)
 - **Trace:** [trace.md](./trace.md), session
-  `690031ad-e717-4f01-a901-6423c4b876ea`, through the implementation,
-  verification, documentation, version update, and dev-server restart
-  investigation and focused coverage follow-up through 2026-12-03. Earlier
-  trace coverage is partial because command arguments and raw results were
-  summarized.
+  `690031ad-e717-4f01-a901-6423c4b876ea`, through the fit-all measurement
+  correction and its focused verification (environment date 2026-12-03); last
+  recorded action: removed isolated build output and restored generated
+  TypeScript config references. Earlier trace coverage is partial because
+  command arguments and raw results were summarized.
