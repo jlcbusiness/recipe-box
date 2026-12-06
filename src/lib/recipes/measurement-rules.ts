@@ -398,7 +398,10 @@ export function validateMeasurementSet(measurements: MeasurementInput[]): string
     if (!parsedQuantity) {
       return 'Enter a positive number, decimal, fraction, mixed number, or arithmetic expression.';
     }
-    if (measurement.amountIsA && (parsedQuantity.minimum !== 1 || parsedQuantity.maximum !== null)) {
+    if (
+      measurement.amountIsA &&
+      (parsedQuantity.minimum !== 1 || parsedQuantity.maximum !== null)
+    ) {
       return 'Use a only as a standalone Things amount of one.';
     }
 

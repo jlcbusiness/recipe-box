@@ -239,11 +239,13 @@ test('database export includes more than 1,000 rows, verified private images, an
       account_id: owner.id,
       name: `Export ingredient ${index.toString().padStart(4, '0')}`,
     }));
-    const ingredientInsert = await request.post(`${apiUrl}/rest/v1/ingredients`, {
-      headers: { ...adminHeaders, Prefer: 'return=minimal' },
-      data: ingredients,
-    });
-    expect(ingredientInsert.ok(), await ingredientInsert.text()).toBeTruthy();
+    for (let offset = 0; offset < ingredients.length; offset += 25) {
+      const ingredientInsert = await request.post(`${apiUrl}/rest/v1/ingredients`, {
+        headers: { ...adminHeaders, Prefer: 'return=minimal' },
+        data: ingredients.slice(offset, offset + 25),
+      });
+      expect(ingredientInsert.ok(), await ingredientInsert.text()).toBeTruthy();
+    }
 
     for (const objectPath of [fullPath, thumbnailPath]) {
       const upload = await request.post(`${apiUrl}/storage/v1/object/recipe-media/${objectPath}`, {

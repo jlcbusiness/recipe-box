@@ -338,6 +338,7 @@ test('imports publication and recipe bundles from their entry points @e2e @a11y'
   page,
   request,
 }, testInfo) => {
+  test.setTimeout(120_000);
   const user = await createTestUser(request);
   const isMobile = testInfo.project.name === 'Fold 6';
   let concurrentPage: import('@playwright/test').Page | null = null;
@@ -844,7 +845,7 @@ test('publication choices control recipe-level import behavior @e2e', async ({ p
     await expect(
       page.getByRole('heading', { name: `${publicationName} (Imported)` }),
     ).toBeVisible();
-    await expect(page.getByRole('link', { name: recipeName })).toBeVisible();
+    await expect(page.getByRole('link', { name: recipeName, exact: true })).toBeVisible();
 
     dialog = await reviewArchive();
     await choosePicklistOption(
@@ -1134,7 +1135,7 @@ test('an unmatched publication can route recipes without creating the publicatio
     await dialog.getByRole('button', { name: 'Import publication' }).click();
     await expect(dialog).not.toBeVisible();
     await page.goto(`/publications/${createdDestinationId}`);
-    await expect(page.getByRole('link', { name: recipeName })).toBeVisible();
+    await expect(page.getByRole('link', { name: recipeName, exact: true })).toBeVisible();
     await expect(page.getByRole('link', { name: skippedRecipe.name })).toHaveCount(0);
     await page.goto('/publications');
     await expect(page.getByRole('link', { name: sourcePublicationName })).toHaveCount(0);

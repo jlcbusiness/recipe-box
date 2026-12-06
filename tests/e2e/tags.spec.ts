@@ -423,7 +423,7 @@ test('recipes create tags inline and use shared pastel colors @e2e @a11y', async
     expect(await tagResponse.json()).toEqual([{ color_key: 'sage' }]);
 
     await page.goto('/recipes');
-    await page.getByRole('link', { name: 'Inline tagged supper' }).click();
+    await page.getByRole('link', { name: 'Inline tagged supper', exact: true }).click();
     await expect(page.getByRole('list', { name: 'Tags' }).getByRole('listitem').first()).toHaveText(
       'Weeknight',
     );
@@ -508,7 +508,10 @@ test('recipes can assign, edit, and remove private tags @e2e @a11y', async ({ pa
     const breadcrumbBounds = await page
       .getByRole('navigation', { name: 'Breadcrumb' })
       .boundingBox();
-    const firstMarkerBounds = await detailActions.locator('.recipe-marker-toggle').first().boundingBox();
+    const firstMarkerBounds = await detailActions
+      .locator('.recipe-marker-toggle')
+      .first()
+      .boundingBox();
     expect(detailTagsBounds).not.toBeNull();
     expect(detailTitleBounds).not.toBeNull();
     expect(detailHeadingBounds).not.toBeNull();
@@ -528,9 +531,9 @@ test('recipes can assign, edit, and remove private tags @e2e @a11y', async ({ pa
       if (!breadcrumbBounds || !firstMarkerBounds) {
         throw new Error('Expected recipe breadcrumb and marker geometry.');
       }
-      const breadcrumbCenter = breadcrumbBounds.y + breadcrumbBounds.height / 2;
-      const firstMarkerCenter = firstMarkerBounds.y + firstMarkerBounds.height / 2;
-      expect(Math.abs(firstMarkerCenter - breadcrumbCenter)).toBeLessThanOrEqual(3);
+      expect(breadcrumbBounds.y + breadcrumbBounds.height).toBeLessThanOrEqual(detailTitleBounds.y);
+      expect(firstMarkerBounds.y).toBeLessThan(detailTitleBounds.y + detailTitleBounds.height);
+      expect(firstMarkerBounds.y + firstMarkerBounds.height).toBeGreaterThan(detailTitleBounds.y);
       expect(detailActionsBounds.x).toBeGreaterThanOrEqual(
         detailTitleBounds.x + detailTitleBounds.width,
       );

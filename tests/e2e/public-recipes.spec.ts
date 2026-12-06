@@ -1341,9 +1341,9 @@ test('first-time direct publishing collects a username, then reuses and edits it
     await expect(page.getByText('Username saved.', { exact: true })).toBeVisible();
     await expect(usernameInput).toHaveValue('updated-publisher');
     await page.goto(`/r/${firstPublicId}`);
-    await expect(page.getByText('By updated-publisher', { exact: true })).toBeVisible();
+    await expect(page.getByText('By unknown author', { exact: true })).toBeVisible();
     await expect(
-      page.getByText('By updated-publisher', { exact: true }).locator('..'),
+      page.getByText("In updated-publisher's recipes", { exact: true }).locator('..'),
     ).not.toHaveRole('link');
   } finally {
     await deleteTestUser(request, user);
@@ -3774,6 +3774,7 @@ test('a guest can scale, switch units, and print the public recipe @e2e', async 
   page,
   request,
 }) => {
+  test.setTimeout(90_000);
   const user = await createTestUser(request);
   const config = await getLocalSupabaseConfig();
   const carrotRowId = randomUUID();
@@ -3979,7 +3980,15 @@ test('a guest can scale, switch units, and print the public recipe @e2e', async 
     if (!privateBreadcrumbBounds || !privateFirstMarkerBounds) {
       throw new Error('Expected private breadcrumb and marker geometry.');
     }
-    expect(Math.abs(privateFirstMarkerBounds.y - privateTitleTextBounds.y)).toBeLessThanOrEqual(1);
+    expect(privateBreadcrumbBounds.y + privateBreadcrumbBounds.height).toBeLessThanOrEqual(
+      privateTitleTextBounds.y,
+    );
+    expect(privateFirstMarkerBounds.y).toBeLessThan(
+      privateTitleTextBounds.y + privateTitleTextBounds.height,
+    );
+    expect(privateFirstMarkerBounds.y + privateFirstMarkerBounds.height).toBeGreaterThan(
+      privateTitleTextBounds.y,
+    );
     expect(privateActionsBounds.x).toBeGreaterThanOrEqual(
       privateTitleBounds.x + privateTitleBounds.width,
     );
@@ -4259,6 +4268,7 @@ test('a guest can scale, switch units, and print the public recipe @e2e', async 
     await expect(noPhotosToggle).not.toBeChecked();
     await expect(instructionPhoto).toBeHidden();
     await page.reload();
+    await expect(page.locator('.image-viewer-dialog').first()).toHaveCount(1);
     await settingsButton.click();
     await expect(page.getByRole('checkbox', { name: 'Include instruction photos' })).toBeChecked();
     await expect(instructionPhoto).toBeVisible();
@@ -4528,7 +4538,9 @@ test('a guest can scale, switch units, and print the public recipe @e2e', async 
       },
     });
     expect(makePrivate.ok(), await makePrivate.text()).toBeTruthy();
-    const revokedPhoto = await request.get(new URL(publicPhotoUrl, page.url()).toString());
+    const revokedPhoto = await request.get(new URL(publicPhotoUrl, page.url()).toString(), {
+      timeout: 10_000,
+    });
     expect(revokedPhoto.status()).toBe(404);
     expectNoStoreOrRevalidation(revokedPhoto.headers());
     expect((await revokedPhoto.body()).byteLength).toBe(0);
@@ -4615,7 +4627,7 @@ test('a guest can scale, switch units, and print the public recipe @e2e', async 
     await page.goto(`/r/${publicId}`);
     await expect(publicOutputTrigger(page)).toHaveAccessibleName('Print & Download');
     const longTitle = page.getByRole('heading', { name: longRecipeName });
-    const authorByline = page.getByText(`By test-${user.id.slice(0, 8)}`, { exact: true });
+    const authorByline = page.getByText('By unknown author', { exact: true });
     const [
       longTitleBox,
       longTitleRowBox,

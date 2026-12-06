@@ -1857,6 +1857,14 @@ focus. On mobile, the table header is hidden, the recipe name occupies its own
 first line, and the remaining labeled fields wrap without horizontal page
 scrolling.
 
+Find Grid appends recipes in bounded batches as the user scrolls near the end
+of the loaded cards, without removing earlier cards. Keep the matching count
+visible and provide a keyboard-accessible **Load more** control; preserve
+loaded cards and offer **Retry** if a later request fails. Show loading and
+completion status without moving focus. Find List and Details and publication
+explorers retain their existing pagination. See
+[Effort 9](slices/updates/effort-9-screen-worth-in-tile-mode.md).
+
 Vertically center all Details header contents and body values, including
 optional columns and headers with filter or sort controls. No body columns are
 top-aligned by default. This does not change horizontal alignment.
@@ -2125,7 +2133,10 @@ Right-align Rating feedback 4px
 beneath the action controls in the shared action-feedback region without
 shifting page content. Dismiss success feedback after five seconds; keep
 pending feedback visible while saving and errors visible until the next action.
-On mobile, keep the photo gallery just below the feedback text and leave the
+When Last Made is below a stacked toolbar, reserve space between the controls
+and Last Made for Rating feedback, including a wrapped error.
+On mobile, keep the photo gallery just below the feedback text, or below Last
+Made when it appears after Rating feedback in a stacked toolbar, and leave the
 feedback background transparent.
 In the Rating picker, tint positive and negative score values and labels with
 slightly darker shades of their associated hand line colors. Right-align only

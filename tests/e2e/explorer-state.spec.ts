@@ -236,7 +236,9 @@ test('Publication recipe details center Rating and marker columns @e2e', async (
     const recipeRow = table.locator('tbody tr');
     await expect(recipeRow).toHaveCount(1);
     await expect(ratingHeader).toContainText('Rtg');
-    await expect(page.getByRole('link', { name: 'Column alignment fixture' })).toBeVisible();
+    await expect(
+      page.getByRole('link', { name: 'Column alignment fixture', exact: true }),
+    ).toBeVisible();
     const [headerGeometry, cellGeometry] = await Promise.all([
       table.locator('thead th:visible').evaluateAll((cells) =>
         cells.map((cell) => {
@@ -1585,9 +1587,7 @@ test('publication recipe mobile filters follow visible columns @e2e', async ({ p
     const popoverBounds = await columnPopover.boundingBox();
     expect(popoverBounds).not.toBeNull();
     if (!popoverBounds) throw new Error('Expected the List columns chooser to be measurable.');
-    const mobileViewportWidth = await page.evaluate(
-      () => document.documentElement.clientWidth,
-    );
+    const mobileViewportWidth = await page.evaluate(() => document.documentElement.clientWidth);
     expect(popoverBounds.x).toBeGreaterThanOrEqual(8);
     expect(popoverBounds.x + popoverBounds.width).toBeLessThanOrEqual(mobileViewportWidth - 8);
     await expect(page.getByRole('checkbox', { name: 'Page', exact: true })).toBeInViewport();

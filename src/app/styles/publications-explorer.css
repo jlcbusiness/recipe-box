@@ -722,6 +722,21 @@
   .recipe-list.find-recipes-list
   tr
   th[data-explorer-column="hearted"]
+  .recipe-list-column-heading,
+.private-content
+  .recipe-list.publication-recipe-list
+  tr
+  th[data-explorer-column="score"]
+  .recipe-list-column-heading,
+.private-content
+  .recipe-list.publication-recipe-list
+  tr
+  th[data-explorer-column="starred"]
+  .recipe-list-column-heading,
+.private-content
+  .recipe-list.publication-recipe-list
+  tr
+  th[data-explorer-column="hearted"]
   .recipe-list-column-heading {
   justify-content: center;
 }
@@ -738,6 +753,21 @@
   .recipe-list-sort-header,
 .private-content
   .recipe-list.find-recipes-list
+  tr
+  th[data-explorer-column="hearted"]
+  .recipe-list-sort-header,
+.private-content
+  .recipe-list.publication-recipe-list
+  tr
+  th[data-explorer-column="score"]
+  .recipe-list-sort-header,
+.private-content
+  .recipe-list.publication-recipe-list
+  tr
+  th[data-explorer-column="starred"]
+  .recipe-list-sort-header,
+.private-content
+  .recipe-list.publication-recipe-list
   tr
   th[data-explorer-column="hearted"]
   .recipe-list-sort-header {

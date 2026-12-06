@@ -532,16 +532,22 @@ test('recipe source links save atomically and remain recoverable through Trash @
       'References',
     ]);
     const enthusiasmTrigger = page.getByRole('combobox', { name: 'Enthusiasm', exact: true });
-    const enthusiasmWidths = await enthusiasmTrigger.evaluate((trigger) => {
-      const measure = trigger
-        .closest('.recipe-single-picklist')
-        ?.querySelector('.single-picklist-measure');
-      return {
-        trigger: trigger.getBoundingClientRect().width,
-        measure: measure?.getBoundingClientRect().width ?? 0,
-      };
-    });
-    expect(enthusiasmWidths.trigger).toBeCloseTo(enthusiasmWidths.measure + 40 + 96 / 25.4, 0);
+    await expect
+      .poll(() =>
+        enthusiasmTrigger.evaluate((trigger) => {
+          const measure = trigger
+            .closest('.recipe-single-picklist')
+            ?.querySelector('.single-picklist-measure');
+          if (!measure) throw new Error('Expected the Enthusiasm picklist measurement');
+          return (
+            trigger.getBoundingClientRect().width -
+            measure.getBoundingClientRect().width -
+            40 -
+            96 / 25.4
+          );
+        }),
+      )
+      .toBeCloseTo(0, 0);
     if (test.info().project.name === 'Fold 6') {
       const metadataControlHeights = await page
         .locator(

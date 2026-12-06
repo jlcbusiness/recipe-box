@@ -123,7 +123,9 @@ test('Preparation is managed in Settings and its editor values persist immediate
     await expect(page.getByRole('option', { name: 'freshly grated', exact: true })).toBeVisible();
     await desktopPreparation.fill('quickly toasted');
     await page.getByRole('option', { name: 'Add "quickly toasted"', exact: true }).click();
-    await expect(desktopPreparation).toHaveValue('quickly toasted');
+    await expect(grid.getByRole('cell', { name: 'Preparation, row 1', exact: true })).toHaveText(
+      'quickly toasted',
+    );
     await expect.poll(async () => (await readPreparations('quickly toasted')).length).toBe(1);
     expect((await readPreparations('quickly toasted')).map((value) => value.sort_order)).toEqual([
       7,

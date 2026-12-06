@@ -3,7 +3,7 @@
 > **Reference Note:** For the complete catalog of all requirements, edge cases,
 > UI behaviors, and design discussions, see [comprehensive reference](comprehensive-reference.md).
 
-The current product baseline is **v1.28.1**. Unscheduled improvements and
+The current product baseline is **v1.29.0**. Unscheduled improvements and
 verification follow-ups remain in the [deferred-work inventory](discussion/later.md);
 they are not blockers to this release.
 
@@ -327,6 +327,11 @@ question. Its output is a decision-log entry, not shipped code.
   Fix, Change, and Feature. It reuses the existing audit and read-only API
   paths without adding a field or changing completion and ordering behavior.
   App version 1.28.1 refines the Later pill to a warm amber color treatment.
+- **Admin Updates Effort 9 (implemented locally; app version 1.29.0):**
+  [Load only a screen's worth in tile mode](slices/updates/effort-9-screen-worth-in-tile-mode.md)
+  measures Find Grid before loading and appends batches of at least 10 as the
+  user scrolls near the end, without unloading cards, resize-triggered
+  requests, or prefetching the remaining collection while idle.
 
 ## Completion Rule
 

@@ -239,6 +239,12 @@ Recipe and publication discovery is optimized for quick, occasional lookup:
   applied filters and resets pagination; changing view preserves the applied
   criteria. Find Query's rule submission remains separate from column-filter
   submission.
+- **Find Grid loading:** Start with a viewport-estimated batch of at least
+  10 recipes, and append bounded batches as the user scrolls near the end.
+  Keep loaded cards, offer a keyboard-accessible Load more control and retry
+  on failure, and do not fetch the remaining collection while idle. Resizing
+  alone neither fetches nor unloads recipes. List and Details and
+  publication-scoped explorers retain pagination.
 - **Tags column filters:** Offer each distinct assigned tag independently,
   rather than combined tag sets. Selecting a tag matches recipes assigned it
   even when they have additional tags; selecting multiple tags matches any

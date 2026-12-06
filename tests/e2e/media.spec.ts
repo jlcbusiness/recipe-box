@@ -691,11 +691,12 @@ test('owners can insert an existing recipe photo into an instruction step @e2e',
     await expect(instructionPhotos.nth(1)).toHaveClass(/is-topspace/u);
     await expect(instructionPhotos.nth(2)).not.toHaveClass(/is-topspace/u);
     const instructionPhoto = page.locator('.recipe-instruction-photo .framed-media-image').first();
+    await expect(page.locator('.image-viewer-dialog')).toHaveCount(4);
     await instructionPhoto.click();
-    const instructionViewer = page.locator('.image-viewer-dialog').nth(1);
-    await expect(instructionViewer).toHaveJSProperty('open', true);
+    const instructionViewer = page.locator('.image-viewer-dialog[open]');
+    await expect(instructionViewer).toHaveCount(1);
     await instructionViewer.getByRole('button', { name: 'Close image viewer' }).click();
-    await expect(instructionViewer).toHaveJSProperty('open', false);
+    await expect(instructionViewer).toHaveCount(0);
     const originalViewport = page.viewportSize();
     const viewportWidth = originalViewport?.width ?? 0;
     await expect(page.locator('.recipe-instruction-photo').first()).toHaveCSS(
@@ -2863,8 +2864,8 @@ test('image management panes stage covers and immediately manage decorative reci
       }
       await expect(featureImage).toHaveCSS('max-height', '280px');
       expect((await featureImage.boundingBox())?.height ?? Infinity).toBeLessThanOrEqual(281);
-      expect(constrainedFeatureBounds.x + constrainedFeatureBounds.width).toBeLessThan(
-        metadataBounds.x,
+      expect(constrainedFeatureBounds.y + constrainedFeatureBounds.height).toBeLessThanOrEqual(
+        metadataBounds.y,
       );
       expect(
         Math.abs(constrainedFeatureImageBounds.y - constrainedBreadcrumbBounds.y),
@@ -3145,7 +3146,11 @@ test('media cleanup requires authorization and drains queued missing objects @e2
   try {
     const queued = await request.post(`${apiUrl}/rest/v1/media_deletion_queue`, {
       headers: { ...service, Prefer: 'return=representation' },
-      data: { account_id: owner.id, object_path: missingPath },
+      data: {
+        account_id: owner.id,
+        object_path: missingPath,
+        queued_at: '1970-01-01T00:00:00.000Z',
+      },
     });
     expect(queued.ok(), await queued.text()).toBeTruthy();
     const [queueEntry] = (await queued.json()) as { id: number }[];

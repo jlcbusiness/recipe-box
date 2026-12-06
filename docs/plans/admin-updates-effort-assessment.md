@@ -2,7 +2,8 @@
 
 **Prepared:** November 27, 2026  
 **Status:** Historical estimate snapshot; Sort/filter by tags and its Details
-follow-ups are implemented in app version 1.27.6.
+follow-ups are implemented in app version 1.27.6, and Load only a screen's
+worth in tile mode is implemented locally in app version 1.29.0.
 
 ## Scope and estimate scale
 
@@ -66,7 +67,7 @@ The endpoint and response contract are documented in
 | Add a “Will not try” filter for tile/list | 2 | S–M | Low–Medium | State filtering already exists in [recipe-filter-builder.tsx](../../src/app/recipes/find/recipe-filter-builder.tsx); estimate assumes a dedicated toggle or clearer filter rather than new query capability. |
 | Right-align Want to Try enthusiasm on desktop tiles | 2 | S–M | Low–Medium | Enthusiasm data is available in [Find Recipes](../../src/app/recipes/find/page.tsx); tile layout is separate in [recipe-explorer.css](../../src/app/styles/recipe-explorer.css). |
 | Fade and cross out “Will not try” recipe images | 2 | S–M | Medium | Grid image styling is in [recipe-explorer.css](../../src/app/styles/recipe-explorer.css). Estimate assumes tile images only; extending it to other views increases churn. |
-| Load only a screen’s worth in tile mode | 3 | M | Medium | Find Recipes currently paginates at 50 in [Find Recipes](../../src/app/recipes/find/page.tsx), with tile/pagination coverage in [recipe-search.spec.ts](../../tests/e2e/recipe-search.spec.ts). A fixed smaller tile page is moderate; viewport-driven loading/virtualization is broader. |
+| Load only a screen’s worth in tile mode | 3 | M | Medium | Implemented locally in app version 1.29.0; see the [Effort 9 brief](slices/updates/effort-9-screen-worth-in-tile-mode.md). |
 | Color the enthusiasm (“potential feels”) | 2 | M | Medium | The measurement editor has a Feel category in [measurement-editor.tsx](../../src/app/recipes/measurement-editor.tsx), and reader behavior has focused coverage in [recipe-reader-rules.test.tsx](../../tests/unit/recipe-reader-rules.test.tsx). The user clarified this means enthusiasm color, with red not necessarily negative; estimate assumes a bounded presentation treatment. |
 | Link recipes directly as ingredients | 4 | L | High | Ingredient autocomplete currently offers catalog ingredients in [ingredient-rows-editor.tsx](../../src/app/recipes/ingredient-rows-editor.tsx); recipe relationships are separate in [recipe-relationships-editor.tsx](../../src/app/recipes/recipe-relationships-editor.tsx). The user confirmed a direct recipe link, requiring new ingredient identity/save/display behavior across multiple layers. |
 | Mass-edit picklists and booleans across recipes | 4 | L–XL | High | There is no bulk-edit flow in current Find results or recipe mutations ([Find Recipes](../../src/app/recipes/find/page.tsx), [recipe actions](../../src/app/recipes/actions.ts)). The user specified all picklists and boolean controls; selection across result pages and batch failure behavior could push this above a week. |
@@ -74,7 +75,10 @@ The endpoint and response contract are documented in
 ## Decisions to resolve before implementation
 
 - Confirm whether “desktop list” means the simple list or the Details table.
-- Define “a screen’s worth” as a fixed page size or viewport-driven loading.
+- Resolved: Find Grid uses a viewport estimate with a 10-recipe floor and
+  appends bounded batches near the end while scrolling; resize alone does not
+  request recipes and the remaining collection is not prefetched while idle;
+  see the [Effort 9 brief](slices/updates/effort-9-screen-worth-in-tile-mode.md).
 - Confirm whether “by `<author>`” applies to public shared pages or saved copies.
 - Clarify the expected keyboard focus/platform behavior for Ctrl+Alt+Shift+S.
 - Confirm whether Average measures should accept fraction notation as input

@@ -135,6 +135,19 @@
     margin: 4px 0 0;
   }
 
+  .recipe-detail-heading-actions:has(.recipe-rating-action-form) .recipe-made-last-made {
+    margin-top: 40px;
+  }
+
+  .recipe-detail-heading-actions:has(.recipe-made-last-made)
+    .recipe-action-feedback-region:has(
+      > .recipe-action-feedback-entry:only-child > p[id$="-rating"]
+    ) {
+    grid-column: auto;
+    grid-row: 3;
+    top: -10px;
+  }
+
   .recipe-detail-heading-actions > .recipe-share-copy-action {
     grid-column: 1;
     grid-row: 1;

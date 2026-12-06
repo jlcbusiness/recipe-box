@@ -542,8 +542,8 @@ npm run test:unit
 npm test
 ```
 
-`npm test` runs unit tests, Chromium end-to-end tests, RLS/storage checks, and
-axe accessibility checks. Playwright starts its app server on port `3001` with
+`npm test` runs unit tests, desktop Chromium and Fold 6 end-to-end tests,
+RLS/storage checks, and axe accessibility checks. Playwright starts its app server on port `3001` with
 a separate `.next-e2e` build directory, so it can run alongside the
 development app on port `3000`. The tests use local Auth users and Mailpit; no
 hosted service is required. Source, type, and production build checks are
@@ -554,6 +554,15 @@ npm run lint
 npm run typecheck
 npm run build
 ```
+
+Browser tests create and delete synthetic accounts, and lifecycle tests can
+purge qualifying Trash records across the local database. Use only a
+disposable local database, never a linked or hosted one. Restore the standard
+fixture afterward with `npm run seed:synthetic -- --local`; see
+[local synthetic data](docs/development/local-synthetic-data.md) for recovery
+limits. Run resource-heavy suites and production builds separately. On a
+resource-constrained machine, use `npm run test:unit -- --maxWorkers=2` and
+`npm run test:e2e -- --workers=1` to bound concurrency.
 
 For the SQL acceptance tests, start the local Supabase stack without resetting
 it, then run:

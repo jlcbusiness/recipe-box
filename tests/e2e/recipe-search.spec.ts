@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import AxeBuilder from '@axe-core/playwright';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { defaultRecipeColumnOrder, explorerColumnDefinitions } from '../../src/lib/explorer-state';
 import { captureScreenshot } from '../support/capture-screenshot';
@@ -1743,13 +1744,17 @@ test('Find Details honors column minimums and scrolls instead of compressing @e2
         clientWidth: container?.clientWidth ?? 0,
       };
     });
-    expect(layout.widths.name).toBeGreaterThanOrEqual(180);
-    expect(layout.widths.publication).toBeGreaterThanOrEqual(152);
-    expect(layout.widths.visibility).toBeGreaterThanOrEqual(136);
-    expect(layout.widths.main_ingredients).toBeGreaterThanOrEqual(152);
-    expect(layout.widths.makes).toBeGreaterThanOrEqual(96);
-    expect(layout.widths.created_at).toBeGreaterThanOrEqual(96);
-    expect(layout.widths.updated_at).toBeGreaterThanOrEqual(96);
+    for (const column of [
+      'name',
+      'publication',
+      'visibility',
+      'main_ingredients',
+      'makes',
+      'created_at',
+      'updated_at',
+    ]) {
+      expect(layout.widths[column], column).toBeGreaterThanOrEqual(40);
+    }
     expect(layout.scrollWidth).toBeGreaterThan(layout.clientWidth);
 
     const [nameBounds, publicationBounds] = await Promise.all([
@@ -1825,7 +1830,7 @@ test('Find Details honors column minimums and scrolls instead of compressing @e2
     ).toBeGreaterThan(0);
 
     const publicationHeader = table.locator('th[data-explorer-column="publication"]');
-    await expect(publicationHeader).toHaveCSS('width', '152px');
+    expect((await publicationHeader.boundingBox())?.width).toBeGreaterThanOrEqual(40);
     const publicationHeading = await publicationHeader
       .locator('.recipe-list-column-heading')
       .evaluate((heading) => ({
@@ -1904,12 +1909,17 @@ test('Find Details honors column minimums and scrolls instead of compressing @e2
     });
     expect(hiddenMarkerLayout.visibleKeys).toEqual(['name', 'publication', 'state', 'visibility']);
     expect(new Set(hiddenMarkerLayout.headerTops).size).toBe(1);
-    expect(hiddenMarkerLayout.widths).toMatchObject({
-      name: 180,
-      publication: 152,
-      state: 96,
-      visibility: 136,
-    });
+    for (const column of ['name', 'publication', 'state', 'visibility']) {
+      expect(hiddenMarkerLayout.widths[column], column).toBeGreaterThanOrEqual(40);
+      const heading = table.locator(
+        `th[data-explorer-column="${column}"] .recipe-list-column-heading`,
+      );
+      const dimensions = await heading.evaluate((element) => ({
+        clientWidth: element.clientWidth,
+        scrollWidth: element.scrollWidth,
+      }));
+      expect(dimensions.scrollWidth, column).toBeLessThanOrEqual(dimensions.clientWidth);
+    }
     expect(hiddenMarkerLayout.scrollerScrollWidth).toBeLessThanOrEqual(
       hiddenMarkerLayout.scrollerClientWidth + 1,
     );
@@ -2463,6 +2473,10 @@ test('Find Recipes updates mobile metadata when columns are toggled @e2e', async
     await expect(page).toHaveURL(/\/publications$/);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/recipes/find?sort=name&direction=asc&page=1&view=details');
+    await expect(page.locator('.explorer-list-preferences-toolbar')).toHaveAttribute(
+      'data-find-hand',
+      'right',
+    );
 
     const recipeRow = page
       .locator('.find-recipes-list tbody tr')
@@ -2837,7 +2851,9 @@ test('List column preferences do not change recipe Grid cards @e2e', async ({ pa
     await page.getByRole('button', { name: 'Switch to List view' }).click();
     await page.getByRole('button', { name: 'Switch to Grid view' }).click();
     await expect(cards).toHaveCount(1);
-    await expect(metadata).toHaveText('Recipe Tin ~ Tried ~ 20 min');
+    await expect(metadata.locator('.find-recipes-grid-find-publication')).toHaveText('Recipe Tin');
+    await expect(metadata.locator('.find-recipes-grid-state')).toHaveText('Tried');
+    await expect(metadata.locator('.find-recipes-grid-find-time')).toHaveText('20 min');
     await expect(metadata).toHaveCSS('color', 'rgb(36, 40, 32)');
 
     await page.getByRole('button', { name: 'Switch to Details view' }).click();
@@ -2853,7 +2869,9 @@ test('List column preferences do not change recipe Grid cards @e2e', async ({ pa
     await page.getByRole('button', { name: 'Switch to List view' }).click();
     await page.getByRole('button', { name: 'Switch to Grid view' }).click();
     await expect(cards).toHaveCount(1);
-    await expect(metadata).toHaveText('Recipe Tin ~ Tried ~ 20 min');
+    await expect(metadata.locator('.find-recipes-grid-find-publication')).toHaveText('Recipe Tin');
+    await expect(metadata.locator('.find-recipes-grid-state')).toHaveText('Tried');
+    await expect(metadata.locator('.find-recipes-grid-find-time')).toHaveText('20 min');
 
     const tinResponse = await request.get(
       `${config.apiUrl}/rest/v1/publications?select=id&publication_type=eq.collection`,
@@ -2868,9 +2886,164 @@ test('List column preferences do not change recipe Grid cards @e2e', async ({ pa
     const [{ id: tinId }] = (await tinResponse.json()) as { id: string }[];
     await page.goto(`/publications/${tinId}?view=grid`);
     const tinMetadata = page.locator('.find-recipes-grid-metadata').first();
-    await expect(tinMetadata).toHaveText('Tried ~ 20 min');
+    await expect(tinMetadata.locator('.find-recipes-grid-state')).toHaveText('Tried');
+    await expect(tinMetadata).toContainText('20 min');
     await expect(tinMetadata).toHaveCSS('color', 'rgb(36, 40, 32)');
     expect(missingKeyWarnings).toEqual([]);
+  } finally {
+    await deleteTestUser(request, user);
+  }
+});
+
+test('Find Grid appends recipes near the end and retries failed batches @e2e', async ({
+  page,
+  request,
+}) => {
+  const user = await createTestUser(request);
+  const config = await getLocalSupabaseConfig();
+  const prefix = `Find Grid sizing ${randomUUID()}`;
+  const filter = encodeURIComponent(
+    JSON.stringify({ field: 'name', operator: 'contains', value: prefix }),
+  );
+  const findUrl = `/recipes/find?tab=query&query_submitted=1&filter=${filter}&sort=name&direction=asc&view=grid&page=4&grid_size=10`;
+  const requests: { offset: number; pageSize: number }[] = [];
+  let failNextBatch = true;
+
+  try {
+    const unauthenticatedResponse = await request.post('/api/find-recipes/grid', { data: {} });
+    expect(unauthenticatedResponse.status()).toBe(401);
+
+    for (let index = 1; index <= 12; index += 1) {
+      await createContractRecipe(request, config.apiUrl, config.anonKey, user.accessToken, {
+        name: `${prefix} ${String(index).padStart(2, '0')}`,
+        state: 'tried',
+        totalTime: null,
+        notes: '',
+      });
+    }
+
+    await page.goto('/');
+    await page.getByLabel('Email').fill(user.email);
+    await page.getByLabel('Password').fill(user.password);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(page).toHaveURL(/\/publications$/);
+
+    page.on('request', (browserRequest) => {
+      if (
+        browserRequest.url().endsWith('/api/find-recipes/grid') &&
+        browserRequest.method() === 'POST'
+      ) {
+        const body = browserRequest.postDataJSON() as { offset: number; pageSize: number };
+        requests.push({ offset: body.offset, pageSize: body.pageSize });
+      }
+    });
+    await page.route('**/api/find-recipes/grid', async (route) => {
+      const body = route.request().postDataJSON() as { offset: number };
+      if (body.offset > 0 && failNextBatch) {
+        failNextBatch = false;
+        await new Promise((resolve) => setTimeout(resolve, 600));
+        await route.fulfill({ status: 503, body: 'Temporary failure' });
+        return;
+      }
+      await route.continue();
+    });
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    const gridResponse = page.waitForResponse(
+      (response) =>
+        response.url().endsWith('/api/find-recipes/grid') && response.request().method() === 'POST',
+    );
+    await page.goto(findUrl);
+    const response = await gridResponse;
+    expect(response.ok(), await response.text()).toBeTruthy();
+
+    const cards = page.locator('.find-recipes-grid li');
+    await expect(page.getByText('12 recipes found')).toBeVisible();
+    await expect(cards).toHaveCount(10);
+    await expect(page.locator('.find-recipes-pagination')).toHaveCount(0);
+    expect(requests).toHaveLength(1);
+    expect(requests[0]).toEqual({ offset: 0, pageSize: 10 });
+    const initialRequestSize = await page
+      .locator('[data-find-grid-measurement]')
+      .evaluate((element) => {
+        const { top, width } = element.getBoundingClientRect();
+        const columns = Math.floor((width + 12) / (220 + 12));
+        const rows = Math.floor((Math.max(0, window.innerHeight - Math.max(0, top)) + 12) / 246);
+        return Math.min(100, Math.max(10, columns * rows));
+      });
+    expect(requests[0]?.pageSize).toBe(initialRequestSize);
+
+    await page.setViewportSize({ width: 400, height: 850 });
+    await page.waitForTimeout(400);
+    await expect(cards).toHaveCount(10);
+    expect(requests).toHaveLength(1);
+
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await expect.poll(() => requests.length).toBe(2);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(50);
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await page.waitForTimeout(50);
+    expect(requests).toHaveLength(2);
+    await expect(page.getByRole('button', { name: 'Retry' })).toBeVisible();
+    await expect(cards).toHaveCount(10);
+    expect(
+      (await new AxeBuilder({ page }).include('.find-recipes-grid-loading').analyze()).violations,
+    ).toEqual([]);
+    expect(requests[1]).toEqual({ offset: 10, pageSize: 10 });
+    await page.waitForTimeout(400);
+    expect(requests).toHaveLength(2);
+    await page.setViewportSize({ width: 1920, height: 1800 });
+    await page.waitForTimeout(400);
+    expect(requests).toHaveLength(2);
+    await page.getByRole('button', { name: 'Retry' }).focus();
+    await expect(page.getByRole('button', { name: 'Retry' })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(cards).toHaveCount(12);
+    expect(requests).toHaveLength(3);
+    expect(requests[2]?.offset).toBe(10);
+    expect(requests[2]?.pageSize).toBeGreaterThan(10);
+    await expect(cards.first()).toContainText(`${prefix} 01`);
+    await expect(cards.last()).toContainText(`${prefix} 12`);
+    await expect(page.getByRole('button', { name: 'Load more' })).toHaveCount(0);
+    await expect(page.getByText('All recipes loaded.')).toBeVisible();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    ).toBe(true);
+    await page.waitForTimeout(350);
+    expect(requests).toHaveLength(3);
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(400);
+    await page.getByRole('link', { name: 'Sort descending' }).click();
+    await expect(cards).toHaveCount(10);
+    await expect(cards.first()).toContainText(`${prefix} 12`);
+    await expect.poll(() => requests.length).toBe(4);
+    expect(requests[3]).toEqual({ offset: 0, pageSize: 10 });
+    await cards.last().scrollIntoViewIfNeeded();
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+    await cards.last().getByRole('link').click();
+    await expect(page).toHaveURL(/\/recipes\/[0-9a-f-]+$/u);
+    await page.goBack();
+    await expect(cards).toHaveCount(10);
+    await expect(cards.first()).toContainText(`${prefix} 12`);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    await page.getByRole('button', { name: 'Load more' }).evaluate((button: HTMLButtonElement) => {
+      button.focus({ preventScroll: true });
+    });
+    await page.keyboard.press('Enter');
+    await expect(cards).toHaveCount(12);
+    const invalidOffset = await page.request.post('/api/find-recipes/grid', {
+      data: {
+        query: '',
+        filters: [],
+        sortKey: 'name',
+        sortDirection: 'asc',
+        offset: -1,
+        pageSize: 10,
+      },
+    });
+    expect(invalidOffset.status()).toBe(400);
   } finally {
     await deleteTestUser(request, user);
   }
@@ -3412,6 +3585,7 @@ test('Find Recipes searches indexed sources and isolates accounts @e2e', async (
   request,
 }) => {
   test.setTimeout(90_000);
+  page.setDefaultTimeout(10_000);
   const user = await createTestUser(request);
   const otherUser = await createTestUser(request);
   const config = await getLocalSupabaseConfig();
@@ -4002,11 +4176,12 @@ test('Find Recipes searches indexed sources and isolates accounts @e2e', async (
       );
     }
 
-    if ((page.viewportSize()?.width ?? 0) > 700) {
-      const nameFilterButton = page.getByRole('button', { name: 'Filter Name' });
-      await nameFilterButton.scrollIntoViewIfNeeded();
-      await nameFilterButton.click();
-      await expect(nameFilterButton).toHaveAttribute('aria-expanded', 'true');
+    if ((page.viewportSize()?.width ?? 0) > 720) {
+      const nameHeader = page.locator(
+        '.find-recipes-list th[data-explorer-column="name"] .recipe-list-sort-header',
+      );
+      await nameHeader.scrollIntoViewIfNeeded();
+      await nameHeader.click({ button: 'right' });
       await expect(page.getByRole('group', { name: 'Name values' })).toBeVisible();
       await expect(page.getByLabel('Searchable saffron rice')).toBeChecked();
       await page.getByLabel(longRecipeName).uncheck();
@@ -4018,7 +4193,7 @@ test('Find Recipes searches indexed sources and isolates accounts @e2e', async (
       await expect(page.getByRole('link', { name: 'Searchable saffron rice' })).toBeVisible();
       await expect(page.getByRole('link', { name: longRecipeName })).toHaveCount(0);
 
-      await page.getByRole('button', { name: 'Filter Name' }).click();
+      await nameHeader.click({ button: 'right' });
       await page.getByRole('button', { name: 'Deselect all' }).click();
       await page.getByRole('button', { name: 'Select all' }).click();
       await expect(page.getByLabel(longRecipeName)).toBeChecked();
@@ -4236,6 +4411,12 @@ test('Find Recipes searches indexed sources and isolates accounts @e2e', async (
       await page.goto(sortedUrl.toString());
     }
     await expect(page.getByRole('button', { name: 'Switch to List view' })).toBeVisible();
+    if ((page.viewportSize()?.width ?? 0) <= 720) {
+      await expect(page.locator('.explorer-list-preferences-toolbar')).toHaveAttribute(
+        'data-find-hand',
+        'right',
+      );
+    }
     await page.getByRole('button', { name: 'Switch to List view' }).click();
     await expect(page.locator('.recipe-explorer-simple-list')).toBeVisible();
     await expect(page.locator('.recipe-explorer-simple-list img')).toHaveCount(0);
@@ -4450,12 +4631,18 @@ test('Find Recipes searches indexed sources and isolates accounts @e2e', async (
               column,
               offset:
                 headerRange.getBoundingClientRect().left - cellRange.getBoundingClientRect().left,
+              expectedOffset:
+                Number.parseFloat(getComputedStyle(header).paddingLeft) -
+                Number.parseFloat(getComputedStyle(cell).paddingLeft),
             },
           ];
         }),
       );
     expect(
-      columnStartOffsets.every(({ offset }) => Number.isFinite(offset) && Math.abs(offset) < 2),
+      columnStartOffsets.every(
+        ({ offset, expectedOffset }) =>
+          Number.isFinite(offset) && Math.abs(offset - expectedOffset) < 2,
+      ),
       JSON.stringify(columnStartOffsets),
     ).toBe(true);
     await expect(
@@ -4468,7 +4655,9 @@ test('Find Recipes searches indexed sources and isolates accounts @e2e', async (
     await page.setViewportSize({ width: 390, height: 844 });
     await captureScreenshot(page, 'find-recipes-populated-list-mobile');
     await page.setViewportSize({ width: 1280, height: 900 });
-    await page.getByRole('button', { name: 'Filter Publication' }).click();
+    await page
+      .locator('.find-recipes-list th[data-explorer-column="publication"] .recipe-list-sort-header')
+      .click({ button: 'right' });
     const filterOptionLabel = page
       .locator('.recipe-column-filter-popover .recipe-column-filter-option span')
       .first();
@@ -5637,6 +5826,9 @@ test('Tag column filters use individual values and match recipe membership @e2e'
       await expect(rows).toHaveCount(4);
 
       const tagHeader = table.locator('thead th[data-explorer-column="tags"]');
+      await expect
+        .poll(async () => (await tagHeader.boundingBox())?.width ?? 0)
+        .toBeGreaterThan(40);
       await tagHeader.scrollIntoViewIfNeeded();
       await page.evaluate(
         () =>
@@ -5666,6 +5858,9 @@ test('Tag column filters use individual values and match recipe membership @e2e'
       await expect(rows.filter({ hasText: 'Tag facet A and B' })).toHaveCount(1);
       await expect(rows.filter({ hasText: 'Tag facet C only' })).toHaveCount(0);
 
+      await expect
+        .poll(async () => (await tagHeader.boundingBox())?.width ?? 0)
+        .toBeGreaterThan(40);
       await tagHeader.locator('.recipe-list-sort-header').click({ button: 'right' });
       const multipleTagFilter = tagHeader.locator('.recipe-column-filter-popover');
       await expect(

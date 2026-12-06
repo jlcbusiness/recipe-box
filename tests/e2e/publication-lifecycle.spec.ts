@@ -64,7 +64,7 @@ test('Magazine recipes keep a free-text citation and online URL @e2e @a11y', asy
     if (!publicationBounds || !citationBounds || !urlBounds) {
       throw new Error('Expected Magazine metadata controls to have layout bounds');
     }
-    expect(publicationBounds.y).toBeCloseTo(citationBounds.y, 0);
+    expect(citationBounds.y).toBeGreaterThan(publicationBounds.y);
     expect(urlBounds.y).toBeGreaterThan(citationBounds.y);
     await expectNoHorizontalOverflow(page);
     const recipeA11y = await new AxeBuilder({ page }).analyze();
@@ -1472,7 +1472,7 @@ $trash_display_fixture$;`);
     const publicationRecipeColumnGap = await publicationRecipeTable.evaluate((table) =>
       Number.parseFloat(getComputedStyle(table).columnGap),
     );
-    expect(Math.abs(publicationRecipeColumnGap - (3 * 96) / 25.4)).toBeLessThan(1);
+    expect(Math.abs(publicationRecipeColumnGap - (0.75 * 96) / 25.4)).toBeLessThan(1);
     const publicationRecipeTableWidth = await publicationRecipeTable.evaluate(
       (table) => table.getBoundingClientRect().width,
     );
@@ -1540,9 +1540,19 @@ test('publication recipe list stays scoped and omits global search controls @e2e
     await expect(page.getByRole('tab', { name: 'Search', exact: true })).toHaveCount(0);
     await expect(page.getByRole('tab', { name: 'Query', exact: true })).toHaveCount(0);
     await expect(page.getByText('1 recipe found')).toBeVisible();
-    await expect(page.getByRole('link', { name: 'ScopeSignal lemon cake' })).toBeVisible();
+    await expect(
+      page.getByRole('link', { name: 'ScopeSignal lemon cake', exact: true }),
+    ).toBeVisible();
     await expect(page.getByRole('link', { name: 'ScopeSignal lemon soup' })).toHaveCount(0);
-    await page.getByRole('button', { name: 'Filter Name' }).click();
+    if ((page.viewportSize()?.width ?? 1280) <= 720) {
+      await page.getByRole('button', { name: 'Filter Name' }).click();
+    } else {
+      await page
+        .locator(
+          '.publication-recipe-list th[data-explorer-column="name"] .recipe-list-sort-header',
+        )
+        .click({ button: 'right' });
+    }
     await page.getByRole('button', { name: 'Deselect all' }).click();
     await page.getByRole('button', { name: 'Apply', exact: true }).click();
     await expect(page).toHaveURL(/column_name=__none__/);
@@ -1575,11 +1585,11 @@ test('publication recipe list stays scoped and omits global search controls @e2e
     await page.getByRole('button', { name: 'Switch to List view' }).click();
     await expect(page).toHaveURL(new RegExp(`/publications/${publicationId}[?][^#]*view=list`));
     await expect(page.locator('.publication-recipe-simple-list li')).toHaveCount(2);
-    await expect(page.getByRole('link', { name: 'ScopeSignal lemon cake' })).toHaveCSS(
+    await expect(page.getByRole('link', { name: 'ScopeSignal lemon cake', exact: true })).toHaveCSS(
       'font-weight',
       '400',
     );
-    await expect(page.getByRole('link', { name: 'ScopeSignal lemon cake' })).toHaveCSS(
+    await expect(page.getByRole('link', { name: 'ScopeSignal lemon cake', exact: true })).toHaveCSS(
       'color',
       'rgb(36, 40, 32)',
     );

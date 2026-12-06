@@ -48,6 +48,13 @@ test('recipe sections share bounded gutters and nested instructions preserve pho
     });
     for (const width of [2560, 1920, 1280, 960, 761, 760, 640, 384]) {
       await page.setViewportSize({ width, height: 900 });
+      await expect
+        .poll(() =>
+          page.evaluate(
+            () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          ),
+        )
+        .toBeLessThanOrEqual(0);
       const bounds = await page.evaluate(() => {
         const content = document.querySelector('.private-content');
         const reading = document.querySelector('.recipe-reading-layout');
@@ -277,8 +284,10 @@ test('editor explains Main and gives empty Preparation a usable width with left-
     expect((await preparation.boundingBox())?.width).toBeGreaterThan(60);
     await page.screenshot({ path: testInfo.outputPath('preparation-desktop.png'), fullPage: true });
     await preparation.fill('finely chopped');
-    await preparation.press('Enter');
-    await preparation.press('Enter');
+    await page.getByRole('option', { name: 'Add "finely chopped"', exact: true }).click();
+    await expect(page.getByRole('cell', { name: 'Preparation, row 1', exact: true })).toHaveText(
+      'finely chopped',
+    );
     await page.getByRole('button', { name: 'Save recipe', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Editor repair recipe' })).toBeVisible();
     await page.goto(`${page.url()}/edit`);
@@ -290,7 +299,9 @@ test('editor explains Main and gives empty Preparation a usable width with left-
     expect(footerBox).not.toBeNull();
     expect(cancelBox).not.toBeNull();
     if (!footerBox || !cancelBox) {
-      throw new Error('Expected the recipe action footer and Cancel link to have measurable bounds.');
+      throw new Error(
+        'Expected the recipe action footer and Cancel link to have measurable bounds.',
+      );
     }
     expect(cancelBox.x).toBeCloseTo(footerBox.x, 0);
     const addReference = await page

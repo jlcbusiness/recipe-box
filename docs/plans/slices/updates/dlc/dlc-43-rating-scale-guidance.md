@@ -89,8 +89,10 @@ The stored signed score and its meaning remain unchanged.
   controls with 4px of vertical spacing, so they do not shift page content.
   Dismiss successful feedback after five seconds; keep pending feedback while
   saving and error feedback until the next action.
-  On mobile, keep the photo gallery just below the feedback text and leave the
-  feedback background transparent.
+  When Last Made appears below a stacked toolbar, place Rating feedback before
+  Last Made without overlap. On mobile, keep the photo gallery just below the
+  feedback text or Last Made when present; leave the feedback background
+  transparent.
 
 ## State and failure behavior
 

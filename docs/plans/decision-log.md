@@ -260,6 +260,10 @@ except while State is Will not try, and preserve the 48px mobile hit area.
 Reserve its space so the toolbar does not shift when the date first appears;
 render the Last Made text in italics and place Made status feedback below the
 toolbar with the same gap as the Last Made line above.
+The later stacked-heading layout places Last Made below the controls. When
+Rating feedback is present there, it appears before Last Made; on mobile the
+photo follows both. The user chose this ordering over moving Last Made above
+the toolbar or placing Rating feedback after it.
 Show the pot outlined with its count before the day's mark and filled with color
 after the first successful mark; disable it for the remainder of that local
 day, then automatically restore the outlined, enabled state at the next local
@@ -325,7 +329,7 @@ See [the publication Author slice](slices/updates/sub-slices/admin-updates-publi
 
 Every recipe has an editable Author value. An untouched recipe derives it from
 its publication Author or **Unknown author**; Recipe Tin always starts at
-**Unknown author**. Its **By <username>** checkbox is only an Author auto-fill
+**Unknown author**. Its **By &lt;username&gt;** checkbox is only an Author auto-fill
 convenience and is not persisted separately. Public pages show `By <author>`;
 when it matches the sharing username, omit the redundant account context.
 Otherwise retain `In <username>'s recipes`, including for **Unknown author**.
@@ -340,6 +344,15 @@ assigned alphabetized tag chips beneath recipe links. Keep them out of public
 views and unchanged on mobile, Details, and Grid. This exposes useful private
 organization without widening the public tag-data contract; see
 [the private List tags slice](slices/updates/sub-slices/admin-updates-private-list-tags.md).
+
+## Verification repair: Made search and tag column filters
+
+The tag-column membership migration replaced the Made/Last Made filter handler.
+The forward repair restores numeric and timezone-aware date comparisons before
+delegating other filters to the tag-aware handler. Want to try and When needed
+still compare as zero Made and empty Last Made without rewriting stored values;
+Will not try remains excluded from Made comparisons. The existing Made and
+When needed database acceptance tests cover this regression.
 
 ## November 2026 small adjustments
 
@@ -432,6 +445,14 @@ completion behavior remain unchanged. See the
 Use a warm amber fill (`#fff0c2`) and dark amber text (`#624600`) for Later.
 Red is reserved for destructive and error states; amber distinguishes work
 deferred for the future without implying urgency.
+
+## Admin Updates Effort 9: Find Grid page sizing
+
+Find Grid measures viewport capacity before its first result request and loads
+at least 10 recipes per batch, capped at 100. It appends further batches near
+the end of the scrolling list; resizing alone neither requests nor removes
+recipes. The remaining collection is not prefetched while idle. See the
+[Effort 9 implementation brief](slices/updates/effort-9-screen-worth-in-tile-mode.md).
 
 ## Recording New Decisions
 

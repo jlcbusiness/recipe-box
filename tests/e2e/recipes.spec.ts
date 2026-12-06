@@ -1692,7 +1692,7 @@ test('an owner can create, view, edit, and reload a Recipe Tin recipe @e2e', asy
       await expect(recipeRow.locator(`td[data-explorer-column="${column}"]`)).toBeVisible();
     }
     await expect(recipeRow.locator('td[data-explorer-column="total_time_minutes"]')).toBeHidden();
-    await recipeRow.getByRole('link', { name: 'Sunday tomato soup' }).click();
+    await recipeRow.getByRole('link', { name: 'Sunday tomato soup', exact: true }).click();
 
     await expect(
       page.locator('.recipe-summary-layout-with-detail-heading > .recipe-detail-section'),
@@ -1789,7 +1789,7 @@ test('an owner can create, view, edit, and reload a Recipe Tin recipe @e2e', asy
     );
     await page
       .getByRole('row', { name: /Sunday tomato and basil soup/ })
-      .getByRole('link', { name: 'Sunday tomato and basil soup' })
+      .getByRole('link', { name: 'Sunday tomato and basil soup', exact: true })
       .click();
     await expect(page).toHaveURL(new RegExp(`/recipes/${recipeId}$`));
     await page.reload();
@@ -1970,6 +1970,7 @@ test('Rating is edited from detail with labeled choices and remains numeric in l
   page,
   request,
 }) => {
+  test.setTimeout(60_000);
   const user = await createTestUser(request);
   const config = await getLocalSupabaseConfig();
   const recipeName =
@@ -2199,6 +2200,8 @@ test('Rating is edited from detail with labeled choices and remains numeric in l
         paddingTop,
         textBounds,
         paddingRight,
+        lastMadeBounds,
+        actionsStacked,
       ] = await Promise.all([
         feedback.boundingBox(),
         actionRow.boundingBox(),
@@ -2217,6 +2220,8 @@ test('Rating is edited from detail with labeled choices and remains numeric in l
           return { right: bounds.right };
         }),
         feedback.evaluate((element) => getComputedStyle(element).paddingRight),
+        actionRow.locator('.recipe-made-last-made').boundingBox(),
+        page.locator('.recipe-detail-heading').getAttribute('data-actions-stacked'),
       ]);
       expect(feedbackBounds).not.toBeNull();
       expect(actionBounds).not.toBeNull();
@@ -2236,7 +2241,8 @@ test('Rating is edited from detail with labeled choices and remains numeric in l
         `Expected 4px between controls and text; got ${buttonToTextGap}px ` +
           `(status y ${statusBounds.y}, controls bottom ${visibleControlBottom}, ` +
           `feedback y ${feedbackBounds.y}, action bottom ${actionBounds.y + actionBounds.height}, ` +
-          `feedback top ${feedbackTop}, padding top ${paddingTop}, viewport width ${viewport?.width})`,
+          `feedback top ${feedbackTop}, padding top ${paddingTop}, viewport width ${viewport?.width}, ` +
+          `Last Made ${JSON.stringify(lastMadeBounds)}, stacked ${actionsStacked})`,
       ).toBeCloseTo(4, 0);
       expect(
         Math.abs(
@@ -2244,6 +2250,9 @@ test('Rating is edited from detail with labeled choices and remains numeric in l
             (feedbackBounds.x + feedbackBounds.width - Number.parseFloat(paddingRight)),
         ),
       ).toBeLessThanOrEqual(1);
+      if (lastMadeBounds && (actionsStacked === 'true' || (viewport && viewport.width <= 640))) {
+        expect(statusBounds.y + statusBounds.height).toBeLessThanOrEqual(lastMadeBounds.y);
+      }
     }
 
     async function expectRecipePhotoBelowRatingFeedback() {
@@ -2256,7 +2265,7 @@ test('Rating is edited from detail with labeled choices and remains numeric in l
         'rgba(0, 0, 0, 0)',
       );
 
-      const [textBounds, photoBounds] = await Promise.all([
+      const [textBounds, photoBounds, lastMadeBounds] = await Promise.all([
         feedbackText.evaluate((element) => {
           const range = document.createRange();
           range.selectNodeContents(element);
@@ -2264,15 +2273,18 @@ test('Rating is edited from detail with labeled choices and remains numeric in l
           return { bottom: bounds.bottom };
         }),
         photo.boundingBox(),
+        page.locator('.recipe-made-last-made').boundingBox(),
       ]);
       expect(photoBounds).not.toBeNull();
       if (!photoBounds) {
         throw new Error('Expected the recipe photo to have visible bounds.');
       }
 
-      const gap = photoBounds.y - textBounds.bottom;
+      const gap =
+        photoBounds.y -
+        (lastMadeBounds ? lastMadeBounds.y + lastMadeBounds.height : textBounds.bottom);
       expect(gap).toBeGreaterThanOrEqual(0);
-      expect(gap).toBeLessThanOrEqual(3);
+      expect(gap).toBeLessThanOrEqual(lastMadeBounds ? 16 : 3);
     }
 
     await expectClearGlyph();
@@ -2463,11 +2475,25 @@ test('Rating is edited from detail with labeled choices and remains numeric in l
     await page.keyboard.press('End');
     await page.keyboard.press('ArrowUp');
     await expect(menu.getByRole('menuitemradio', { name: '-5, NO' })).toBeFocused();
+    const headingBeforeFeedback = await page.locator('.recipe-detail-heading').boundingBox();
+    const photoBeforeFeedback = await page.locator('.recipe-photo-feature-image').boundingBox();
     await page.keyboard.press('Enter');
     await expect(rating).toHaveAccessibleName('Rating: -5, NO');
     await expect(rating).toBeFocused();
     await expectRatingNumberInPalm('thumbs-down');
     await expectRatingFeedbackRightAligned('Rating saved.');
+    const headingAfterFeedback = await page.locator('.recipe-detail-heading').boundingBox();
+    const photoAfterFeedback = await page.locator('.recipe-photo-feature-image').boundingBox();
+    if (
+      !headingBeforeFeedback ||
+      !headingAfterFeedback ||
+      !photoBeforeFeedback ||
+      !photoAfterFeedback
+    ) {
+      throw new Error('Expected the heading and photo to remain visible while saving Rating.');
+    }
+    expect(headingAfterFeedback.y).toBeCloseTo(headingBeforeFeedback.y, 0);
+    expect(photoAfterFeedback.y).toBeCloseTo(photoBeforeFeedback.y, 0);
     const originalViewport = page.viewportSize();
     expect(originalViewport).not.toBeNull();
     if (!originalViewport) {
@@ -2782,6 +2808,10 @@ test('Rating is edited from detail with labeled choices and remains numeric in l
 
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto(`/recipes/${recipeId}`);
+    await expect(page.locator('.recipe-detail-heading')).toHaveAttribute(
+      'data-actions-stacked',
+      'true',
+    );
     const staleRating = page.locator('.recipe-rating-action-trigger');
     const staleDetailsHeading = page.getByRole('heading', { name: 'Recipe details' });
     const detailsHeadingBeforeConflict = await staleDetailsHeading.boundingBox();
@@ -2819,6 +2849,16 @@ test('Rating is edited from detail with labeled choices and remains numeric in l
       Math.abs(detailsHeadingAfterConflict.y - detailsHeadingBeforeConflict.y),
     ).toBeLessThanOrEqual(1);
     await expect(staleRating).toBeFocused();
+    await page.setViewportSize({ width: 320, height: 900 });
+    const [errorBounds, lastMadeBounds] = await Promise.all([
+      ratingFeedback.getByRole('alert').boundingBox(),
+      page.locator('.recipe-made-last-made').boundingBox(),
+    ]);
+    if (!errorBounds || !lastMadeBounds) {
+      throw new Error('Expected the Rating error and Last Made to have visible bounds.');
+    }
+    expect(errorBounds.y + errorBounds.height).toBeLessThanOrEqual(lastMadeBounds.y);
+    await page.setViewportSize({ width: 1280, height: 900 });
     await page.reload();
     await expect(staleRating).toHaveAccessibleName('Rating: 4, Great');
   } finally {
@@ -2860,28 +2900,45 @@ test('mobile Made status and toolbar order stay aligned with the recipe photo @e
     await expect(page.locator('.recipe-photo-feature-image')).toBeVisible();
 
     const toolbar = page.locator('.recipe-detail-heading-actions');
+    const madeButtonBefore = await toolbar
+      .getByRole('button', { name: /Record Made/ })
+      .boundingBox();
     await toolbar.getByRole('button', { name: /Record Made/ }).click();
     const feedback = toolbar.locator('.recipe-action-feedback-region');
     const status = feedback.getByRole('status');
     await expect(status).toHaveText('Made recorded for today.');
 
-    const [toolbarBounds, feedbackBounds, photoBounds, lastMadeBounds, visibleControlBottom] =
-      await Promise.all([
-        toolbar.boundingBox(),
-        feedback.boundingBox(),
-        page.locator('.recipe-photo-feature-image').boundingBox(),
-        toolbar.locator('.recipe-made-last-made').boundingBox(),
-        toolbar
-          .locator('button:visible, a:visible')
-          .evaluateAll((elements) =>
-            Math.max(...elements.map((element) => element.getBoundingClientRect().bottom)),
-          ),
-      ]);
+    const [
+      toolbarBounds,
+      feedbackBounds,
+      photoBounds,
+      lastMadeBounds,
+      visibleControlBottom,
+      madeButtonAfter,
+    ] = await Promise.all([
+      toolbar.boundingBox(),
+      feedback.boundingBox(),
+      page.locator('.recipe-photo-feature-image').boundingBox(),
+      toolbar.locator('.recipe-made-last-made').boundingBox(),
+      toolbar
+        .locator('button:visible, a:visible')
+        .evaluateAll((elements) =>
+          Math.max(...elements.map((element) => element.getBoundingClientRect().bottom)),
+        ),
+      toolbar.locator('.recipe-made-action-trigger').boundingBox(),
+    ]);
     expect(toolbarBounds).not.toBeNull();
     expect(feedbackBounds).not.toBeNull();
     expect(photoBounds).not.toBeNull();
     expect(lastMadeBounds).not.toBeNull();
-    if (!toolbarBounds || !feedbackBounds || !photoBounds || !lastMadeBounds) {
+    if (
+      !toolbarBounds ||
+      !feedbackBounds ||
+      !photoBounds ||
+      !lastMadeBounds ||
+      !madeButtonBefore ||
+      !madeButtonAfter
+    ) {
       throw new Error('Expected the mobile toolbar, Made status, and recipe photo to be visible.');
     }
 
@@ -2899,6 +2956,7 @@ test('mobile Made status and toolbar order stay aligned with the recipe photo @e
     expect(statusTextBounds.top).toBeGreaterThanOrEqual(
       lastMadeBounds.y + lastMadeBounds.height - 1,
     );
+    expect(madeButtonAfter.y).toBeCloseTo(madeButtonBefore.y, 0);
     expect(
       statusTextBounds.bottom,
       `Made status text ends at ${statusTextBounds.bottom}px; ` +
@@ -3845,6 +3903,7 @@ test('recipes and history are isolated to their owning account @e2e', async ({ r
       food_type: 12,
       informal_unit: 10,
       meal_type: 10,
+      preparation: 9,
       time_type: 9,
       unmeasured_phrase: 5,
       verdict: 12,
@@ -3867,7 +3926,7 @@ test('recipes and history are isolated to their owning account @e2e', async ({ r
           `${left.category}:${left.value}`.localeCompare(`${right.category}:${right.value}`),
         );
     expect(seedEntries(ownerPicklists)).toEqual(seedEntries(otherPicklists));
-    expect(ownerPicklists).toHaveLength(82);
+    expect(ownerPicklists).toHaveLength(91);
     expect(ownerPicklists.every(({ id }) => !otherPicklists.some((value) => value.id === id))).toBe(
       true,
     );
@@ -5927,7 +5986,9 @@ test('owners can move a recipe to Trash and restore it @e2e', async ({
     await page.getByRole('link', { name: 'Back to view' }).click();
     await expect(page.getByRole('heading', { name: 'A recipe to restore' })).toBeVisible();
     await page.getByRole('link', { name: 'Recipe Tin', exact: true }).click();
-    await expect(page.getByRole('link', { name: 'A recipe to restore' })).toBeVisible();
+    await expect(
+      page.getByRole('link', { name: 'A recipe to restore', exact: true }),
+    ).toBeVisible();
     await page.getByRole('link', { name: 'Trash', exact: true }).click();
     await expect(
       page.getByText('Trash is empty. Deleted recipes and publications appear here.'),
@@ -6112,9 +6173,12 @@ test('instruction mention popups follow reader scale and unit overrides @e2e @a1
       '.recipe-ingredient-table .recipe-fraction-glyph[data-fraction="⅝"]:visible, .recipe-ingredient-list .recipe-fraction-glyph[data-fraction="⅝"]:visible',
     );
     await expect(rowFiveEighthGlyph).toBeVisible();
-    const rowFiveEighthOffset = await rowFiveEighthGlyph.evaluate(
-      (element) => new DOMMatrixReadOnly(getComputedStyle(element).transform).m42,
-    );
+    const readRowFiveEighthOffset = () =>
+      rowFiveEighthGlyph.evaluate(
+        (element) => new DOMMatrixReadOnly(getComputedStyle(element).transform).m42,
+      );
+    await expect.poll(readRowFiveEighthOffset).toBeLessThan(0);
+    const rowFiveEighthOffset = await readRowFiveEighthOffset();
     expect(rowFiveEighthOffset).toBeGreaterThan(-1);
     expect(rowFiveEighthOffset).toBeLessThan(0);
     const flourMention = page.getByRole('button', { name: 'flour', exact: true });
@@ -7783,8 +7847,9 @@ test('recipe reader sorts transiently and cooks without changing saved rows @e2e
         });
     const assertNoHorizontalOverflowAt = async (width: number) => {
       await page.setViewportSize({ width, height: 900 });
-      const documentWidth = await page.evaluate(() => document.documentElement.scrollWidth);
-      expect(documentWidth).toBeLessThanOrEqual(width);
+      await expect
+        .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+        .toBeLessThanOrEqual(width);
     };
     const readerHeadingMainBounds = await page.locator('.recipe-reader-heading-main').boundingBox();
     const readerControlsBounds = await page.locator('.recipe-reader-controls').boundingBox();

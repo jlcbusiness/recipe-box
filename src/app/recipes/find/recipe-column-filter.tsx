@@ -250,10 +250,9 @@ export function RecipeColumnFilter({
 
   useEffect(() => {
     if (!headerTrigger) return;
-    const sortLink =
-      containerRef.current?.parentElement?.querySelector<HTMLAnchorElement>(
-        '.recipe-list-sort-header',
-      );
+    const sortLink = containerRef.current?.parentElement?.querySelector<HTMLAnchorElement>(
+      '.recipe-list-sort-header',
+    );
     if (!sortLink) return;
 
     let activePointer: {

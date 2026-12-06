@@ -1485,6 +1485,22 @@
   padding-top: 16px;
 }
 
+.find-recipes-grid-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.find-recipes-grid-loading p:empty {
+  display: none;
+}
+
+.find-recipes-grid-loading button {
+  min-height: 48px;
+  margin-top: 16px;
+}
+
 .private-content .find-recipes-pagination a:link {
   color: var(--leaf);
   font-weight: 700;

@@ -628,15 +628,19 @@ test('publication metadata edits preserve type, support all source fields, and d
     await expect(page.getByRole('button', { name: 'Delete' })).toHaveCount(0);
     const addRecipeBounds = await addRecipeLink.boundingBox();
     const editButtonBounds = await editButton.boundingBox();
+    const transferBounds = await page
+      .getByRole('button', { name: 'Publication transfer options' })
+      .boundingBox();
     const detailActionsBounds = await page.locator('.publication-detail-actions').boundingBox();
-    if (!addRecipeBounds || !editButtonBounds || !detailActionsBounds) {
+    if (!addRecipeBounds || !editButtonBounds || !transferBounds || !detailActionsBounds) {
       throw new Error('Publication actions must be measurable.');
     }
     expect(addRecipeBounds.width).toBeLessThan(160);
     expect(addRecipeBounds.y).toBeCloseTo(editButtonBounds.y, 0);
-    expect(editButtonBounds.x).toBeCloseTo(detailActionsBounds.x, 0);
+    expect(transferBounds.x).toBeCloseTo(detailActionsBounds.x, 0);
+    expect(editButtonBounds.x).toBeGreaterThanOrEqual(transferBounds.x + transferBounds.width);
     expect(addRecipeBounds.x).toBeGreaterThan(editButtonBounds.x + editButtonBounds.width);
-    expect(addRecipeBounds.x + addRecipeBounds.width).toBeLessThan(
+    expect(addRecipeBounds.x + addRecipeBounds.width).toBeLessThanOrEqual(
       detailActionsBounds.x + detailActionsBounds.width,
     );
     await editButton.click();
@@ -1777,7 +1781,9 @@ test('an owner can create a publication, assign a recipe, and return it to the R
     await expect(attribution).not.toContainText('The Home Cook');
     await recipeLink.click();
     await expect(page.getByRole('heading', { name: 'The Home Cook' })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Roasted tomato soup' })).toBeVisible();
+    await expect(
+      page.getByRole('link', { name: 'Roasted tomato soup', exact: true }),
+    ).toBeVisible();
     await expect(page.locator('.explorer-list-preferences')).toHaveAttribute(
       'data-visible-columns',
       'name state visibility score starred hearted',
@@ -1834,7 +1840,7 @@ test('an owner can create a publication, assign a recipe, and return it to the R
     }
     await urlColumn.check();
     if (test.info().project.name === 'chromium') {
-      await page.setViewportSize({ width: 768, height: 900 });
+      await page.setViewportSize({ width: 721, height: 900 });
       const publicationTable = page.locator('.publication-recipe-list');
       const publicationScroll = page.locator('.publication-recipe-scroll');
       await expect(publicationTable).toHaveCSS('display', 'grid');
@@ -1855,10 +1861,28 @@ test('an owner can create a publication, assign a recipe, and return it to the R
         'background-color',
         'rgba(0, 0, 0, 0)',
       );
-      await expect(publicationTable.locator('tbody tr:first-child td:first-child a')).toHaveCSS(
-        'font-weight',
-        '400',
+      await expect(
+        publicationTable.locator('tbody tr:first-child .publication-recipe-title-link'),
+      ).toHaveCSS('font-weight', '400');
+      const nameResize = publicationNameHeader.locator('[data-explorer-resize-column="name"]');
+      const resizeBounds = await nameResize.boundingBox();
+      if (!resizeBounds) throw new Error('Expected the Name resize handle to be measurable.');
+      await page.mouse.move(
+        resizeBounds.x + resizeBounds.width / 2,
+        resizeBounds.y + resizeBounds.height / 2,
       );
+      await page.mouse.down();
+      await page.mouse.move(
+        resizeBounds.x + resizeBounds.width / 2 + 300,
+        resizeBounds.y + resizeBounds.height / 2,
+        { steps: 6 },
+      );
+      await page.mouse.up();
+      await expect
+        .poll(() =>
+          publicationScroll.evaluate((element) => element.scrollWidth > element.clientWidth),
+        )
+        .toBe(true);
       const publicationScrollMetrics = await publicationScroll.evaluate((element) => {
         const table = element.querySelector('table');
         return {
@@ -1911,7 +1935,7 @@ test('an owner can create a publication, assign a recipe, and return it to the R
       await expect(mobilePublicationRow.locator('[data-label]:visible')).toHaveCount(5);
       await expect(mobilePublicationRow.locator('[data-label="Rating"]')).toBeVisible();
       await expect(mobilePublicationRow.locator('[data-label="Publication"]')).toHaveCount(0);
-      await expect(mobilePublicationRow.locator('[data-explorer-column="name"] a')).toHaveCSS(
+      await expect(mobilePublicationRow.locator('.publication-recipe-title-link')).toHaveCSS(
         'font-weight',
         '400',
       );
@@ -1984,7 +2008,9 @@ test('an owner can create a publication, assign a recipe, and return it to the R
     await page.getByRole('link', { name: 'Library', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Library' })).toBeVisible();
     await page.getByRole('link', { name: 'Recipe Tin', exact: true }).click();
-    await expect(page.getByRole('link', { name: 'Roasted tomato soup' })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Roasted tomato soup', exact: true })).toHaveCount(
+      0,
+    );
     await page.goto(recipeUrl.replace('/publications/', '/recipes/'));
     await page.getByRole('link', { name: 'Edit' }).click();
     const editPublicationPicker = page.getByRole('combobox', { name: 'Publication' });
@@ -1995,7 +2021,9 @@ test('an owner can create a publication, assign a recipe, and return it to the R
     await expect(page.getByRole('heading', { name: 'Roasted tomato soup' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'The Home Cook' })).toHaveCount(0);
     await page.getByRole('link', { name: 'Recipe Tin' }).click();
-    await expect(page.getByRole('link', { name: 'Roasted tomato soup' })).toBeVisible();
+    await expect(
+      page.getByRole('link', { name: 'Roasted tomato soup', exact: true }),
+    ).toBeVisible();
   } finally {
     await deleteTestUser(request, user);
   }
@@ -2272,16 +2300,15 @@ test('publication records and creation history stay private to their owner @e2e'
     })
       .jpeg()
       .toBuffer();
-    const coverPicker = page.locator(
-      'input[type="file"][aria-label="Add publication cover image"]',
-    );
-    await expect(coverPicker).toHaveCount(1);
-    await coverPicker.setInputFiles({
+    await page.getByRole('button', { name: 'Manage publication cover' }).click();
+    const coverPane = page.getByRole('dialog', { name: 'Manage publication cover' });
+    await coverPane.getByLabel('Choose cover image').setInputFiles({
       name: 'private-cookbook.jpg',
       mimeType: 'image/jpeg',
       buffer: coverBuffer,
     });
-    await expect(page.getByRole('button', { name: 'Remove selected cover image' })).toBeVisible();
+    await expect(coverPane.getByRole('button', { name: 'Remove cover image' })).toBeVisible();
+    await coverPane.getByRole('button', { name: 'Done', exact: true }).click();
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Private Cookbook' })).toBeVisible();
     const coverImage = page.locator('.publication-detail-heading .publication-cover-image-content');

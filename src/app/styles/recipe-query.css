@@ -18,8 +18,8 @@
   }
 
   .recipe-summary-layout-with-photos.recipe-summary-layout-with-detail-heading:has(
-    .recipe-rating-action-form
-  )
+      .recipe-rating-action-form
+    )
     > .recipe-photo-gallery {
     margin-top: 0;
   }
@@ -1653,7 +1653,7 @@
     .explorer-list-preferences-content
     th[data-explorer-column="hearted"]
     .recipe-list-sort-header {
-    transform: translateX(3px);
+    transform: translateX(-1px);
   }
 
   .private-content .recipe-list.publication-recipe-list tr,

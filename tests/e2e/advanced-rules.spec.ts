@@ -766,6 +766,7 @@ test('mobile Hand mirrors Search and Query attached controls @e2e', async ({
           await expect(page.locator('.private-shell')).toHaveAttribute('data-hand', hand);
           const controls = page.locator('.explorer-list-preferences-toolbar');
           await expect(controls).toBeVisible();
+          await expect(controls).toHaveAttribute('data-find-hand', hand);
           const buttons = controls.locator(
             '.recipe-explorer-view-controls button, .recipe-explorer-view-controls a, .explorer-list-preferences-trigger',
           );

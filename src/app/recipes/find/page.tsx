@@ -9,20 +9,17 @@ import {
   serializeExplorerState,
 } from '../../../lib/explorer-state';
 import { getExplorerState, getRecipeColumnSettings } from '../../../lib/explorer-state-data';
-import { getPrimaryRecipePhotos } from '../../../lib/media/data';
 import { decodeAdvancedRules, QueryLogicError } from '../../../lib/query-logic';
 import {
   getIngredients,
   getPublications,
   getRecipeExplorerColumnValues,
-  getRecipeExplorerGridOpinionValues,
   getRecipeMarkerStates,
   getRecipePicklists,
   getRecipeTagChipsByRecipe,
   getTags,
   recipeStateLabels,
 } from '../../../lib/recipes/data';
-import type { OpinionColorKey } from '../../../lib/recipes/opinion-colors';
 import { getOpinionColor } from '../../../lib/recipes/opinion-colors';
 import {
   getRecipeSearchColumnFacetValues,
@@ -52,19 +49,17 @@ import { RecipeListScroll } from '../../recipe-list-scroll';
 import { TagChips } from '../../tags/tag-controls';
 import { RecipeMarkerFilters } from '../recipe-marker-filters';
 import {
-  RecipeGridMarkerIndicators,
   RecipeMarkerColumnHeader,
   RecipeMarkerIndicators,
   RecipeMarkerStamp,
 } from '../recipe-marker-icons';
-import { AlternatingRecipeGrid } from './alternating-recipe-grid';
+import { FindGridResults } from './find-grid-results';
 import {
   MobileRecipeColumnFilters,
   RecipeColumnFilter,
   type RecipeColumnFilterKey,
 } from './recipe-column-filter';
 import { RecipeFilterBuilder } from './recipe-filter-builder';
-import { RecipeGridPhoto } from './recipe-grid-photo';
 import {
   RecipeMainIngredientsToggle,
   RecipeSearchInput,
@@ -287,7 +282,6 @@ export default async function FindRecipesPage({ searchParams }: FindRecipesPageP
   let results: Awaited<ReturnType<typeof searchRecipes>> = [];
   let matchingCount = 0;
   let pageCount = 1;
-  let recipePhotos: Awaited<ReturnType<typeof getPrimaryRecipePhotos>> = new Map();
   let nameFacets: Awaited<ReturnType<typeof getRecipeSearchFacetValues>> = [];
   let publicationFacets: Awaited<ReturnType<typeof getRecipeSearchFacetValues>> = [];
   let stateFacets: Awaited<ReturnType<typeof getRecipeSearchFacetValues>> = [];
@@ -300,41 +294,41 @@ export default async function FindRecipesPage({ searchParams }: FindRecipesPageP
   let citationFacets: Awaited<ReturnType<typeof getRecipeSearchFacetValues>> = [];
   let mobileColumnFacets: Partial<Record<RecipeSearchColumnKey, RecipeSearchFacetOption[]>> = {};
   let recipeColumnValues = new Map<string, Record<string, string | null>>();
-  let recipeGridOpinionValues: Awaited<ReturnType<typeof getRecipeExplorerGridOpinionValues>> =
-    new Map();
   let recipeMarkerStates: Awaited<ReturnType<typeof getRecipeMarkerStates>> = new Map();
   let recipeTagChips: Awaited<ReturnType<typeof getRecipeTagChipsByRecipe>> = new Map();
   let searchError: string | null = null;
 
   try {
     if (advancedInputError) throw new QueryLogicError(advancedInputError);
-    results = await searchRecipes(supabase, query, {
-      ...searchOptions,
-    });
-    let resultCount = results[0]?.total_count;
-
-    if (resultCount === undefined && page > 1) {
-      const firstPage = await searchRecipes(supabase, query, {
-        ...searchOptions,
-        limit: 1,
-        offset: 0,
-      });
-      resultCount = firstPage[0]?.total_count;
-    }
-
-    matchingCount =
-      resultCount ?? (query.trim() || combinedFilters.length > 0 ? 0 : (activeRecipes.count ?? 0));
-    pageCount = Math.max(1, Math.ceil(matchingCount / pageSize));
-    if (page > pageCount) {
-      page = pageCount;
+    if (view !== 'grid') {
       results = await searchRecipes(supabase, query, {
         ...searchOptions,
-        offset: (page - 1) * pageSize,
       });
+      let resultCount = results[0]?.total_count;
+
+      if (resultCount === undefined && page > 1) {
+        const firstPage = await searchRecipes(supabase, query, {
+          ...searchOptions,
+          limit: 1,
+          offset: 0,
+        });
+        resultCount = firstPage[0]?.total_count;
+      }
+
+      matchingCount =
+        resultCount ??
+        (query.trim() || combinedFilters.length > 0 ? 0 : (activeRecipes.count ?? 0));
+      pageCount = Math.max(1, Math.ceil(matchingCount / pageSize));
+      if (page > pageCount) {
+        page = pageCount;
+        results = await searchRecipes(supabase, query, {
+          ...searchOptions,
+          offset: (page - 1) * pageSize,
+        });
+      }
     }
 
     [
-      recipePhotos,
       nameFacets,
       publicationFacets,
       stateFacets,
@@ -347,16 +341,9 @@ export default async function FindRecipesPage({ searchParams }: FindRecipesPageP
       citationFacets,
       mobileColumnFacets,
       recipeColumnValues,
-      recipeGridOpinionValues,
       recipeMarkerStates,
       recipeTagChips,
     ] = await Promise.all([
-      view === 'grid'
-        ? getPrimaryRecipePhotos(
-            supabase,
-            results.map(({ recipe_id }) => recipe_id),
-          )
-        : Promise.resolve(new Map()),
       getRecipeSearchFacetValues(
         supabase,
         query,
@@ -448,21 +435,6 @@ export default async function FindRecipesPage({ searchParams }: FindRecipesPageP
             true,
           )
         : Promise.resolve(new Map<string, Record<string, string | null>>()),
-      view === 'grid'
-        ? getRecipeExplorerGridOpinionValues(
-            supabase,
-            results.map(({ recipe_id }) => recipe_id),
-          )
-        : Promise.resolve(
-            new Map<
-              string,
-              {
-                category: 'enthusiasm' | 'verdict';
-                display_value: string;
-                opinion_color_key: OpinionColorKey | null;
-              }
-            >(),
-          ),
       view !== 'details'
         ? getRecipeMarkerStates(
             supabase,
@@ -729,9 +701,11 @@ export default async function FindRecipesPage({ searchParams }: FindRecipesPageP
             ) : null
           }
         >
-          <p className="find-recipes-count" role={searchError ? 'alert' : 'status'}>
-            {searchError ?? countLabel}
-          </p>
+          {view !== 'grid' && (
+            <p className="find-recipes-count" role={searchError ? 'alert' : 'status'}>
+              {searchError ?? countLabel}
+            </p>
+          )}
 
           {view === 'details' && (
             <nav aria-label="Filter recipe columns" className="find-recipes-mobile-filters">
@@ -765,7 +739,16 @@ export default async function FindRecipesPage({ searchParams }: FindRecipesPageP
             </nav>
           )}
 
-          {searchError ? null : matchingCount === 0 ? (
+          {view === 'grid' ? (
+            <FindGridResults
+              direction={sortDirection}
+              filters={searchFilters}
+              hasCriteria={hasCriteria}
+              initialError={searchError}
+              query={query}
+              sort={sortKey}
+            />
+          ) : searchError ? null : matchingCount === 0 ? (
             <p className="recipe-empty-state">
               {hasCriteria
                 ? 'No recipes match these search criteria.'
@@ -986,7 +969,7 @@ export default async function FindRecipesPage({ searchParams }: FindRecipesPageP
                 </tbody>
               </table>
             </RecipeListScroll>
-          ) : view === 'list' ? (
+          ) : (
             <ul className="recipe-explorer-simple-list">
               {results.map((recipe) => {
                 const markerState = recipeMarkerStates.get(recipe.recipe_id);
@@ -1022,73 +1005,9 @@ export default async function FindRecipesPage({ searchParams }: FindRecipesPageP
                 );
               })}
             </ul>
-          ) : (
-            <AlternatingRecipeGrid className="find-recipes-grid-find">
-              {results.map((recipe) => {
-                const markerState = recipeMarkerStates.get(recipe.recipe_id);
-                const opinion = recipeGridOpinionValues.get(recipe.recipe_id);
-                const photo = recipePhotos.get(recipe.recipe_id);
-                return (
-                  <li key={recipe.recipe_id}>
-                    <Link href={`/recipes/${recipe.recipe_id}`}>
-                      <RecipeGridMarkerIndicators
-                        starred={markerState?.is_starred ?? false}
-                        hearted={markerState?.is_hearted ?? false}
-                        score={markerState?.score}
-                      />
-                      {photo && (
-                        <RecipeGridPhoto
-                          isWillNotTry={recipe.state === 'will_not_try'}
-                          photo={photo}
-                          recipeName={recipe.recipe_name}
-                        />
-                      )}
-                      <strong>{recipe.recipe_name}</strong>
-                      <span className="find-recipes-grid-metadata find-recipes-grid-find-metadata">
-                        <span className="find-recipes-grid-find-publication">
-                          <em>{recipe.publication_name ?? 'Recipe Tin'}</em>
-                        </span>
-                        <span className="find-recipes-grid-find-row">
-                          <span className="find-recipes-grid-context find-recipes-grid-find-context">
-                            <span className="find-recipes-grid-state" data-state={recipe.state}>
-                              {recipe.state === 'want_to_try'
-                                ? 'Try'
-                                : recipeStateLabels[recipe.state]}
-                            </span>
-                            {opinion && (
-                              <>
-                                <span aria-hidden="true"> ~ </span>
-                                <span
-                                  className="find-recipes-grid-opinion"
-                                  style={{
-                                    color: getOpinionColor(opinion.opinion_color_key),
-                                  }}
-                                >
-                                  <span className="visually-hidden">
-                                    {opinion.category === 'enthusiasm'
-                                      ? 'Enthusiasm: '
-                                      : 'Verdict: '}
-                                  </span>
-                                  {opinion.display_value}
-                                </span>
-                              </>
-                            )}
-                          </span>
-                          {recipe.total_time_minutes !== null && recipe.total_time_minutes > 0 && (
-                            <span className="find-recipes-grid-find-time">
-                              {recipe.total_time_minutes} min
-                            </span>
-                          )}
-                        </span>
-                      </span>
-                    </Link>
-                  </li>
-                );
-              })}
-            </AlternatingRecipeGrid>
           )}
 
-          {pageCount > 1 && (
+          {view !== 'grid' && pageCount > 1 && (
             <RecipeSearchPagination
               columnSelections={columnSelections}
               direction={sortDirection}

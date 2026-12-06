@@ -272,6 +272,24 @@
     margin: 4px 0 0;
   }
 
+  .recipe-summary-layout-with-detail-heading
+    > .recipe-page-heading.recipe-detail-heading[data-actions-stacked="true"]
+    .recipe-detail-heading-actions:has(.recipe-rating-action-form)
+    .recipe-made-last-made {
+    margin-top: 40px;
+  }
+
+  .recipe-summary-layout-with-detail-heading
+    > .recipe-page-heading.recipe-detail-heading[data-actions-stacked="true"]
+    .recipe-detail-heading-actions:has(.recipe-made-last-made)
+    .recipe-action-feedback-region:has(
+      > .recipe-action-feedback-entry:only-child > p[id$="-rating"]
+    ) {
+    grid-column: auto;
+    grid-row: 2;
+    top: -8px;
+  }
+
   .recipe-summary-layout-with-photos.recipe-summary-layout-with-detail-heading
     > .recipe-page-heading.recipe-detail-heading[data-actions-stacked="false"]
     > .recipe-detail-heading-actions

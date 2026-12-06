@@ -1,0 +1,22 @@
+# Purpose: Load a viewport-sized page of recipes in Find Grid
+
+- [x] Fetch the current Admin Updates entry and confirm it is the requested feature.
+- [x] Review the applicable product contract, implementation, and test coverage.
+- [x] Write the implementation brief and obtain approval for measured-first loading.
+- [x] Revise the approved brief to apply a 10-recipe minimum and avoid background prefetching.
+- [x] Read the installed Next.js guidance for client/server data loading.
+- [x] Add focused tests for tile-fit arithmetic, resize settling, and result loading.
+- [x] Implement viewport-sized Find Grid result loading without resize-triggered unloading.
+- [x] Run focused tests and relevant type, lint, build, and browser checks; record remaining failures and warnings.
+- [x] Reconcile directly affected documentation and versioning.
+- [x] Confirm the revised continuous-scroll proposal with the user.
+- [x] Write focused tests and replace Find Grid pagination with incremental loading.
+- [x] Verify desktop/mobile behavior, accessibility, error recovery, and focused regressions.
+- [x] Reconcile the brief, product documentation, version, and save point.
+- [ ] Review effort documentation and tests for missing or stale coverage.
+- [ ] Run the full requested test suites and investigate and fix failures, including unrelated failures.
+- [ ] Resolve the existing repository-wide Markdown lint errors.
+- [ ] Run source lint, typecheck, and an isolated production build after final changes.
+- [x] Restore and verify the local synthetic fixture after browser testing.
+- [x] Resolve the conflicting stacked-toolbar, Rating feedback, and mobile photo placement requirements.
+- [ ] Record verified results and any remaining limitations.

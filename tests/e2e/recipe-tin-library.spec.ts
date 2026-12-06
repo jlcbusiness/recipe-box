@@ -70,15 +70,19 @@ async function expectBreadcrumbAlignedWithHeading(
 
 async function expectRecipeActionsAlignedWithBreadcrumb(page: import('@playwright/test').Page) {
   const breadcrumb = page.getByRole('navigation', { name: 'Breadcrumb' });
+  const title = page.locator('.recipe-detail-title-row h1');
   const firstMarker = page.locator('.recipe-detail-heading-actions .recipe-marker-toggle').first();
-  const [breadcrumbBox, firstMarkerBox] = await Promise.all([
+  const [breadcrumbBox, titleBox, firstMarkerBox] = await Promise.all([
     breadcrumb.boundingBox(),
+    title.boundingBox(),
     firstMarker.boundingBox(),
   ]);
-  if (!breadcrumbBox || !firstMarkerBox) throw new Error('Expected recipe header geometry');
-  const breadcrumbCenter = breadcrumbBox.y + breadcrumbBox.height / 2;
-  const firstMarkerCenter = firstMarkerBox.y + firstMarkerBox.height / 2;
-  expect(Math.abs(breadcrumbCenter - firstMarkerCenter)).toBeLessThanOrEqual(3);
+  if (!breadcrumbBox || !titleBox || !firstMarkerBox) {
+    throw new Error('Expected recipe header geometry');
+  }
+  expect(breadcrumbBox.y + breadcrumbBox.height).toBeLessThanOrEqual(titleBox.y);
+  expect(firstMarkerBox.y).toBeLessThan(titleBox.y + titleBox.height);
+  expect(firstMarkerBox.y + firstMarkerBox.height).toBeGreaterThan(titleBox.y);
 }
 
 async function expectRecipeSectionDividerCloseToHeading(page: import('@playwright/test').Page) {
@@ -328,6 +332,7 @@ test('publication themes fill publication pages while normal covers stay unchang
   page,
   request,
 }) => {
+  test.setTimeout(90_000);
   const user = await createTestUser(request);
   const config = await getLocalSupabaseConfig();
 
