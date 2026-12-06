@@ -21,7 +21,7 @@ back here.
 | [Foundations and Delivery](./comprehensive-reference/00-foundations-and-delivery.md) — §§ 1, 14, 15, 16 | Product purpose and principles, technology and hosting architecture, deferred scope, and test-first delivery. |
 | [Recipe Card and Metadata](./comprehensive-reference/01-recipe-card-and-metadata.md) — § 2 | Recipe identity, metadata fields, times, photos, entry presentation, and nutrition. |
 | [Ingredients and Presentation](./comprehensive-reference/02-ingredients-and-presentation.md) — §§ 3, 4 | Ingredient rows, measurements, density, scaling, sets, portions, equivalents, reader modes, sorting, and reordering. |
-| [Instructions and Links](./comprehensive-reference/03-instructions-and-links.md) — § 5 | Instruction authoring, mentions, recipe pairings, and recipe references. |
+| [Instructions and Links](./comprehensive-reference/03-instructions-and-links.md) — § 5 | Instruction authoring, mentions, recipe pairings, recipe ingredients, and recipe references. |
 | [Publications and Search](./comprehensive-reference/04-publications-and-search.md) — §§ 6, 7 | Publications, the Recipe Tin, deletion and restore, recipe and publication search, and the source Library explorer. |
 | [Settings and Taxonomies](./comprehensive-reference/05-settings-and-taxonomies.md) — § 8 | Picklists, ingredient catalog, tags, trusted densities, nutrition equivalents, preferences, Settings tabs, and account-menu destinations. |
 | [Sharing and Accounts](./comprehensive-reference/06-sharing-and-accounts.md) — §§ 9, 10 | Privacy, URLs, public recipes, image delivery, abuse protection, authentication, invitations, roles, and administrator-managed updates. |
@@ -74,12 +74,14 @@ Ingredient rows, measurements, density, scaling, sets, portions, equivalents, re
 
 ### [Instructions and Links](./comprehensive-reference/03-instructions-and-links.md)
 
-Instruction authoring, mentions, recipe pairings, and recipe references.
+Instruction authoring, mentions, recipe pairings, recipe ingredients, and
+recipe references.
 
 - [5. Instructions, Autocomplete, and Recipe Linking](./comprehensive-reference/03-instructions-and-links.md#5-instructions-autocomplete-and-recipe-linking)
   - [5.1 Instructions Editor and `#` Mentions](./comprehensive-reference/03-instructions-and-links.md#51-instructions-editor-and-mentions)
   - [5.2 Recipe-to-Recipe Links ("Pairs With")](./comprehensive-reference/03-instructions-and-links.md#52-recipe-to-recipe-links-pairs-with)
-  - [5.3 References Section](./comprehensive-reference/03-instructions-and-links.md#53-references-section)
+  - [5.3 Recipe Links as Ingredients](./comprehensive-reference/03-instructions-and-links.md#53-recipe-links-as-ingredients)
+  - [5.4 References Section](./comprehensive-reference/03-instructions-and-links.md#54-references-section)
 
 ### [Publications and Search](./comprehensive-reference/04-publications-and-search.md)
 

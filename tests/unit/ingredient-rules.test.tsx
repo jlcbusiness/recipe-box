@@ -8,6 +8,7 @@ import {
   getPortionDisplayAmounts,
   getPortionMeasurementType,
   getPortionRatio,
+  isEmptyIngredientRow,
   moveIngredientRow,
   moveIngredientRowTo,
   normalizeLegacyDividedPreparation,
@@ -185,6 +186,44 @@ describe('ingredient row rules', () => {
       validateIngredientRowUniqueness([
         { ingredientSetId: 'main', ingredientId: null, ingredientName: 'Carrot', detail: '' },
         { ingredientSetId: 'main', ingredientId: null, ingredientName: ' carrot ', detail: ' ' },
+      ]),
+    ).not.toBeNull();
+  });
+
+  it('preserves direct recipe identity when serializing and checking row uniqueness', () => {
+    const linkedRow = Object.assign({}, rows[2], {
+      ingredientName: 'Linked target recipe',
+      linkedRecipeId: 'target-recipe-id',
+      linkedRecipeName: 'Linked target recipe',
+    });
+
+    expect(isEmptyIngredientRow(linkedRow)).toBe(false);
+    expect(serializeIngredientRows([linkedRow])).toMatchObject([
+      {
+        ingredient_id: null,
+        ingredient_name: null,
+        linked_recipe_id: 'target-recipe-id',
+        linked_recipe_name: 'Linked target recipe',
+        preparation: '',
+      },
+    ]);
+
+    expect(
+      validateIngredientRowUniqueness([
+        {
+          ingredientSetId: 'set-main',
+          ingredientId: null,
+          ingredientName: 'Linked target recipe',
+          linkedRecipeId: 'target-recipe-id',
+          detail: 'small batch',
+        },
+        {
+          ingredientSetId: 'set-main',
+          ingredientId: null,
+          ingredientName: 'Renamed linked recipe',
+          linkedRecipeId: 'target-recipe-id',
+          detail: 'small batch',
+        },
       ]),
     ).not.toBeNull();
   });
@@ -606,6 +645,8 @@ describe('ingredient row rules', () => {
         ingredient_set_id: 'set-main',
         ingredient_id: 'ingredient-onion',
         ingredient_name: null,
+        linked_recipe_id: null,
+        linked_recipe_name: null,
         is_main: true,
         detail: 'yellow',
         alternate_note: '',
@@ -622,6 +663,8 @@ describe('ingredient row rules', () => {
         ingredient_set_id: 'set-main',
         ingredient_id: null,
         ingredient_name: 'Sea salt',
+        linked_recipe_id: null,
+        linked_recipe_name: null,
         is_main: false,
         detail: '',
         alternate_note: '',
@@ -662,6 +705,8 @@ describe('ingredient row rules', () => {
         ingredient_set_id: 'set-main',
         ingredient_id: 'ingredient-onion',
         ingredient_name: null,
+        linked_recipe_id: null,
+        linked_recipe_name: null,
         is_main: true,
         detail: 'yellow',
         alternate_note: '',
@@ -746,6 +791,8 @@ describe('ingredient row rules', () => {
         ingredient_set_id: 'set-main',
         ingredient_id: 'ingredient-onion',
         ingredient_name: null,
+        linked_recipe_id: null,
+        linked_recipe_name: null,
         is_main: true,
         detail: 'yellow',
         alternate_note: '',

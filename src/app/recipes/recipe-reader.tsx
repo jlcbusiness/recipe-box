@@ -15,6 +15,7 @@ import {
   Table2,
   X,
 } from 'lucide-react';
+import Link from 'next/link';
 import {
   createContext,
   type Dispatch,
@@ -91,6 +92,14 @@ type ScreenWakeLockSentinel = {
 type NavigatorWithWakeLock = Navigator & {
   wakeLock?: { request: (type: 'screen') => Promise<ScreenWakeLockSentinel> };
 };
+
+function renderRecipeIngredientName(ingredient: RecipeIngredient, name: string): ReactNode {
+  return ingredient.linked_recipe_id && ingredient.linked_recipe_is_active ? (
+    <Link href={`/recipes/${ingredient.linked_recipe_id}`}>{name}</Link>
+  ) : (
+    name
+  );
+}
 
 function getReaderViewportBounds() {
   const viewport = window.visualViewport;
@@ -1502,7 +1511,9 @@ export function RecipeReader({
               </td>
             )}
             <th className="recipe-ingredient-column-ingredient" scope="row">
-              <span className="recipe-reader-table-name">{parts.name}</span>
+              <span className="recipe-reader-table-name">
+                {renderRecipeIngredientName(ingredient, parts.name)}
+              </span>
               {parts.specifics && (
                 <span className="recipe-reader-specifics">
                   {parts.specifics.toLocaleLowerCase()}
@@ -1602,7 +1613,8 @@ export function RecipeReader({
               {parts.measurements.length > 0 && (
                 <>{renderPortions(ingredient, displayIngredient, defaultIngredient)} </>
               )}
-              {[parts.specifics, parts.name].filter(Boolean).join(' ')}
+              {parts.specifics && `${parts.specifics} `}
+              {renderRecipeIngredientName(ingredient, parts.name)}
               {parts.unmeasuredPhrase && ` ${parts.unmeasuredPhrase}`}
             </span>
             {(parts.size || parts.preparation) && (

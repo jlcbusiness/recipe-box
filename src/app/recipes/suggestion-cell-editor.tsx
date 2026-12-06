@@ -22,6 +22,11 @@ export function SuggestionCellEditor({
   label,
   value,
   options,
+  optionsForValue,
+  getSearchValue,
+  getValueForOption,
+  canAddSuggestion,
+  initialHasTyped = false,
   initialCharacter,
   onCommit,
   onSelectSuggestion,
@@ -35,6 +40,7 @@ export function SuggestionCellEditor({
   placement = 'above',
   focusOnMount = true,
   openOnFocus = true,
+  showAllOptionsOnClick = true,
   selectOnFocus = false,
   fitContent = false,
   fitToValue = false,
@@ -49,9 +55,14 @@ export function SuggestionCellEditor({
   label: string;
   value: string;
   options: string[];
+  optionsForValue?: (value: string) => string[];
+  getSearchValue?: (value: string) => string;
+  getValueForOption?: (option: string, inputValue: string) => string;
+  canAddSuggestion?: (value: string) => boolean;
+  initialHasTyped?: boolean;
   initialCharacter?: string;
   onCommit: (value: string) => void;
-  onSelectSuggestion?: (value: string) => void;
+  onSelectSuggestion?: (value: string, inputValue: string) => void;
   onAddSuggestion?: (value: string) => void;
   onEnterCommit?: (value: string) => void;
   onCancel: () => void;
@@ -62,6 +73,7 @@ export function SuggestionCellEditor({
   placement?: 'above' | 'below';
   focusOnMount?: boolean;
   openOnFocus?: boolean;
+  showAllOptionsOnClick?: boolean;
   selectOnFocus?: boolean;
   fitContent?: boolean;
   fitToValue?: boolean;
@@ -76,7 +88,7 @@ export function SuggestionCellEditor({
   const [draft, setDraft] = useState(initialCharacter ?? value);
   const [activeIndex, setActiveIndex] = useState(0);
   const [isOpen, setIsOpen] = useState(Boolean(initialCharacter));
-  const [hasTyped, setHasTyped] = useState(Boolean(initialCharacter));
+  const [hasTyped, setHasTyped] = useState(initialHasTyped || Boolean(initialCharacter));
   const [hasNavigated, setHasNavigated] = useState(false);
   const [menuPosition, setMenuPosition] = useState<{
     left: number;
@@ -89,8 +101,8 @@ export function SuggestionCellEditor({
   const skipBlurCommit = useRef(false);
   const listId = useId();
   const errorId = `${listId}-error`;
-  const normalizedOptions = uniqueOptions(options);
-  const normalizedDraft = normalizePicklistMatchText(draft);
+  const normalizedOptions = uniqueOptions(optionsForValue?.(draft) ?? options);
+  const normalizedDraft = normalizePicklistMatchText(getSearchValue?.(draft) ?? draft);
   const matchingOptions = normalizedOptions.filter((option) =>
     normalizePicklistMatchText(option).includes(normalizedDraft),
   );
@@ -107,10 +119,11 @@ export function SuggestionCellEditor({
   const isExactMatch = normalizedOptions.some(
     (option) => normalizePicklistMatchText(option) === normalizedDraft,
   );
+  const canAdd = canAddSuggestion?.(draft) ?? true;
   const suggestions = hasTyped
     ? [
         ...orderedMatchingOptions,
-        ...(draft.trim() && !isExactMatch ? [`Add "${draft.trim()}"`] : []),
+        ...(draft.trim() && !isExactMatch && canAdd ? [`Add "${draft.trim()}"`] : []),
       ]
     : normalizedOptions;
   const inputDescribedBy = [describedBy, errorMessage ? errorId : null].filter(Boolean).join(' ');
@@ -170,19 +183,22 @@ export function SuggestionCellEditor({
     }
     const isAddSuggestion = option.startsWith('Add "');
     const selected = isAddSuggestion ? draft.trim() : option;
-    setDraft(selected);
+    const selectedValue = isAddSuggestion
+      ? selected
+      : (getValueForOption?.(option, draft) ?? option);
+    setDraft(selectedValue);
     setIsOpen(false);
     setHasTyped(false);
     setHasNavigated(false);
-    onDraftChange?.(selected);
+    onDraftChange?.(selectedValue);
     if (isAddSuggestion && onAddSuggestion) {
       onAddSuggestion(selected);
     }
     if (onSelectSuggestion) {
       skipBlurCommit.current = true;
-      onSelectSuggestion(selected);
+      onSelectSuggestion(selected, draft);
     }
-    return selected;
+    return selectedValue;
   }
 
   function showAllOptions() {
@@ -294,7 +310,13 @@ export function SuggestionCellEditor({
             showAllOptions();
           }
         }}
-        onClick={showAllOptions}
+        onClick={() => {
+          if (showAllOptionsOnClick) {
+            showAllOptions();
+          } else {
+            setIsOpen(true);
+          }
+        }}
         onBlur={() => {
           setIsOpen(false);
           if (skipBlurCommit.current) {

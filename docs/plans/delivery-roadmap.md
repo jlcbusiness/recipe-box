@@ -3,7 +3,7 @@
 > **Reference Note:** For the complete catalog of all requirements, edge cases,
 > UI behaviors, and design discussions, see [comprehensive reference](comprehensive-reference.md).
 
-The current product baseline is **v1.29.0**. Unscheduled improvements and
+The current product baseline is **v1.30.0**. Unscheduled improvements and
 verification follow-ups remain in the [deferred-work inventory](discussion/later.md);
 they are not blockers to this release.
 
@@ -332,6 +332,13 @@ question. Its output is a decision-log entry, not shipped code.
   measures Find Grid before loading and appends batches of at least 10 as the
   user scrolls near the end, without unloading cards, resize-triggered
   requests, or prefetching the remaining collection while idle.
+- **Admin Updates Effort 10 (implemented locally; app version 1.30.0):**
+  [Link recipes as ingredients](slices/updates/effort-10-link-recipes-as-ingredients.md)
+  uses `##` for explicit recipe selection, saves recipe links as ingredient
+  rows with Count 1 and no Preparation, and provides a private **Used in**
+  list. Pairs With remains separate; public recipe data exposes only the
+  readable name. Focused Chromium/Fold 6, unit, typecheck, and local database
+  checks pass. The migration is local only.
 
 ## Completion Rule
 

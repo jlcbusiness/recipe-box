@@ -229,6 +229,14 @@ immediately before Once-a-year-rich and So-so. Reason is a single-line field.
 
 ## Recipe Relationships and References (Slice 11)
 
+- In private recipe detail, stack Notes, Used in, Pairs With, and References
+  together in that order. When Nutrition Per Serving is present, place it in a
+  left column up to 340px wide and the supporting stack in the flexible right
+  column on desktop (761px+). Without Nutrition, the supporting stack uses the
+  full width. On mobile, keep Notes, Used in, and Pairs With before Nutrition,
+  then place References last. When Nutrition is absent, References remains last
+  in the supporting stack. Keep the visible and screen-reader reading order
+  aligned. Omit optional relationship sections when empty.
 - On desktop edit, the Recipe Name field remains 3 inches wide while its text
   fits, then grows with the text and keeps about 4px of trailing space. Retain
   the full-row Name field on mobile.
@@ -939,12 +947,17 @@ control reveals a compact ingredient breakdown on hover or keyboard focus.
 Use aligned Ingredient, Listed, Multiplier, and Total columns; Escape closes
 the breakdown without closing the pane.
 
-In private and public detail, **Nutrition Per Serving** appears after Notes
-only when positive Serves and values are available. On desktop (761px and
-wider) Notes and Nutrition Per Serving share one row under a single divider:
-Nutrition takes a left column up to 340px wide and Notes takes the flexible
-right column. On mobile they stack, Notes first. Without Notes, Nutrition
-stands alone at the same width. Text is italic sans-serif in the
+In private and public detail, **Nutrition Per Serving** appears only when
+positive Serves and nutrition values are available. In private detail, it
+shares the desktop row (761px and wider) with the full Notes, Used in, Pairs
+With, and References stack: Nutrition takes a left column up to 340px wide and
+the supporting content takes the flexible right column. Without Nutrition,
+that supporting stack uses the full width. On mobile, Notes, Used in, and Pairs
+With precede Nutrition, with References after Nutrition. If Nutrition is absent,
+References remains last in the supporting stack. Keep the visible and
+screen-reader reading order aligned. Public detail keeps its existing
+Notes/Nutrition row. Without Notes, Nutrition stands alone at the same width.
+Text is italic sans-serif in the
 DM Sans body font (never the serif heading face), and is one compact string in label order: `|` between major
 sections, `~` between minor groups, `-` between items in a group, and no
 space between amounts and units. On screen, detail replaces the string with

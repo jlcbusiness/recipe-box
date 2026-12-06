@@ -2,7 +2,7 @@
 
 [Back to the comprehensive reference index](../comprehensive-reference.md)
 
-> Canonical product requirements: Instruction authoring, mentions, recipe pairings, and recipe references.
+> Canonical product requirements: Instruction authoring, mentions, recipe pairings, recipe ingredients, and recipe references.
 
 ## 5. Instructions, Autocomplete, and Recipe Linking
 
@@ -187,10 +187,49 @@ instruction page.
   link active again. Purging a target detaches the link but preserves its last
   display text. Purging the source recipe removes its own pairings.
 
-### 5.3 References Section
+### 5.3 Recipe Links as Ingredients
 
-In recipe detail and edit, References follows Notes, which follows Pairs With. The editor uses one shared **Type** and
-**Reference** header and offers three reference types:
+An ingredient row can link directly to an active recipe owned by the same
+account. In the Ingredient picker, `##` opens recipe suggestions; a single `#`
+continues to mean ordinary ingredient text and does not suggest recipes.
+Selecting a recipe stores its recipe identity and readable name separately
+from the canonical ingredient catalog. A linked row starts as Count 1, with no
+Preparation; Specifics and Alternative / note remain available for authored
+variation and adjustments. Amount and measurement category remain editable.
+
+The link is navigational composition, not recipe expansion: it does not copy
+the target's ingredients, instructions, or nutrition, and it does not create a
+Pairs With entry. Prevent self-links and cross-account links, but allow cycles.
+The linked row cannot also have a canonical ingredient identity. A linked
+recipe's name is used for Main-ingredient search; it does not inherit
+ingredient density, equivalents, or nutrition.
+
+In private detail, an active target name links to the target recipe. A trashed
+target stays readable as text; restore reactivates the link, and permanent
+purge clears the target ID while preserving its last display name. The target
+shows a separate private **Used in** subsection with source recipes in
+alphabetical order: active sources link to their private detail and trashed
+sources remain text. Omit the subsection when there are no sources. Public
+recipe data may include the saved name as ingredient text but must exclude the
+linked ID and private Used in relationships.
+
+History and same-account duplicate/backup flows preserve recipe-link identity.
+Portable copies remap a link when both recipes are included; transfers that
+exclude the target keep only its display name and must not create a
+cross-account link.
+
+### 5.4 References Section
+
+In private recipe detail, stack Notes, Used in, Pairs With, then References
+together in one supporting column. On desktop at 761px and wider, place
+Nutrition Per Serving in a left column up to 340px wide and the supporting
+stack in the flexible right column. If Nutrition is absent, the supporting
+stack uses the full width. On mobile, Notes, Used in, and Pairs With precede
+Nutrition, then References comes last. Without Nutrition, References remains
+last in the supporting stack. Keep the visible and screen-reader reading order
+aligned. In edit mode, References follows Notes, which follows Pairs With. The
+editor uses one shared **Type** and **Reference** header and offers three
+reference types:
 
 1. **Recipe:** Clickable link to another active recipe in the same account.
 2. **External URL:** Clickable link pointing to a website or blog not formally imported into the library.

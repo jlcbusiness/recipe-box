@@ -1,8 +1,7 @@
 'use client';
 
 import { ArrowDown, ArrowUp, Plus, Salad, X } from 'lucide-react';
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { IngredientOption, RecipePicklistValue } from '../../lib/recipes/data';
 import { reconcileDensityIngredientChange } from '../../lib/recipes/density-rules';
 import type { IngredientRowDraft, IngredientRowPayload } from '../../lib/recipes/ingredient-rules';
@@ -22,6 +21,7 @@ import {
   type IngredientSetDraft,
   normalizeIngredientSets,
 } from '../../lib/recipes/ingredient-set-rules';
+import { ingredientSlug } from '../../lib/recipes/instruction-rules';
 import {
   formatQuantity,
   formatQuantityInput,
@@ -69,6 +69,24 @@ function createEmptyIngredientRow(id = createUuid(), ingredientSetId = ''): Ingr
     alternateNote: '',
     preparation: '',
     measurements: [],
+  };
+}
+
+function isRecipeLinkCommand(value: string): boolean {
+  return value.trimStart().startsWith('##');
+}
+
+function recipeIngredientToken(name: string): string {
+  return `##${ingredientSlug(name)}`;
+}
+
+function createCountOneMeasurement(): IngredientRowDraft['measurements'][number] {
+  return {
+    id: createUuid(),
+    type: 'count',
+    quantity: '1',
+    unitCode: '',
+    picklistValueId: '',
   };
 }
 
@@ -218,12 +236,17 @@ function formatDraftIngredient(
   picklists: RecipePicklistValue[] = [],
 ): string {
   return formatIngredientDisplay({
-    ingredient_name: row.ingredientName,
+    ingredient_name: row.linkedRecipeName ?? row.ingredientName,
     detail: row.detail,
     alternate_note: row.alternateNote ?? '',
-    preparation: row.preparation,
-    size_value: parseIngredientSizeValue(row.sizeValue ?? '', row.sizeUnit ?? ''),
-    size_unit: row.sizeUnit === 'in' || row.sizeUnit === 'cm' ? row.sizeUnit : null,
+    preparation: row.linkedRecipeName ? '' : row.preparation,
+    size_value: row.linkedRecipeName
+      ? null
+      : parseIngredientSizeValue(row.sizeValue ?? '', row.sizeUnit ?? ''),
+    size_unit:
+      !row.linkedRecipeName && (row.sizeUnit === 'in' || row.sizeUnit === 'cm')
+        ? row.sizeUnit
+        : null,
     measurements: row.measurements.flatMap((measurement) => {
       if (!measurement.type) {
         return [];
@@ -679,6 +702,7 @@ function MobileIngredientEditor({
   rowNumber,
   anchorElement,
   ingredients,
+  recipeOptions,
   picklists,
   preparationOptions,
   validateMeasurements,
@@ -691,6 +715,7 @@ function MobileIngredientEditor({
   rowNumber: number;
   anchorElement: HTMLButtonElement;
   ingredients: IngredientOption[];
+  recipeOptions: IngredientOption[];
   picklists: RecipePicklistValue[];
   preparationOptions: string[];
   validateMeasurements: boolean;
@@ -699,7 +724,11 @@ function MobileIngredientEditor({
   onSubmit: (row: IngredientRowDraft) => void;
   onClose: () => void;
 }) {
-  const [ingredientName, setIngredientName] = useState(row.ingredientName);
+  const [ingredientName, setIngredientName] = useState(
+    row.linkedRecipeName ? recipeIngredientToken(row.linkedRecipeName) : row.ingredientName,
+  );
+  const [linkedRecipeId, setLinkedRecipeId] = useState(row.linkedRecipeId ?? null);
+  const [linkedRecipeName, setLinkedRecipeName] = useState(row.linkedRecipeName ?? null);
   const [detail, setDetail] = useState(row.detail);
   const [alternateNote, setAlternateNote] = useState(row.alternateNote ?? '');
   const [preparation, setPreparation] = useState(row.preparation);
@@ -742,6 +771,8 @@ function MobileIngredientEditor({
 
   function changeIngredientName(name: string) {
     setIngredientName(name);
+    setLinkedRecipeId(null);
+    setLinkedRecipeName(null);
     const nextMeasurements = reconcileDensityIngredientChange(
       measurementsRef.current,
       densityForName(name),
@@ -823,24 +854,31 @@ function MobileIngredientEditor({
   }, [anchorElement, onClose]);
 
   function submit() {
+    const linkedRecipeSelected = linkedRecipeName !== null;
+    if (isRecipeLinkCommand(ingredientName) && !linkedRecipeSelected) {
+      return;
+    }
     onSubmit({
       ...row,
-      ingredientId:
-        ingredients.find(
-          (ingredient) =>
-            ingredient.name.toLocaleLowerCase() === ingredientName.trim().toLocaleLowerCase(),
-        )?.id ?? null,
+      ingredientId: linkedRecipeSelected
+        ? null
+        : (ingredients.find(
+            (ingredient) =>
+              ingredient.name.toLocaleLowerCase() === ingredientName.trim().toLocaleLowerCase(),
+          )?.id ?? null),
       ingredientName: ingredientName.trim(),
+      linkedRecipeId,
+      linkedRecipeName,
       detail: detail.trim(),
       alternateNote: alternateNote.trim(),
-      preparation: preparation.trim(),
+      preparation: linkedRecipeSelected ? '' : preparation.trim(),
       measurements: measurementsRef.current,
       portionOneRatio,
       portionOneAmount,
       portionMeasurementType,
-      sizeValue,
-      sizeUnit,
-      ...preparationMetadata(preparation),
+      sizeValue: linkedRecipeSelected ? '' : sizeValue,
+      sizeUnit: linkedRecipeSelected ? '' : sizeUnit,
+      ...preparationMetadata(linkedRecipeSelected ? '' : preparation),
     });
   }
 
@@ -899,12 +937,45 @@ function MobileIngredientEditor({
         <SuggestionCellEditor
           label="Ingredient"
           options={ingredients.map((ingredient) => ingredient.name)}
+          optionsForValue={(value) =>
+            isRecipeLinkCommand(value)
+              ? recipeOptions.map((recipeOption) => recipeOption.name)
+              : ingredients.map((ingredient) => ingredient.name)
+          }
+          getSearchValue={(value) =>
+            isRecipeLinkCommand(value) ? value.trimStart().slice(2).replace(/-/gu, ' ') : value
+          }
+          getValueForOption={(option, inputValue) =>
+            isRecipeLinkCommand(inputValue) ? recipeIngredientToken(option) : option
+          }
+          canAddSuggestion={(value) => !isRecipeLinkCommand(value)}
+          initialHasTyped={Boolean(linkedRecipeName)}
+          showAllOptionsOnClick={!linkedRecipeName}
           placement="above"
           openOnFocus={false}
           value={ingredientName}
-          onDraftChange={changeIngredientName}
           onCommit={changeIngredientName}
+          onSelectSuggestion={(selected, inputValue) => {
+            if (isRecipeLinkCommand(inputValue)) {
+              const recipeOption = recipeOptions.find(
+                (option) => option.name.toLocaleLowerCase() === selected.toLocaleLowerCase(),
+              );
+              if (!recipeOption) return;
+              setIngredientName(recipeIngredientToken(recipeOption.name));
+              setLinkedRecipeId(recipeOption.id);
+              setLinkedRecipeName(recipeOption.name);
+              if (measurementsRef.current.length === 0) {
+                updateMobileMeasurements([createCountOneMeasurement()]);
+              }
+              setPreparation('');
+              setSizeValue('');
+              setSizeUnit('');
+            } else {
+              changeIngredientName(selected);
+            }
+          }}
           onEnterCommit={(value) => {
+            if (isRecipeLinkCommand(value)) return;
             const nextName = value.trim();
             const nextMeasurements = reconcileDensityIngredientChange(
               measurements,
@@ -918,6 +989,8 @@ function MobileIngredientEditor({
                     ingredient.name.toLocaleLowerCase() === nextName.toLocaleLowerCase(),
                 )?.id ?? null,
               ingredientName: nextName,
+              linkedRecipeId: null,
+              linkedRecipeName: null,
               detail: detail.trim(),
               alternateNote: alternateNote.trim(),
               preparation: preparation.trim(),
@@ -954,65 +1027,67 @@ function MobileIngredientEditor({
           onCommitRow={submit}
         />
       </div>
-      <div className="recipe-mobile-picker-field recipe-mobile-preparation-field">
-        <span>Preparation</span>
-        <SuggestionCellEditor
-          label="Preparation"
-          options={preparationOptions}
-          placement="above"
-          fitContent
-          focusOnMount={false}
-          value={preparation}
-          errorMessage={preparationAddError}
-          isPending={isAddingPreparation}
-          onAddSuggestion={(value) =>
-            addPreparationSuggestion(
-              value,
-              onAddPreparation,
-              setPreparationAddError,
-              setIsAddingPreparation,
-            )
-          }
-          onDraftChange={(value) => {
-            setPreparation(value);
-            setPreparationAddError('');
-          }}
-          onCommit={setPreparation}
-          onEnterCommit={(value) => {
-            onSubmit({
-              ...row,
-              ingredientId:
-                ingredients.find(
-                  (ingredient) =>
-                    ingredient.name.toLocaleLowerCase() ===
-                    ingredientName.trim().toLocaleLowerCase(),
-                )?.id ?? null,
-              ingredientName: ingredientName.trim(),
-              detail: detail.trim(),
-              alternateNote: alternateNote.trim(),
-              preparation: value.trim(),
-              measurements,
-              portionOneRatio,
-              portionOneAmount,
-              portionMeasurementType,
-              sizeValue,
-              sizeUnit,
-              ...preparationMetadata(value),
-            });
-          }}
-          onCancel={() => {}}
-        />
-        <PreparationControls
-          row={divideRow}
-          preparation={preparation}
-          rowNumber={rowNumber}
-          onChange={(update) => {
-            updateMobilePortion(update);
-            if (update.sizeValue !== undefined) setSizeValue(update.sizeValue);
-            if (update.sizeUnit !== undefined) setSizeUnit(update.sizeUnit);
-          }}
-        />
-      </div>
+      {!linkedRecipeName && (
+        <div className="recipe-mobile-picker-field recipe-mobile-preparation-field">
+          <span>Preparation</span>
+          <SuggestionCellEditor
+            label="Preparation"
+            options={preparationOptions}
+            placement="above"
+            fitContent
+            focusOnMount={false}
+            value={preparation}
+            errorMessage={preparationAddError}
+            isPending={isAddingPreparation}
+            onAddSuggestion={(value) =>
+              addPreparationSuggestion(
+                value,
+                onAddPreparation,
+                setPreparationAddError,
+                setIsAddingPreparation,
+              )
+            }
+            onDraftChange={(value) => {
+              setPreparation(value);
+              setPreparationAddError('');
+            }}
+            onCommit={setPreparation}
+            onEnterCommit={(value) => {
+              onSubmit({
+                ...row,
+                ingredientId:
+                  ingredients.find(
+                    (ingredient) =>
+                      ingredient.name.toLocaleLowerCase() ===
+                      ingredientName.trim().toLocaleLowerCase(),
+                  )?.id ?? null,
+                ingredientName: ingredientName.trim(),
+                detail: detail.trim(),
+                alternateNote: alternateNote.trim(),
+                preparation: value.trim(),
+                measurements,
+                portionOneRatio,
+                portionOneAmount,
+                portionMeasurementType,
+                sizeValue,
+                sizeUnit,
+                ...preparationMetadata(value),
+              });
+            }}
+            onCancel={() => {}}
+          />
+          <PreparationControls
+            row={divideRow}
+            preparation={preparation}
+            rowNumber={rowNumber}
+            onChange={(update) => {
+              updateMobilePortion(update);
+              if (update.sizeValue !== undefined) setSizeValue(update.sizeValue);
+              if (update.sizeUnit !== undefined) setSizeUnit(update.sizeUnit);
+            }}
+          />
+        </div>
+      )}
       <div className="recipe-mobile-picker-field recipe-mobile-divide-field">
         <span>Divide</span>
         <DivideFieldEditor
@@ -1040,6 +1115,7 @@ function MobileIngredientEditor({
 
 export function IngredientRowsEditor({
   ingredients,
+  recipeOptions,
   ingredientSets,
   onIngredientSetsChange,
   onRemoveSetRequested,
@@ -1052,6 +1128,7 @@ export function IngredientRowsEditor({
   onRowsChange,
 }: {
   ingredients: IngredientOption[];
+  recipeOptions: IngredientOption[];
   ingredientSets: IngredientSetDraft[];
   onIngredientSetsChange: (sets: IngredientSetDraft[]) => void;
   onRemoveSetRequested: (setId: string) => boolean;
@@ -1321,6 +1398,7 @@ export function IngredientRowsEditor({
     field: IngredientField,
     value: string,
     reason: 'blur' | 'enter' | 'tab' = 'blur',
+    selectedRecipe?: IngredientOption,
   ) => {
     const currentRows = rowsRef.current;
     const submittedRow = currentRows.find((row) => row.id === rowId);
@@ -1341,7 +1419,7 @@ export function IngredientRowsEditor({
       promotedRowIds.current.set(rowId, persistedRowId);
     }
     const selectedIngredient =
-      field === 'ingredientName'
+      field === 'ingredientName' && !selectedRecipe
         ? ingredients.find(
             (ingredient) =>
               ingredient.name.toLocaleLowerCase() === value.trim().toLocaleLowerCase(),
@@ -1355,17 +1433,32 @@ export function IngredientRowsEditor({
             [field]: value,
             ...(field === 'preparation' ? preparationMetadata(value) : {}),
             ...(field === 'ingredientName'
-              ? {
-                  ingredientId: selectedIngredient?.id ?? null,
-                  measurements:
-                    row.ingredientName.trim().toLocaleLowerCase() !==
-                    value.trim().toLocaleLowerCase()
-                      ? reconcileDensityIngredientChange(
-                          row.measurements,
-                          selectedIngredient?.density,
-                        )
-                      : row.measurements,
-                }
+              ? selectedRecipe
+                ? {
+                    ingredientId: null,
+                    linkedRecipeId: selectedRecipe.id,
+                    linkedRecipeName: selectedRecipe.name,
+                    preparation: '',
+                    sizeValue: '',
+                    sizeUnit: '',
+                    measurements:
+                      row.measurements.length > 0
+                        ? row.measurements
+                        : [createCountOneMeasurement()],
+                  }
+                : {
+                    ingredientId: selectedIngredient?.id ?? null,
+                    linkedRecipeId: null,
+                    linkedRecipeName: null,
+                    measurements:
+                      row.ingredientName.trim().toLocaleLowerCase() !==
+                      value.trim().toLocaleLowerCase()
+                        ? reconcileDensityIngredientChange(
+                            row.measurements,
+                            selectedIngredient?.density,
+                          )
+                        : row.measurements,
+                  }
               : {}),
           }
         : row,
@@ -1657,7 +1750,12 @@ export function IngredientRowsEditor({
       activeCell?.rowId === row.id && activeCell.field === field
         ? activeCell.initialCharacter
         : undefined;
-    const displayValue = field === 'divide' ? '' : (row[field] ?? '');
+    const displayValue =
+      field === 'divide'
+        ? ''
+        : field === 'ingredientName'
+          ? (row.linkedRecipeName ?? row.ingredientName)
+          : (row[field] ?? '');
 
     return (
       <td
@@ -1676,6 +1774,9 @@ export function IngredientRowsEditor({
         }}
         onClick={(event) => {
           pendingClickCell.current = null;
+          if (field === 'preparation' && row.linkedRecipeName) {
+            return;
+          }
           if (
             field === 'preparation' &&
             displayValue.trim() &&
@@ -1701,15 +1802,52 @@ export function IngredientRowsEditor({
           <SuggestionCellEditor
             label={`${fieldLabel}, row ${rowIndex + 1}`}
             options={ingredients.map((ingredient) => ingredient.name)}
-            value={displayValue}
+            optionsForValue={(value) =>
+              isRecipeLinkCommand(value)
+                ? recipeOptions.map((recipeOption) => recipeOption.name)
+                : ingredients.map((ingredient) => ingredient.name)
+            }
+            getSearchValue={(value) =>
+              isRecipeLinkCommand(value) ? value.trimStart().slice(2).replace(/-/gu, ' ') : value
+            }
+            getValueForOption={(option, inputValue) =>
+              isRecipeLinkCommand(inputValue) ? recipeIngredientToken(option) : option
+            }
+            canAddSuggestion={(value) => !isRecipeLinkCommand(value)}
+            initialHasTyped={Boolean(row.linkedRecipeName)}
+            showAllOptionsOnClick={!row.linkedRecipeName}
+            value={
+              row.linkedRecipeName ? recipeIngredientToken(row.linkedRecipeName) : displayValue
+            }
             prefixMatchFirst
             initialCharacter={initialCharacter}
             onCancel={() => setActiveCell(null)}
-            onCommit={(value) => commitCell(row.id, field, value, 'tab')}
-            onEnterCommit={(value) => commitCell(row.id, field, value, 'enter')}
+            onCommit={(value) => {
+              if (!isRecipeLinkCommand(value)) commitCell(row.id, field, value, 'tab');
+            }}
+            onEnterCommit={(value) => {
+              if (!isRecipeLinkCommand(value)) commitCell(row.id, field, value, 'enter');
+            }}
+            onSelectSuggestion={(selected, inputValue) => {
+              if (isRecipeLinkCommand(inputValue)) {
+                const recipeOption = recipeOptions.find(
+                  (option) => option.name.toLocaleLowerCase() === selected.toLocaleLowerCase(),
+                );
+                if (!recipeOption) return;
+                commitCell(
+                  row.id,
+                  field,
+                  recipeIngredientToken(recipeOption.name),
+                  'tab',
+                  recipeOption,
+                );
+                return;
+              }
+              commitCell(row.id, field, selected, 'tab');
+            }}
             onTabCommit={() => focusNextCell(row.id, field)}
           />
-        ) : isActive && field === 'preparation' ? (
+        ) : isActive && field === 'preparation' && !row.linkedRecipeName ? (
           <PreparationCellEditor
             row={row}
             rowNumber={rowIndex + 1}
@@ -1722,6 +1860,8 @@ export function IngredientRowsEditor({
             onTabCommit={() => focusNextCell(row.id, field)}
             onChange={(update) => commitRows(updateIngredientRow(rowsRef.current, row.id, update))}
           />
+        ) : field === 'preparation' && row.linkedRecipeName ? (
+          <span className="recipe-ingredient-cell-value" />
         ) : field === 'preparation' ? (
           <div className="recipe-preparation-editor">
             <span className="recipe-ingredient-cell-value">{displayValue}</span>
@@ -2451,6 +2591,7 @@ export function IngredientRowsEditor({
                       <MobileIngredientEditor
                         rowNumber={index + 1}
                         ingredients={ingredients}
+                        recipeOptions={recipeOptions}
                         anchorElement={mobileAnchorElement}
                         picklists={picklists}
                         preparationOptions={prepOptions}

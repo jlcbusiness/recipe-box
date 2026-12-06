@@ -127,6 +127,28 @@ describe('nutrition rules', () => {
     expect(result.reasons.join(' ')).toContain('Potassium');
   });
 
+  it('does not treat an unmeasured recipe ingredient as zero nutrition', () => {
+    const result = calculateRecipeNutrition(
+      [
+        ingredient({
+          ingredientName: 'Linked recipe',
+          profile: null,
+          equivalent: null,
+          measurements: [],
+        }),
+      ],
+      1,
+    );
+
+    expect(result.complete).toBe(false);
+    expect(result.total).not.toHaveProperty('calories');
+    expect(result.contributions[0]).toMatchObject({
+      ingredientName: 'Linked recipe',
+      values: null,
+      hasData: false,
+    });
+  });
+
   it('uses the recipe-only serving size and scales Settings defaults to it', () => {
     const result = calculateRecipeNutrition(
       [

@@ -396,6 +396,8 @@ export function RecipeForm({
         ingredientSetId: row.ingredient_set_id,
         ingredientId: row.ingredient_id,
         ingredientName: row.ingredient_name,
+        linkedRecipeId: row.linked_recipe_id,
+        linkedRecipeName: row.linked_recipe_name,
         isMain: row.is_main,
         detail: row.detail,
         alternateNote: row.alternate_note,
@@ -566,12 +568,13 @@ export function RecipeForm({
     const ingredientInputs = ingredientRows
       .filter((row) => !isEmptyIngredientRow(row))
       .map((row) => {
-        const ingredient =
-          ingredients.find((option) => option.id === row.ingredientId) ??
-          ingredients.find(
-            (option) =>
-              option.name.toLocaleLowerCase() === row.ingredientName.trim().toLocaleLowerCase(),
-          );
+        const ingredient = row.linkedRecipeName
+          ? undefined
+          : (ingredients.find((option) => option.id === row.ingredientId) ??
+            ingredients.find(
+              (option) =>
+                option.name.toLocaleLowerCase() === row.ingredientName.trim().toLocaleLowerCase(),
+            ));
         return {
           ingredientId: row.id,
           ingredientName: row.ingredientName.trim() || ingredient?.name || 'Ingredient',
@@ -702,8 +705,12 @@ export function RecipeForm({
       return [
         {
           id: row.id,
-          ingredientId: row.ingredientId ?? ingredientSlug(row.ingredientName),
-          name: row.ingredientName,
+          ingredientId:
+            row.linkedRecipeId ??
+            (row.linkedRecipeName
+              ? `recipe:${ingredientSlug(row.linkedRecipeName)}`
+              : (row.ingredientId ?? ingredientSlug(row.ingredientName))),
+          name: row.linkedRecipeName ?? row.ingredientName,
           setId: row.ingredientSetId,
           setLabel: set.label,
           portionAmounts,
@@ -1595,6 +1602,7 @@ export function RecipeForm({
         )}
         <IngredientRowsEditor
           ingredients={ingredients}
+          recipeOptions={recipeOptions}
           picklists={availablePicklists}
           rows={ingredientRows}
           ingredientSets={ingredientSets}

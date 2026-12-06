@@ -20,6 +20,7 @@ const cookTimeTypeId = '12121212-1212-4121-8121-121212121212';
 const prepTimeTypeId = '13131313-1313-4131-8131-131313131313';
 const firstRowId = '22222222-2222-4222-8222-222222222222';
 const secondRowId = '33333333-3333-4333-8333-333333333333';
+const linkedRowId = '34343434-3434-4343-8343-343434343434';
 const firstSetId = '99999999-9999-4999-8999-999999999999';
 const secondSetId = 'aaaaaaaa-bbbb-4aaa-8aaa-aaaaaaaaaaaa';
 const firstStepId = '44444444-4444-4444-8444-444444444444';
@@ -189,6 +190,19 @@ function createSnapshot() {
           size_value: 1.5,
           size_unit: 'in',
         },
+        {
+          id: linkedRowId,
+          recipe_id: firstRecipeId,
+          ingredient_id: null,
+          linked_recipe_id: secondRecipeId,
+          linked_recipe_name: 'Tomato',
+          ingredient_set_id: firstSetId,
+          position: 1,
+          is_main: true,
+          detail: 'small batch',
+          alternate_note: '',
+          preparation: '',
+        },
         { id: secondRowId, recipe_id: secondRecipeId, ingredient_id: secondIngredientId },
       ],
       recipe_ingredient_sets: [
@@ -309,10 +323,10 @@ function createSnapshot() {
 }
 
 describe('export rules', () => {
-  it('exports effective recipe authors with the recipe graph in schema version 18', () => {
+  it('exports effective recipe authors with the recipe graph in schema version 19', () => {
     const output = buildPortableData(createSnapshot(), { type: 'recipe', id: firstRecipeId });
 
-    expect(output.schema_version).toBe(18);
+    expect(output.schema_version).toBe(19);
     expect(output.records.recipe_ingredients[0]).toMatchObject({
       alternate_note: 'or half and half',
     });
@@ -354,6 +368,39 @@ describe('export rules', () => {
     });
   });
 
+  it('detaches external links except when explicitly preserving them', () => {
+    const snapshot = createSnapshot();
+    const scoped = buildPortableData(snapshot, { type: 'recipe', id: firstRecipeId });
+    const duplicate = buildPortableData(
+      snapshot,
+      { type: 'recipe', id: firstRecipeId },
+      { preserveExternalRecipeLinks: true },
+    );
+    const complete = buildPortableData(snapshot, { type: 'database' });
+
+    expect(scoped.records.recipe_ingredients).toContainEqual(
+      expect.objectContaining({
+        id: linkedRowId,
+        linked_recipe_id: null,
+        linked_recipe_name: 'Tomato',
+      }),
+    );
+    expect(duplicate.records.recipe_ingredients).toContainEqual(
+      expect.objectContaining({
+        id: linkedRowId,
+        linked_recipe_id: secondRecipeId,
+        linked_recipe_name: 'Tomato',
+      }),
+    );
+    expect(complete.records.recipe_ingredients).toContainEqual(
+      expect.objectContaining({
+        id: linkedRowId,
+        linked_recipe_id: secondRecipeId,
+        linked_recipe_name: 'Tomato',
+      }),
+    );
+  });
+
   it('accepts only supported scope shapes and valid record identifiers', () => {
     expect(parseExportScope({ type: 'database' })).toEqual({ type: 'database' });
     expect(parseExportScope({ type: 'publication', id: firstPublicationId })).toEqual({
@@ -380,7 +427,10 @@ describe('export rules', () => {
     expect(output.records.recipes[0].publication_page).toBe('Spring 2026');
     expect(output.records.recipes.map((record) => record.id)).toEqual([firstRecipeId]);
     expect(output.records.ingredients.map((record) => record.id)).toEqual([firstIngredientId]);
-    expect(output.records.recipe_ingredients.map((record) => record.id)).toEqual([firstRowId]);
+    expect(output.records.recipe_ingredients.map((record) => record.id)).toEqual([
+      firstRowId,
+      linkedRowId,
+    ]);
     expect(output.records.recipe_ingredient_sets).toEqual([
       { id: firstSetId, recipe_id: firstRecipeId, label: 'Main', position: 0 },
     ]);
@@ -503,7 +553,7 @@ describe('export rules', () => {
     );
   });
 
-  it('exports Recipe unit preferences in schema v11', () => {
+  it('exports Recipe unit preferences in schema v19', () => {
     const snapshot = createSnapshot();
     const output = buildPortableData(
       {
@@ -517,7 +567,7 @@ describe('export rules', () => {
       { type: 'database' },
     );
 
-    expect(output.schema_version).toBe(18);
+    expect(output.schema_version).toBe(19);
     expect(output.account_preferences).toMatchObject({
       volume_system: 'recipe',
       weight_system: 'recipe',
@@ -537,7 +587,7 @@ describe('export rules', () => {
       new Date('2026-10-15T12:00:00.000Z'),
     );
 
-    expect(manifest.schema_version).toBe(18);
+    expect(manifest.schema_version).toBe(19);
     expect(manifest.scope).toEqual({ type: 'recipe', id: firstRecipeId });
     expect(manifest.files).toEqual([
       {

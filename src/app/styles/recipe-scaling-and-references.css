@@ -326,6 +326,13 @@
   color: var(--tomato);
 }
 
+.recipe-reader-table-name a,
+.recipe-ingredient-primary a {
+  color: var(--leaf);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .recipe-secondary-attribution {
   margin: 4px 0 0;
   color: var(--muted);

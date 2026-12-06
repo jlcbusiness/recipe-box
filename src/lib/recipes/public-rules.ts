@@ -9,6 +9,9 @@ type PublicRecipeIngredient = Omit<
   | 'nutrition_profile'
   | 'nutrition_equivalent'
   | 'density'
+  | 'linked_recipe_id'
+  | 'linked_recipe_name'
+  | 'linked_recipe_is_active'
 >;
 
 export type PublicRecipeSource = {

@@ -482,8 +482,8 @@ test('recipe source links save atomically and remain recoverable through Trash @
     await page.goto(`/recipes/${sourceRecipe.id}`);
     await expect(page.locator('.recipe-detail-section h2')).toHaveText([
       'Recipe details',
-      'Pairs With',
       'Notes',
+      'Pairs With',
       'References',
     ]);
     await expect(page.locator('#references-title + ul')).toHaveCount(1);

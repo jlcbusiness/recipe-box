@@ -201,6 +201,28 @@ function validateIngredientPortionFields(records: PortableData['records']) {
   for (const ingredient of records.recipe_ingredients) {
     const rowId = String(ingredient.id);
     ingredientByRowId.set(rowId, ingredient);
+    const ingredientId = ingredient.ingredient_id;
+    const linkedRecipeId = ingredient.linked_recipe_id;
+    const linkedRecipeName = ingredient.linked_recipe_name;
+    const hasIngredientId = typeof ingredientId === 'string';
+    const hasLinkedRecipeName =
+      typeof linkedRecipeName === 'string' && linkedRecipeName.trim().length > 0;
+    if (
+      (ingredientId !== null && ingredientId !== undefined && !hasIngredientId) ||
+      (linkedRecipeId !== null &&
+        linkedRecipeId !== undefined &&
+        typeof linkedRecipeId !== 'string') ||
+      (linkedRecipeName !== null &&
+        linkedRecipeName !== undefined &&
+        typeof linkedRecipeName !== 'string') ||
+      (typeof linkedRecipeName === 'string' && linkedRecipeName.trim().length === 0) ||
+      hasIngredientId === hasLinkedRecipeName ||
+      (linkedRecipeId != null && !hasLinkedRecipeName) ||
+      (hasLinkedRecipeName && String(ingredient.preparation ?? '').trim() !== '')
+    ) {
+      throw new Error('The bundle contains an invalid recipe ingredient identity.');
+    }
+
     const ratio = ingredient.portion_one_ratio;
     if (
       ratio !== null &&
@@ -226,9 +248,14 @@ function validateIngredientPortionFields(records: PortableData['records']) {
       throw new Error('The bundle contains an invalid ingredient Size value.');
     }
 
+    const ingredientIdentity = hasLinkedRecipeName
+      ? linkedRecipeId
+        ? `recipe:${linkedRecipeId}`
+        : `recipe-name:${normalizeImportName(String(linkedRecipeName))}`
+      : `ingredient:${ingredientId}`;
     const uniqueKey = [
       String(ingredient.ingredient_set_id),
-      String(ingredient.ingredient_id),
+      ingredientIdentity,
       normalizeImportName(String(ingredient.detail ?? '')),
     ].join('\u0000');
     if (uniqueIngredientRows.has(uniqueKey)) {
@@ -481,7 +508,8 @@ function validateData(
                   schemaVersion < 9 &&
                   ['nutrition_serving_size_override', 'nutrition_overrides'].includes(field)
                 ) &&
-                !(schemaVersion < 14 && field === 'alternate_note'),
+                !(schemaVersion < 14 && field === 'alternate_note') &&
+                !(schemaVersion < 19 && ['linked_recipe_id', 'linked_recipe_name'].includes(field)),
             )
           : table === 'recipe_ingredient_measurements'
             ? portableRecordFields[table].filter(
@@ -536,6 +564,11 @@ function validateData(
       if (typeof ingredient.alternate_note !== 'string') {
         throw new Error('The bundle contains an invalid ingredient alternative note.');
       }
+      records.recipe_ingredients = (records.recipe_ingredients as ExportRecord[]).map((row) => ({
+        ...row,
+        linked_recipe_id: row.linked_recipe_id ?? null,
+        linked_recipe_name: row.linked_recipe_name ?? null,
+      }));
     }
   }
 
@@ -1035,13 +1068,19 @@ function validateDatabaseReferences(records: PortableData['records']) {
   }
   for (const ingredient of records.recipe_ingredients) {
     requireReference('recipes', ingredient.recipe_id, 'recipe');
-    requireReference('ingredients', ingredient.ingredient_id, 'ingredient');
+    if (ingredient.ingredient_id !== null) {
+      requireReference('ingredients', ingredient.ingredient_id, 'ingredient');
+    }
+    optionalReference('recipes', ingredient.linked_recipe_id, 'linked recipe');
     requireReference('recipe_ingredient_sets', ingredient.ingredient_set_id, 'ingredient set');
     if (
       typeof ingredient.recipe_id !== 'string' ||
       ingredientSetOwners.get(String(ingredient.ingredient_set_id)) !== ingredient.recipe_id
     ) {
       throw new Error('The bundle contains an ingredient set owned by a different recipe.');
+    }
+    if (ingredient.linked_recipe_id === ingredient.recipe_id) {
+      throw new Error('The bundle contains a recipe linked to itself as an ingredient.');
     }
   }
   for (const measurement of records.recipe_ingredient_measurements) {

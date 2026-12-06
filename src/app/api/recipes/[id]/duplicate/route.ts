@@ -299,13 +299,20 @@ export async function POST(request: Request, context: DuplicateRouteContext) {
   let incoming: PortableData;
   let plan: ReturnType<typeof planImport>;
   try {
-    incoming = buildPortableData(snapshot, { type: 'recipe', id: sourceRecipeId });
+    incoming = buildPortableData(
+      snapshot,
+      { type: 'recipe', id: sourceRecipeId },
+      { preserveExternalRecipeLinks: true },
+    );
     plan = planImport(
       incoming,
       snapshot.records,
       { [`recipe:${sourceRecipeId}`]: { action: 'duplicate', targetId: sourceRecipeId } },
       undefined,
-      { destinationPublicationIds: { [sourceRecipeId]: duplicateRequest.publicationId } },
+      {
+        destinationPublicationIds: { [sourceRecipeId]: duplicateRequest.publicationId },
+        preserveExternalRecipeLinks: true,
+      },
     );
     if (plan.records.recipes.length !== 1) {
       throw new Error('The duplicate plan does not contain exactly one recipe.');

@@ -341,6 +341,51 @@ export default async function RecipeDetailPage({ params }: RecipeDetailPageProps
     recipe.serves,
     recipe.nutrition_overrides,
   ).perServing;
+  const hasNutritionPerServing = nutritionPerServing?.calories !== undefined;
+  const hasSupportingContent = Boolean(
+    recipe.notes_markdown ||
+      recipe.used_in.length > 0 ||
+      recipe.pairings.length > 0 ||
+      recipe.incoming_pairings.length > 0 ||
+      recipe.references.length > 0,
+  );
+  const renderReferencesSection = (layout: 'desktop' | 'mobile' | 'single') => {
+    if (recipe.references.length === 0) return null;
+    const responsiveClass = layout === 'single' ? '' : ` recipe-detail-references-${layout}`;
+    const titleId = layout === 'mobile' ? 'references-mobile-title' : 'references-title';
+    return (
+      <section
+        className={`recipe-detail-section${responsiveClass}`}
+        aria-labelledby={titleId}
+        data-private-output-only
+      >
+        <h2 id={titleId}>References</h2>
+        <ul className="recipe-relationship-list">
+          {recipe.references.map((reference) => (
+            <li key={reference.id}>
+              {reference.reference_type === 'external_url' && reference.url ? (
+                <a href={reference.url}>{reference.display_text}</a>
+              ) : reference.reference_type === 'recipe' &&
+                reference.linked_recipe_id &&
+                reference.linked_recipe_is_active ? (
+                <Link href={`/recipes/${reference.linked_recipe_id}`}>
+                  {reference.display_text}
+                </Link>
+              ) : (
+                reference.display_text
+              )}
+              {reference.is_protected_source && (
+                <>
+                  {' '}
+                  <span className="recipe-reference-locked-label">(protected source)</span>
+                </>
+              )}
+            </li>
+          ))}
+        </ul>
+      </section>
+    );
+  };
 
   const valueFor = (valueId: string | null) =>
     picklists.find((value) => value.id === valueId)?.value;
@@ -634,96 +679,93 @@ export default async function RecipeDetailPage({ params }: RecipeDetailPageProps
           />
         )}
         {recipe.ingredients.length === 0 && instructions}
-        {(recipe.pairings.length > 0 || recipe.incoming_pairings.length > 0) && (
-          <section
-            className="recipe-detail-section"
-            aria-labelledby="pairs-with-title"
-            data-private-output-only
+        {(hasSupportingContent || hasNutritionPerServing) && (
+          <div
+            className={`recipe-notes-nutrition${hasNutritionPerServing ? ' has-nutrition' : ''}${hasSupportingContent ? ' has-supporting-content' : ''}`}
           >
-            <h2 id="pairs-with-title">Pairs With</h2>
-            {recipe.pairings.length > 0 && (
-              <ul className="recipe-relationship-list">
-                {recipe.pairings.map((pairing) => (
-                  <li key={pairing.id}>
-                    {pairing.linked_recipe_id && pairing.linked_recipe_is_active ? (
-                      <Link href={`/recipes/${pairing.linked_recipe_id}`}>
-                        {pairing.display_text}
-                      </Link>
-                    ) : (
-                      pairing.display_text
+            {hasSupportingContent && (
+              <div className="recipe-detail-supporting-content">
+                {recipe.notes_markdown && (
+                  <section
+                    className="recipe-detail-section"
+                    aria-labelledby="notes-title"
+                    data-private-output-only
+                  >
+                    <h2 id="notes-title">Notes</h2>
+                    <p className="recipe-notes">{renderMarkdown(recipe.notes_markdown)}</p>
+                  </section>
+                )}
+                {recipe.used_in.length > 0 && (
+                  <section
+                    className="recipe-detail-section"
+                    aria-labelledby="used-in-title"
+                    data-private-output-only
+                  >
+                    <h2 id="used-in-title">Used in</h2>
+                    <ul className="recipe-relationship-list">
+                      {recipe.used_in.map((source) => (
+                        <li key={source.recipe_id}>
+                          {source.is_active ? (
+                            <Link href={`/recipes/${source.recipe_id}`}>{source.recipe_name}</Link>
+                          ) : (
+                            source.recipe_name
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                )}
+                {(recipe.pairings.length > 0 || recipe.incoming_pairings.length > 0) && (
+                  <section
+                    className="recipe-detail-section"
+                    aria-labelledby="pairs-with-title"
+                    data-private-output-only
+                  >
+                    <h2 id="pairs-with-title">Pairs With</h2>
+                    {recipe.pairings.length > 0 && (
+                      <ul className="recipe-relationship-list">
+                        {recipe.pairings.map((pairing) => (
+                          <li key={pairing.id}>
+                            {pairing.linked_recipe_id && pairing.linked_recipe_is_active ? (
+                              <Link href={`/recipes/${pairing.linked_recipe_id}`}>
+                                {pairing.display_text}
+                              </Link>
+                            ) : (
+                              pairing.display_text
+                            )}
+                          </li>
+                        ))}
+                      </ul>
                     )}
-                  </li>
-                ))}
-              </ul>
-            )}
-            {recipe.incoming_pairings.length > 0 && (
-              <div className="recipe-incoming-pairings">
-                <h3>Paired with this recipe</h3>
-                <ul className="recipe-relationship-list">
-                  {recipe.incoming_pairings.map((pairing) => (
-                    <li key={pairing.source_recipe_id}>
-                      {pairing.source_recipe_is_active ? (
-                        <Link href={`/recipes/${pairing.source_recipe_id}`}>
-                          {pairing.source_recipe_name}
-                        </Link>
-                      ) : (
-                        pairing.source_recipe_name
-                      )}
-                    </li>
-                  ))}
-                </ul>
+                    {recipe.incoming_pairings.length > 0 && (
+                      <div className="recipe-incoming-pairings">
+                        <h3>Paired with this recipe</h3>
+                        <ul className="recipe-relationship-list">
+                          {recipe.incoming_pairings.map((pairing) => (
+                            <li key={pairing.source_recipe_id}>
+                              {pairing.source_recipe_is_active ? (
+                                <Link href={`/recipes/${pairing.source_recipe_id}`}>
+                                  {pairing.source_recipe_name}
+                                </Link>
+                              ) : (
+                                pairing.source_recipe_name
+                              )}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </section>
+                )}
+                {renderReferencesSection(hasNutritionPerServing ? 'desktop' : 'single')}
               </div>
             )}
-          </section>
-        )}
-        {(recipe.notes_markdown || nutritionPerServing?.calories !== undefined) && (
-          <div className="recipe-notes-nutrition">
-            {recipe.notes_markdown && (
-              <section
-                className="recipe-detail-section"
-                aria-labelledby="notes-title"
-                data-private-output-only
-              >
-                <h2 id="notes-title">Notes</h2>
-                <p className="recipe-notes">{renderMarkdown(recipe.notes_markdown)}</p>
-              </section>
-            )}
-            <RecipeNutritionSection perServing={nutritionPerServing} />
+            {hasNutritionPerServing && <RecipeNutritionSection perServing={nutritionPerServing} />}
+            {/* Keep only the breakpoint-appropriate copy visible for matching reading order. */}
+            {hasNutritionPerServing && renderReferencesSection('mobile')}
           </div>
         )}
       </RecipeReaderProvider>
-      {recipe.references.length > 0 && (
-        <section
-          className="recipe-detail-section"
-          aria-labelledby="references-title"
-          data-private-output-only
-        >
-          <h2 id="references-title">References</h2>
-          <ul className="recipe-relationship-list">
-            {recipe.references.map((reference) => (
-              <li key={reference.id}>
-                {reference.reference_type === 'external_url' && reference.url ? (
-                  <a href={reference.url}>{reference.display_text}</a>
-                ) : reference.reference_type === 'recipe' &&
-                  reference.linked_recipe_id &&
-                  reference.linked_recipe_is_active ? (
-                  <Link href={`/recipes/${reference.linked_recipe_id}`}>
-                    {reference.display_text}
-                  </Link>
-                ) : (
-                  reference.display_text
-                )}
-                {reference.is_protected_source && (
-                  <>
-                    {' '}
-                    <span className="recipe-reference-locked-label">(protected source)</span>
-                  </>
-                )}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
       <Link className="recipe-history-link" href={`/recipes/${recipe.id}/history`}>
         History
       </Link>

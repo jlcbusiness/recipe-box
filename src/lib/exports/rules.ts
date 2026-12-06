@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { resolveRecipeAuthor } from '../recipes/author-rules';
 import type { PublicationType } from '../recipes/data';
 
-export const EXPORT_SCHEMA_VERSION = 18;
+export const EXPORT_SCHEMA_VERSION = 19;
 export const EXPORT_DATA_BYTES_LIMIT = 64 * 1024 * 1024;
 export const EXPORT_MEDIA_BYTES_LIMIT = 1024 * 1024 * 1024;
 export const DATABASE_EXPORT_REMINDER_DAYS = 30;
@@ -274,6 +274,8 @@ export const portableRecordFields: Record<ExportTableName, readonly string[]> = 
     'id',
     'recipe_id',
     'ingredient_id',
+    'linked_recipe_id',
+    'linked_recipe_name',
     'ingredient_set_id',
     'position',
     'is_main',
@@ -409,6 +411,7 @@ function portableRecord(table: ExportTableName, record: ExportRecord): ExportRec
 function makeRecordSet(
   snapshot: ExportSnapshot,
   scope: ExportScope,
+  preserveExternalRecipeLinks = false,
 ): Record<ExportTableName, ExportRecord[]> {
   const rows = Object.fromEntries(
     exportTableNames.map((table) => [table, tableRows(snapshot, table)]),
@@ -442,9 +445,18 @@ function makeRecordSet(
     }
   }
 
-  const recipeIngredients = rows.recipe_ingredients.filter((row) =>
-    recipeIds.has(relationId(row, 'recipe_id') ?? ''),
-  );
+  const recipeIngredients = rows.recipe_ingredients
+    .filter((row) => recipeIds.has(relationId(row, 'recipe_id') ?? ''))
+    .map((row) => {
+      const linkedRecipeId = relationId(row, 'linked_recipe_id');
+      return {
+        ...row,
+        linked_recipe_id:
+          linkedRecipeId && (recipeIds.has(linkedRecipeId) || preserveExternalRecipeLinks)
+            ? linkedRecipeId
+            : null,
+      };
+    });
   const recipeTimeEntries = rows.recipe_time_entries.filter((row) =>
     recipeIds.has(relationId(row, 'recipe_id') ?? ''),
   );
@@ -578,8 +590,12 @@ function makeRecordSet(
   return selected;
 }
 
-export function buildPortableData(snapshot: ExportSnapshot, scope: ExportScope): PortableData {
-  const records = makeRecordSet(snapshot, scope);
+export function buildPortableData(
+  snapshot: ExportSnapshot,
+  scope: ExportScope,
+  options: { preserveExternalRecipeLinks?: boolean } = {},
+): PortableData {
+  const records = makeRecordSet(snapshot, scope, options.preserveExternalRecipeLinks ?? false);
   const publicationsById = new Map(
     records.publications.flatMap((publication) =>
       typeof publication.id === 'string' ? [[publication.id, publication] as const] : [],

@@ -589,6 +589,96 @@ describe('database import planning', () => {
     expect(plannedIngredient.ingredient_set_id).not.toBe(sourceSetId);
   });
 
+  it('remaps linked recipe ingredient IDs when the target is in the imported recipe graph', () => {
+    const data = emptyData();
+    const targetRecipeId = '77777777-7777-4777-8777-777777777777';
+    const sourceRowId = '88888888-8888-4888-8888-888888888888';
+    data.records.recipes = [
+      { id: sourceRecipeId, name: 'Source recipe' },
+      { id: targetRecipeId, name: 'Target recipe' },
+    ];
+    data.records.recipe_ingredients = [
+      {
+        id: sourceRowId,
+        recipe_id: sourceRecipeId,
+        ingredient_id: null,
+        linked_recipe_id: targetRecipeId,
+        linked_recipe_name: 'Target recipe',
+      },
+    ];
+
+    let generatedId = 0;
+    const plan = planImport(
+      data,
+      {},
+      {},
+      () => `aaaaaaaa-bbbb-4aaa-8aaa-${(generatedId++).toString().padStart(12, '0')}`,
+    );
+
+    expect(plan.records.recipe_ingredients[0]).toMatchObject({
+      recipe_id: plan.idMappings.recipes.get(sourceRecipeId),
+      linked_recipe_id: plan.idMappings.recipes.get(targetRecipeId),
+      linked_recipe_name: 'Target recipe',
+    });
+    expect(plan.records.recipe_ingredients[0]?.linked_recipe_id).not.toBe(targetRecipeId);
+  });
+
+  it('keeps a single-recipe transfer detached instead of matching a local recipe by name', () => {
+    const data = emptyData();
+    const incomingTargetId = '77777777-7777-4777-8777-777777777777';
+    const existingTargetId = '88888888-8888-4888-8888-888888888888';
+    data.scope = { type: 'recipe', id: sourceRecipeId };
+    data.records.recipes = [{ id: sourceRecipeId, name: 'Source recipe' }];
+    data.records.recipe_ingredients = [
+      {
+        id: '99999999-9999-4999-8999-999999999999',
+        recipe_id: sourceRecipeId,
+        ingredient_id: null,
+        linked_recipe_id: incomingTargetId,
+        linked_recipe_name: 'Same title, different recipe',
+      },
+    ];
+
+    const plan = planImport(
+      data,
+      {
+        recipes: [
+          { id: destinationRecipeId, name: 'Source recipe', trashed_at: null },
+          { id: existingTargetId, name: 'Same title, different recipe', trashed_at: null },
+        ],
+      },
+      { [`recipe:${sourceRecipeId}`]: { action: 'duplicate', targetId: destinationRecipeId } },
+      () => newRecipeId,
+    );
+
+    expect(plan.records.recipe_ingredients[0]).toMatchObject({
+      linked_recipe_id: null,
+      linked_recipe_name: 'Same title, different recipe',
+    });
+    expect(plan.records.recipe_ingredients[0]?.linked_recipe_id).not.toBe(existingTargetId);
+
+    const sameAccountDuplicate = planImport(
+      data,
+      {
+        recipes: [
+          { id: destinationRecipeId, name: 'Source recipe', trashed_at: null },
+          { id: existingTargetId, name: 'Same title, different recipe', trashed_at: null },
+        ],
+      },
+      { [`recipe:${sourceRecipeId}`]: { action: 'duplicate', targetId: destinationRecipeId } },
+      () => newRecipeId,
+      { preserveExternalRecipeLinks: true },
+    );
+
+    expect(sameAccountDuplicate.records.recipe_ingredients[0]).toMatchObject({
+      linked_recipe_id: incomingTargetId,
+      linked_recipe_name: 'Same title, different recipe',
+    });
+    expect(sameAccountDuplicate.records.recipe_ingredients[0]?.linked_recipe_id).not.toBe(
+      existingTargetId,
+    );
+  });
+
   it('remaps publication IDs in explorer contexts and filters', () => {
     const { data, existing } = createInput();
     data.records.explorer_state = [

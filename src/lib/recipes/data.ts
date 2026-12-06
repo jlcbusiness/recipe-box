@@ -76,7 +76,10 @@ function sortTagOptions(tags: TagOption[]): TagOption[] {
 
 export type RecipeIngredient = {
   id: string;
-  ingredient_id: string;
+  ingredient_id: string | null;
+  linked_recipe_id?: string | null;
+  linked_recipe_name?: string | null;
+  linked_recipe_is_active?: boolean;
   ingredient_set_id: string;
   ingredient_name: string;
   position: number;
@@ -132,6 +135,12 @@ export type IncomingRecipePairing = {
   source_recipe_id: string;
   source_recipe_name: string;
   source_recipe_is_active: boolean;
+};
+
+export type RecipeUsedIn = {
+  recipe_id: string;
+  recipe_name: string;
+  is_active: boolean;
 };
 
 export type RecipeReference = {
@@ -192,6 +201,7 @@ export type RecipeRecord = {
   steps: RecipeInstructionStep[];
   pairings: RecipePairing[];
   incoming_pairings: IncomingRecipePairing[];
+  used_in: RecipeUsedIn[];
   references: RecipeReference[];
 };
 
@@ -488,7 +498,7 @@ export async function getRecipe(
   const { data: recipeIngredients, error: recipeIngredientsError } = await supabase
     .from('recipe_ingredients')
     .select(
-      'id, ingredient_id, ingredient_set_id, position, is_main, detail, alternate_note, preparation, portion_one_ratio, size_value, size_unit, nutrition_serving_size_override, nutrition_overrides',
+      'id, ingredient_id, linked_recipe_id, linked_recipe_name, ingredient_set_id, position, is_main, detail, alternate_note, preparation, portion_one_ratio, size_value, size_unit, nutrition_serving_size_override, nutrition_overrides',
     )
     .eq('recipe_id', recipeId)
     .order('position');
@@ -497,31 +507,34 @@ export async function getRecipe(
     throw new Error('Unable to load this recipe.');
   }
 
-  const [pairingsResult, incomingResult, referencesResult, timeEntriesResult] = await Promise.all([
-    supabase
-      .from('recipe_pairings')
-      .select('id, display_text, linked_recipe_id, position')
-      .eq('source_recipe_id', recipeId)
-      .order('position'),
-    supabase.from('recipe_pairings').select('source_recipe_id').eq('linked_recipe_id', recipeId),
-    supabase
-      .from('recipe_references')
-      .select(
-        'id, reference_type, display_text, linked_recipe_id, publication_id, url, position, is_protected_source, source_public_id',
-      )
-      .eq('recipe_id', recipeId)
-      .order('position'),
-    supabase
-      .from('recipe_time_entries')
-      .select('id, time_type_id, minutes, position')
-      .eq('recipe_id', recipeId)
-      .order('position'),
-  ]);
+  const [pairingsResult, incomingResult, referencesResult, timeEntriesResult, usedInResult] =
+    await Promise.all([
+      supabase
+        .from('recipe_pairings')
+        .select('id, display_text, linked_recipe_id, position')
+        .eq('source_recipe_id', recipeId)
+        .order('position'),
+      supabase.from('recipe_pairings').select('source_recipe_id').eq('linked_recipe_id', recipeId),
+      supabase
+        .from('recipe_references')
+        .select(
+          'id, reference_type, display_text, linked_recipe_id, publication_id, url, position, is_protected_source, source_public_id',
+        )
+        .eq('recipe_id', recipeId)
+        .order('position'),
+      supabase
+        .from('recipe_time_entries')
+        .select('id, time_type_id, minutes, position')
+        .eq('recipe_id', recipeId)
+        .order('position'),
+      supabase.rpc('get_recipe_used_in', { p_recipe_id: recipeId }),
+    ]);
   if (
     pairingsResult.error ||
     incomingResult.error ||
     referencesResult.error ||
-    timeEntriesResult.error
+    timeEntriesResult.error ||
+    usedInResult.error
   ) {
     throw new Error('Unable to load this recipe.');
   }
@@ -559,20 +572,43 @@ export async function getRecipe(
       ...incoming.map((pairing) => pairing.source_recipe_id),
     ]),
   ];
-  const recipeTargetsResult = await Promise.all([
+  const linkedRecipeIds = [
+    ...new Set(
+      (recipeIngredients ?? [])
+        .map((row) => row.linked_recipe_id)
+        .filter((id): id is string => id !== null),
+    ),
+  ];
+  const [resolvedRecipeTargets, linkedRecipeTargetsResult] = await Promise.all([
     recipeTargetIds.length
       ? supabase.from('recipes').select('id, name, trashed_at').in('id', recipeTargetIds)
       : Promise.resolve({ data: [], error: null }),
+    linkedRecipeIds.length
+      ? supabase.rpc('get_recipe_link_target_states', { p_recipe_ids: linkedRecipeIds })
+      : Promise.resolve({ data: [], error: null }),
   ]);
-  const [resolvedRecipeTargets] = recipeTargetsResult;
-  if (resolvedRecipeTargets.error) {
+  if (resolvedRecipeTargets.error || linkedRecipeTargetsResult.error) {
     throw new Error('Unable to load this recipe.');
   }
   const recipeTargets = new Map(
     (resolvedRecipeTargets.data ?? []).map((target) => [target.id, target]),
   );
+  const linkedRecipeTargetStates = new Map(
+    (
+      (linkedRecipeTargetsResult.data ?? []) as {
+        recipe_id: string;
+        is_active: boolean;
+      }[]
+    ).map(({ recipe_id, is_active }) => [recipe_id, is_active]),
+  );
 
-  const ingredientIds = [...new Set((recipeIngredients ?? []).map((row) => row.ingredient_id))];
+  const ingredientIds = [
+    ...new Set(
+      (recipeIngredients ?? [])
+        .map((row) => row.ingredient_id)
+        .filter((id): id is string => id !== null),
+    ),
+  ];
   const recipeIngredientIds = (recipeIngredients ?? []).map((row) => row.id);
   let ingredientNames = new Map<string, string>();
   let nutritionSettings = new Map<string, IngredientNutritionSettings>();
@@ -660,12 +696,24 @@ export async function getRecipe(
     ingredient_sets: ingredientSets ?? [],
     ingredients: (recipeIngredients ?? []).map((row) => ({
       ...row,
-      ingredient_name: ingredientNames.get(row.ingredient_id) ?? '',
+      ingredient_name:
+        (row.ingredient_id ? ingredientNames.get(row.ingredient_id) : undefined) ??
+        row.linked_recipe_name ??
+        '',
+      linked_recipe_is_active: row.linked_recipe_id
+        ? (linkedRecipeTargetStates.get(row.linked_recipe_id) ?? false)
+        : false,
       nutrition_serving_size_override: row.nutrition_serving_size_override as NutritionBasis | null,
       nutrition_overrides: (row.nutrition_overrides ?? {}) as NutritionFieldOverrides,
-      nutrition_profile: nutritionSettings.get(row.ingredient_id)?.profile ?? null,
-      nutrition_equivalent: nutritionSettings.get(row.ingredient_id)?.equivalent ?? null,
-      density: nutritionSettings.get(row.ingredient_id)?.density ?? null,
+      nutrition_profile: row.ingredient_id
+        ? (nutritionSettings.get(row.ingredient_id)?.profile ?? null)
+        : null,
+      nutrition_equivalent: row.ingredient_id
+        ? (nutritionSettings.get(row.ingredient_id)?.equivalent ?? null)
+        : null,
+      density: row.ingredient_id
+        ? (nutritionSettings.get(row.ingredient_id)?.density ?? null)
+        : null,
       measurements: measurementsByIngredient.get(row.id) ?? [],
     })),
     steps: (recipeSteps ?? []) as RecipeInstructionStep[],
@@ -680,6 +728,7 @@ export async function getRecipe(
       source_recipe_name: recipeTargets.get(pairing.source_recipe_id)?.name ?? '',
       source_recipe_is_active: recipeTargets.get(pairing.source_recipe_id)?.trashed_at === null,
     })),
+    used_in: (usedInResult.data ?? []) as RecipeUsedIn[],
     references: (referencesResult.data ?? []).map((recipeReference) => ({
       ...recipeReference,
       reference_type: recipeReference.reference_type as RecipeReference['reference_type'],
@@ -757,7 +806,7 @@ export async function getRecipeExplorerColumnValues(
       .in('id', recipeIds),
     supabase
       .from('recipe_ingredients')
-      .select('recipe_id, ingredient_id, position, is_main')
+      .select('recipe_id, ingredient_id, linked_recipe_name, position, is_main')
       .in('recipe_id', recipeIds)
       .eq('is_main', true)
       .order('position'),
@@ -802,7 +851,13 @@ export async function getRecipeExplorerColumnValues(
     ).map(({ recipe_id, nutrition_values }) => [recipe_id, nutrition_values]),
   );
   const mainIngredients = ingredientsResult.data ?? [];
-  const ingredientIds = [...new Set(mainIngredients.map(({ ingredient_id }) => ingredient_id))];
+  const ingredientIds = [
+    ...new Set(
+      mainIngredients
+        .map(({ ingredient_id }) => ingredient_id)
+        .filter((id): id is string => id !== null),
+    ),
+  ];
   const publicationIds = [
     ...new Set(
       recipesResult.data
@@ -870,7 +925,9 @@ export async function getRecipeExplorerColumnValues(
   const ingredientsByRecipe = new Map<string, string[]>();
   for (const ingredient of mainIngredients) {
     const values = ingredientsByRecipe.get(ingredient.recipe_id) ?? [];
-    const name = ingredientNameById.get(ingredient.ingredient_id);
+    const name =
+      (ingredient.ingredient_id ? ingredientNameById.get(ingredient.ingredient_id) : undefined) ??
+      ingredient.linked_recipe_name;
     if (name) values.push(name);
     ingredientsByRecipe.set(ingredient.recipe_id, values);
   }

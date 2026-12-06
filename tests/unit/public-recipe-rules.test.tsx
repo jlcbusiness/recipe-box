@@ -133,6 +133,7 @@ const privateRecipe = {
       source_recipe_is_active: true,
     },
   ],
+  used_in: [],
   references: [
     {
       id: 'recipe-reference-id',

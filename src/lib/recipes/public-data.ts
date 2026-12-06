@@ -97,6 +97,7 @@ type IngredientRow = Pick<
   RecipeIngredient,
   | 'id'
   | 'ingredient_id'
+  | 'linked_recipe_name'
   | 'ingredient_set_id'
   | 'position'
   | 'is_main'
@@ -267,7 +268,7 @@ async function loadPublicRecipePageData(publicId: string): Promise<LoadedPublicR
     supabase
       .from('recipe_ingredients')
       .select(
-        'id, ingredient_id, ingredient_set_id, position, is_main, detail, alternate_note, preparation, portion_one_ratio, size_value, size_unit, nutrition_serving_size_override, nutrition_overrides',
+        'id, ingredient_id, linked_recipe_name, ingredient_set_id, position, is_main, detail, alternate_note, preparation, portion_one_ratio, size_value, size_unit, nutrition_serving_size_override, nutrition_overrides',
       )
       .eq('account_id', recipeRow.account_id)
       .eq('recipe_id', recipeRow.id)
@@ -339,7 +340,13 @@ async function loadPublicRecipePageData(publicId: string): Promise<LoadedPublicR
   });
 
   const ingredientRows = (ingredientResult.data ?? []) as IngredientRow[];
-  const ingredientIds = [...new Set(ingredientRows.map((ingredient) => ingredient.ingredient_id))];
+  const ingredientIds = [
+    ...new Set(
+      ingredientRows
+        .map((ingredient) => ingredient.ingredient_id)
+        .filter((id): id is string => id !== null),
+    ),
+  ];
   const ingredientRowIds = ingredientRows.map((ingredient) => ingredient.id);
   const [canonicalResult, measurementResult, profileResult, equivalentResult, densityResult] =
     await Promise.all([
@@ -474,16 +481,27 @@ async function loadPublicRecipePageData(publicId: string): Promise<LoadedPublicR
   );
   const ingredients: RecipeIngredient[] = ingredientRows.map((ingredient) => ({
     ...ingredient,
-    ingredient_name: ingredientNames.get(ingredient.ingredient_id) ?? '',
+    ingredient_name:
+      (ingredient.ingredient_id ? ingredientNames.get(ingredient.ingredient_id) : undefined) ??
+      ingredient.linked_recipe_name ??
+      '',
+    linked_recipe_id: null,
+    linked_recipe_is_active: false,
     portion_one_ratio: ingredient.portion_one_ratio,
     size_value: ingredient.size_value,
     size_unit: ingredient.size_unit,
     nutrition_serving_size_override:
       ingredient.nutrition_serving_size_override as NutritionBasis | null,
     nutrition_overrides: ingredient.nutrition_overrides as RecipeIngredient['nutrition_overrides'],
-    nutrition_profile: profileByIngredient.get(ingredient.ingredient_id) ?? null,
-    nutrition_equivalent: equivalentByIngredient.get(ingredient.ingredient_id) ?? null,
-    density: densityByIngredient.get(ingredient.ingredient_id) ?? null,
+    nutrition_profile: ingredient.ingredient_id
+      ? (profileByIngredient.get(ingredient.ingredient_id) ?? null)
+      : null,
+    nutrition_equivalent: ingredient.ingredient_id
+      ? (equivalentByIngredient.get(ingredient.ingredient_id) ?? null)
+      : null,
+    density: ingredient.ingredient_id
+      ? (densityByIngredient.get(ingredient.ingredient_id) ?? null)
+      : null,
     measurements: measurementsByIngredient.get(ingredient.id) ?? [],
   }));
   const nutritionPerServing = calculateRecipeNutrition(

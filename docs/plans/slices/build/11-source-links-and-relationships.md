@@ -81,8 +81,8 @@ Fold 6.
   citations are plain text. Detail mode renders Pairs With and References as
   unordered lists; public pages render links as static text, consistent with
   the public recipe contract.
-- In recipe detail and edit, Pairs With follows the other recipe content,
-  Notes follows Pairs With, and References follows Notes.
+- In recipe detail, Notes precedes Pairs With and References follows it. In
+  edit mode, Pairs With precedes Notes and References follows Notes.
 - On mobile, recipe metadata controls share a 36px height, Magazine Url fields
   appear below Citation, and remove controls align with their fields. Add
   controls are content-sized and 36px tall; recipe-reference pickers use their

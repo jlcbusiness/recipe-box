@@ -31,6 +31,7 @@ export type RecipeImportOptions = {
   destinationPublicationIds?: Readonly<Record<string, string>>;
   omitMissingSourcePublication?: boolean;
   omitRecipeIds?: readonly string[];
+  preserveExternalRecipeLinks?: boolean;
 };
 
 const conflictKey = (kind: 'recipe' | 'publication', id: string) => `${kind}:${id}`;
@@ -464,6 +465,12 @@ export function planImport(
     );
     return candidates.length === 1 ? (candidates[0].id ?? null) : null;
   };
+  const mapIngredientRecipeLink = (value: unknown) => {
+    if (typeof value !== 'string') return null;
+    return (
+      idMappings.recipes.get(value) ?? (recipeOptions.preserveExternalRecipeLinks ? value : null)
+    );
+  };
   const mapExplorerPublicationId = (value: unknown) => {
     if (typeof value === 'string') {
       return idMappings.publications.get(value) ?? value;
@@ -591,6 +598,7 @@ export function planImport(
       id: mappedId('recipe_ingredients', record.id, 'recipe ingredient'),
       recipe_id: mappedId('recipes', record.recipe_id, 'recipe'),
       ingredient_id: mappedId('ingredients', record.ingredient_id, 'ingredient'),
+      linked_recipe_id: mapIngredientRecipeLink(record.linked_recipe_id),
       ingredient_set_id: mappedId(
         'recipe_ingredient_sets',
         record.ingredient_set_id,

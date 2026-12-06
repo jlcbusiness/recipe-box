@@ -383,6 +383,574 @@ test('ingredient rows are owner-scoped, ordered, and atomic @e2e @ingredientRows
   }
 });
 
+test('recipe ingredients save as owner-scoped links and appear in Used in, not Pairs With @e2e @recipeIngredientLink', async ({
+  page,
+  request,
+}) => {
+  const owner = await createTestUser(request);
+  const otherOwner = await createTestUser(request);
+  const config = await getLocalSupabaseConfig();
+  const ownerHeaders = {
+    apikey: config.anonKey,
+    Authorization: `Bearer ${owner.accessToken}`,
+  };
+  const otherHeaders = {
+    apikey: config.anonKey,
+    Authorization: `Bearer ${otherOwner.accessToken}`,
+  };
+
+  try {
+    const targetResponse = await request.post(`${config.apiUrl}/rest/v1/rpc/save_recipe`, {
+      headers: ownerHeaders,
+      data: {
+        ...recipePayload('Linked target recipe', []),
+        p_serves: 4,
+        p_notes_markdown: 'Notes for the linked target.',
+      },
+    });
+    expect(targetResponse.ok(), await targetResponse.text()).toBeTruthy();
+    const [target] = (await targetResponse.json()) as { id: string; version: number }[];
+    const serviceHeaders = {
+      apikey: config.serviceRoleKey,
+      Authorization: `Bearer ${config.serviceRoleKey}`,
+    };
+    const nutritionSeedResponse = await request.patch(
+      `${config.apiUrl}/rest/v1/recipes?id=eq.${target.id}&select=version`,
+      {
+        headers: { ...serviceHeaders, Prefer: 'return=representation' },
+        data: { nutrition_overrides: { calories: 400 } },
+      },
+    );
+    expect(nutritionSeedResponse.ok(), await nutritionSeedResponse.text()).toBeTruthy();
+    const [nutritionSeed] = (await nutritionSeedResponse.json()) as { version: number }[];
+    const targetVersion = nutritionSeed.version;
+    const pairingSeedResponse = await request.post(`${config.apiUrl}/rest/v1/recipe_pairings`, {
+      headers: serviceHeaders,
+      data: {
+        account_id: owner.id,
+        source_recipe_id: target.id,
+        linked_recipe_id: null,
+        display_text: 'Garden salad',
+        position: 0,
+      },
+    });
+    expect(pairingSeedResponse.ok(), await pairingSeedResponse.text()).toBeTruthy();
+    const referenceSeedResponse = await request.post(`${config.apiUrl}/rest/v1/recipe_references`, {
+      headers: serviceHeaders,
+      data: {
+        account_id: owner.id,
+        recipe_id: target.id,
+        reference_type: 'printed_citation',
+        publication_id: null,
+        display_text: 'Family cookbook, p. 10',
+        url: null,
+        position: 0,
+      },
+    });
+    expect(referenceSeedResponse.ok(), await referenceSeedResponse.text()).toBeTruthy();
+
+    const foreignTargetResponse = await request.post(`${config.apiUrl}/rest/v1/rpc/save_recipe`, {
+      headers: otherHeaders,
+      data: recipePayload('Foreign linked recipe', []),
+    });
+    expect(foreignTargetResponse.ok(), await foreignTargetResponse.text()).toBeTruthy();
+    const [foreignTarget] = (await foreignTargetResponse.json()) as {
+      id: string;
+      version: number;
+    }[];
+
+    const linkedRow = {
+      ingredient_id: null,
+      ingredient_name: null,
+      linked_recipe_id: target.id,
+      linked_recipe_name: 'Linked target recipe',
+      is_main: true,
+      detail: 'small batch',
+      alternate_note: 'adjust seasoning',
+      preparation: '',
+      measurements: [
+        {
+          measurement_type: 'count',
+          amount_min: 1,
+          amount_max: null,
+          unit_code: null,
+          picklist_value_id: null,
+          amount_is_a: false,
+        },
+      ],
+    };
+    const sourceResponse = await request.post(`${config.apiUrl}/rest/v1/rpc/save_recipe`, {
+      headers: ownerHeaders,
+      data: recipePayload('Recipe with linked ingredient', [linkedRow]),
+    });
+    expect(sourceResponse.ok(), await sourceResponse.text()).toBeTruthy();
+    const [source] = (await sourceResponse.json()) as { id: string; version: number }[];
+
+    const historyResponse = await request.get(
+      `${config.apiUrl}/rest/v1/recipe_history?select=event_type,after_data&record_id=eq.${source.id}&event_type=eq.recipe.created`,
+      { headers: ownerHeaders },
+    );
+    expect(historyResponse.ok(), await historyResponse.text()).toBeTruthy();
+    expect(await historyResponse.json()).toMatchObject([
+      {
+        after_data: {
+          ingredients: [
+            {
+              ingredient_id: null,
+              linked_recipe_id: target.id,
+              linked_recipe_name: 'Linked target recipe',
+              name: 'Linked target recipe',
+            },
+          ],
+        },
+      },
+    ]);
+
+    const mainIngredientSearchResponse = await request.post(
+      `${config.apiUrl}/rest/v1/rpc/search_recipes`,
+      {
+        headers: ownerHeaders,
+        data: {
+          p_query: null,
+          p_filters: [
+            { field: 'main_ingredient_text', operator: 'matches', value: 'linked target' },
+          ],
+          p_sort_key: 'name',
+          p_limit: 50,
+          p_offset: 0,
+        },
+      },
+    );
+    expect(
+      mainIngredientSearchResponse.ok(),
+      await mainIngredientSearchResponse.text(),
+    ).toBeTruthy();
+    expect(
+      ((await mainIngredientSearchResponse.json()) as { recipe_name: string }[]).map(
+        ({ recipe_name }) => recipe_name,
+      ),
+    ).toContain('Recipe with linked ingredient');
+    const fullTextSearchResponse = await request.post(
+      `${config.apiUrl}/rest/v1/rpc/search_recipes`,
+      {
+        headers: ownerHeaders,
+        data: {
+          p_query: 'linked target recipe',
+          p_filters: [],
+          p_sort_key: 'name',
+          p_limit: 50,
+          p_offset: 0,
+        },
+      },
+    );
+    expect(fullTextSearchResponse.ok(), await fullTextSearchResponse.text()).toBeTruthy();
+    expect(
+      ((await fullTextSearchResponse.json()) as { recipe_name: string }[]).map(
+        ({ recipe_name }) => recipe_name,
+      ),
+    ).toContain('Recipe with linked ingredient');
+
+    const storedRowsResponse = await request.get(
+      `${config.apiUrl}/rest/v1/recipe_ingredients?select=ingredient_id,linked_recipe_id,linked_recipe_name,is_main,detail,alternate_note,preparation&recipe_id=eq.${source.id}`,
+      { headers: ownerHeaders },
+    );
+    expect(await storedRowsResponse.json()).toEqual([
+      {
+        ingredient_id: null,
+        linked_recipe_id: target.id,
+        linked_recipe_name: 'Linked target recipe',
+        is_main: true,
+        detail: 'small batch',
+        alternate_note: 'adjust seasoning',
+        preparation: '',
+      },
+    ]);
+
+    const catalogQuery = new URLSearchParams({
+      select: 'id',
+      account_id: `eq.${owner.id}`,
+      name: 'eq.Linked target recipe',
+    });
+    const catalogResponse = await request.get(
+      `${config.apiUrl}/rest/v1/ingredients?${catalogQuery}`,
+      { headers: ownerHeaders },
+    );
+    expect(await catalogResponse.json()).toEqual([]);
+    const pairingsResponse = await request.get(
+      `${config.apiUrl}/rest/v1/recipe_pairings?select=id&source_recipe_id=eq.${source.id}`,
+      { headers: ownerHeaders },
+    );
+    expect(await pairingsResponse.json()).toEqual([]);
+
+    const alphaSourceResponse = await request.post(`${config.apiUrl}/rest/v1/rpc/save_recipe`, {
+      headers: ownerHeaders,
+      data: recipePayload('Alpha linked source', [
+        { ...linkedRow },
+        { ...linkedRow, detail: 'another portion' },
+      ]),
+    });
+    expect(alphaSourceResponse.ok(), await alphaSourceResponse.text()).toBeTruthy();
+    const [alphaSource] = (await alphaSourceResponse.json()) as {
+      id: string;
+      version: number;
+    }[];
+
+    await signIn(page, owner.email, owner.password);
+    await page.goto(`/recipes/${target.id}`);
+    const supportingContent = page.locator('.recipe-detail-supporting-content');
+    await expect(supportingContent).toBeVisible();
+    await expect(supportingContent.locator('h2:visible')).toHaveText([
+      'Notes',
+      'Used in',
+      'Pairs With',
+      'References',
+    ]);
+    await expect(page.getByRole('region', { name: 'Nutrition Per Serving' })).toBeVisible();
+    const detailSectionHeadings = page.locator('.recipe-notes-nutrition h2:visible');
+
+    const originalViewport = await page.evaluate(() => ({
+      width: window.innerWidth,
+      height: window.innerHeight,
+    }));
+    const nutritionSection = page.locator('.recipe-nutrition-section');
+    for (const width of [1024, 761, 760, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      const supportingBounds = await supportingContent.boundingBox();
+      const nutritionBounds = await nutritionSection.boundingBox();
+      if (!supportingBounds || !nutritionBounds) {
+        throw new Error('Recipe detail columns must remain visible at every tested width.');
+      }
+      await expect(detailSectionHeadings).toHaveText(
+        width >= 761
+          ? ['Notes', 'Used in', 'Pairs With', 'References', 'Nutrition Per Serving']
+          : ['Notes', 'Used in', 'Pairs With', 'Nutrition Per Serving', 'References'],
+      );
+      await expect(page.getByRole('heading', { name: 'References', exact: true })).toHaveCount(1);
+      await expect(supportingContent.locator('h2:visible')).toHaveText(
+        width >= 761
+          ? ['Notes', 'Used in', 'Pairs With', 'References']
+          : ['Notes', 'Used in', 'Pairs With'],
+      );
+      expect(supportingBounds.x + supportingBounds.width).toBeLessThanOrEqual(width);
+      expect(nutritionBounds.x + nutritionBounds.width).toBeLessThanOrEqual(width);
+
+      if (width >= 761) {
+        expect(supportingBounds.x).toBeGreaterThanOrEqual(
+          nutritionBounds.x + nutritionBounds.width,
+        );
+        expect(Math.abs(supportingBounds.y - nutritionBounds.y)).toBeLessThanOrEqual(2);
+      } else {
+        expect(supportingBounds.y).toBeLessThan(nutritionBounds.y);
+        expect(Math.abs(supportingBounds.x - nutritionBounds.x)).toBeLessThanOrEqual(2);
+        const referencesBounds = await page
+          .locator('.recipe-detail-references-mobile')
+          .boundingBox();
+        if (!referencesBounds) {
+          throw new Error('Mobile References must remain visible after Nutrition.');
+        }
+        expect(referencesBounds.y).toBeGreaterThanOrEqual(
+          nutritionBounds.y + nutritionBounds.height,
+        );
+      }
+
+      if (width < 761) {
+        const documentWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+        expect(documentWidth).toBeLessThanOrEqual(width);
+      }
+    }
+    await page.setViewportSize(originalViewport);
+
+    const usedInSection = page.locator('section[aria-labelledby="used-in-title"]');
+    await expect(usedInSection).toBeVisible();
+    await expect(usedInSection.locator('li')).toHaveText([
+      'Alpha linked source',
+      'Recipe with linked ingredient',
+    ]);
+
+    const trashAlphaResponse = await request.post(`${config.apiUrl}/rest/v1/rpc/trash_recipe`, {
+      headers: ownerHeaders,
+      data: { p_recipe_id: alphaSource.id, p_expected_version: alphaSource.version },
+    });
+    expect(trashAlphaResponse.ok(), await trashAlphaResponse.text()).toBeTruthy();
+    await page.reload();
+    await expect(usedInSection.getByRole('link', { name: 'Alpha linked source' })).toHaveCount(0);
+    await expect(usedInSection.getByText('Alpha linked source', { exact: true })).toBeVisible();
+
+    const restoreAlphaResponse = await request.post(`${config.apiUrl}/rest/v1/rpc/restore_recipe`, {
+      headers: ownerHeaders,
+      data: { p_recipe_id: alphaSource.id, p_expected_version: alphaSource.version + 1 },
+    });
+    expect(restoreAlphaResponse.ok(), await restoreAlphaResponse.text()).toBeTruthy();
+    await page.reload();
+    await expect(usedInSection.getByRole('link', { name: 'Alpha linked source' })).toBeVisible();
+
+    const unusedTargetResponse = await request.post(`${config.apiUrl}/rest/v1/rpc/save_recipe`, {
+      headers: ownerHeaders,
+      data: {
+        ...recipePayload('Unused target recipe', []),
+        p_notes_markdown: 'Notes without nutrition.',
+      },
+    });
+    expect(unusedTargetResponse.ok(), await unusedTargetResponse.text()).toBeTruthy();
+    const [unusedTarget] = (await unusedTargetResponse.json()) as { id: string }[];
+    const unusedTargetPairingResponse = await request.post(
+      `${config.apiUrl}/rest/v1/recipe_pairings`,
+      {
+        headers: serviceHeaders,
+        data: {
+          account_id: owner.id,
+          source_recipe_id: unusedTarget.id,
+          linked_recipe_id: null,
+          display_text: 'Roasted vegetables',
+          position: 0,
+        },
+      },
+    );
+    expect(unusedTargetPairingResponse.ok(), await unusedTargetPairingResponse.text()).toBeTruthy();
+    const unusedTargetReferenceResponse = await request.post(
+      `${config.apiUrl}/rest/v1/recipe_references`,
+      {
+        headers: serviceHeaders,
+        data: {
+          account_id: owner.id,
+          recipe_id: unusedTarget.id,
+          reference_type: 'printed_citation',
+          publication_id: null,
+          display_text: 'Notes from home',
+          url: null,
+          position: 0,
+        },
+      },
+    );
+    expect(
+      unusedTargetReferenceResponse.ok(),
+      await unusedTargetReferenceResponse.text(),
+    ).toBeTruthy();
+    await page.goto(`/recipes/${unusedTarget.id}`);
+    await expect(page.getByRole('heading', { name: 'Used in', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Nutrition Per Serving' })).toHaveCount(0);
+    const noNutritionGroup = page.locator('.recipe-notes-nutrition');
+    const noNutritionContent = page.locator('.recipe-detail-supporting-content');
+    await expect(noNutritionContent.locator('h2:visible')).toHaveText([
+      'Notes',
+      'Pairs With',
+      'References',
+    ]);
+    await page.setViewportSize({ width: 1024, height: 900 });
+    const noNutritionGroupBounds = await noNutritionGroup.boundingBox();
+    const noNutritionContentBounds = await noNutritionContent.boundingBox();
+    if (!noNutritionGroupBounds || !noNutritionContentBounds) {
+      throw new Error('Recipe detail content must be visible when Nutrition is absent.');
+    }
+    expect(Math.abs(noNutritionContentBounds.x - noNutritionGroupBounds.x)).toBeLessThanOrEqual(2);
+    expect(
+      Math.abs(noNutritionContentBounds.width - noNutritionGroupBounds.width),
+    ).toBeLessThanOrEqual(2);
+    await page.setViewportSize(originalViewport);
+
+    for (const linkedRecipeId of [foreignTarget.id, source.id]) {
+      const rejectedResponse = await request.post(`${config.apiUrl}/rest/v1/rpc/save_recipe`, {
+        headers: ownerHeaders,
+        data: {
+          ...recipePayload('Recipe with linked ingredient', [
+            { ...linkedRow, linked_recipe_id: linkedRecipeId },
+          ]),
+          p_recipe_id: source.id,
+          p_expected_version: source.version,
+        },
+      });
+      expect(rejectedResponse.ok()).toBe(false);
+    }
+
+    const trashTargetResponse = await request.post(`${config.apiUrl}/rest/v1/rpc/trash_recipe`, {
+      headers: ownerHeaders,
+      data: { p_recipe_id: target.id, p_expected_version: targetVersion },
+    });
+    expect(trashTargetResponse.ok(), await trashTargetResponse.text()).toBeTruthy();
+    await page.goto(`/recipes/${source.id}`);
+    await expect(page.getByRole('link', { name: /linked target recipe/i })).toHaveCount(0);
+    await expect(
+      page
+        .getByRole('region', { name: 'Ingredients' })
+        .getByRole('listitem')
+        .filter({ hasText: /linked target recipe/i }),
+    ).toContainText(/linked target recipe/i);
+
+    const restoreTargetResponse = await request.post(
+      `${config.apiUrl}/rest/v1/rpc/restore_recipe`,
+      {
+        headers: ownerHeaders,
+        data: { p_recipe_id: target.id, p_expected_version: targetVersion + 1 },
+      },
+    );
+    expect(restoreTargetResponse.ok(), await restoreTargetResponse.text()).toBeTruthy();
+    await page.reload();
+    await expect(page.getByRole('link', { name: /linked target recipe/i })).toHaveAttribute(
+      'href',
+      `/recipes/${target.id}`,
+    );
+
+    const trashTargetAgainResponse = await request.post(
+      `${config.apiUrl}/rest/v1/rpc/trash_recipe`,
+      {
+        headers: ownerHeaders,
+        data: { p_recipe_id: target.id, p_expected_version: targetVersion + 2 },
+      },
+    );
+    expect(trashTargetAgainResponse.ok(), await trashTargetAgainResponse.text()).toBeTruthy();
+    const purgeTargetResponse = await request.post(
+      `${config.apiUrl}/rest/v1/rpc/purge_trashed_item`,
+      {
+        headers: ownerHeaders,
+        data: {
+          p_item_type: 'recipe',
+          p_item_id: target.id,
+          p_expected_version: targetVersion + 3,
+          p_recipe_disposition: null,
+        },
+      },
+    );
+    expect(purgeTargetResponse.ok(), await purgeTargetResponse.text()).toBeTruthy();
+
+    const unchangedRowsResponse = await request.get(
+      `${config.apiUrl}/rest/v1/recipe_ingredients?select=linked_recipe_id,linked_recipe_name&recipe_id=eq.${source.id}`,
+      { headers: ownerHeaders },
+    );
+    expect(await unchangedRowsResponse.json()).toEqual([
+      { linked_recipe_id: null, linked_recipe_name: 'Linked target recipe' },
+    ]);
+  } finally {
+    await deleteTestUser(request, otherOwner);
+    await deleteTestUser(request, owner);
+  }
+});
+
+test('## selects a recipe ingredient and preserves its count and notes on desktop and mobile @e2e @a11y @recipeIngredientLink', async ({
+  page,
+  request,
+}) => {
+  const user = await createTestUser(request);
+  const config = await getLocalSupabaseConfig();
+  const headers = {
+    apikey: config.anonKey,
+    Authorization: `Bearer ${user.accessToken}`,
+  };
+
+  try {
+    const targetResponse = await request.post(`${config.apiUrl}/rest/v1/rpc/save_recipe`, {
+      headers,
+      data: recipePayload('Roast Chicken', []),
+    });
+    expect(targetResponse.ok(), await targetResponse.text()).toBeTruthy();
+    const [target] = (await targetResponse.json()) as { id: string }[];
+
+    await signIn(page, user.email, user.password);
+    for (const viewport of [
+      { width: 1024, height: 768 },
+      { width: 390, height: 520 },
+    ]) {
+      await page.setViewportSize(viewport);
+      await page.goto('/recipes/new');
+      const sourceName = `Recipe link ${viewport.width}`;
+      await page.getByLabel('Name').fill(sourceName);
+
+      const isMobile = viewport.width <= 900;
+      const list = page.getByRole('table', {
+        name: isMobile ? 'Recipe ingredients on mobile' : 'Recipe ingredients',
+        exact: true,
+      });
+      let editor: Locator;
+      let ingredientInput: Locator;
+      if (isMobile) {
+        await list.getByRole('button', { name: 'Enter ingredient' }).click();
+        editor = page.getByRole('dialog', { name: 'Ingredient details' });
+        ingredientInput = editor.getByRole('combobox', { name: 'Ingredient', exact: true });
+      } else {
+        await list.locator('[aria-label="Add ingredient row"]').click();
+        editor = list;
+        ingredientInput = page.getByRole('combobox', { name: 'Ingredient, row 1' });
+      }
+
+      await ingredientInput.fill('#roast');
+      await expect(page.getByRole('option', { name: /Roast Chicken/ })).toHaveCount(0);
+      if (!isMobile) {
+        await ingredientInput.press('Escape');
+        await expect(list.locator('tbody tr[data-row-id]')).toHaveCount(1);
+        await list.locator('[aria-label="Add ingredient row"]').click();
+      }
+      ingredientInput = isMobile
+        ? editor.getByRole('combobox', { name: 'Ingredient', exact: true })
+        : page.getByRole('combobox', { name: 'Ingredient, row 1' });
+      await ingredientInput.fill('##roast');
+      const recipeSuggestion = page.getByRole('option', { name: 'Roast Chicken', exact: true });
+      await expect(recipeSuggestion).toBeVisible();
+      if (isMobile) {
+        await recipeSuggestion.click();
+      } else {
+        await ingredientInput.press('ArrowDown');
+        await ingredientInput.press('Enter');
+      }
+      if (isMobile) {
+        await expect(ingredientInput).toHaveValue('##roast-chicken');
+      } else {
+        const ingredientCell = list.getByRole('cell', { name: 'Ingredient, row 1' });
+        await expect(ingredientCell).toHaveText('Roast Chicken');
+        await ingredientCell.click();
+        ingredientInput = page.getByRole('combobox', { name: 'Ingredient, row 1' });
+        await expect(ingredientInput).toHaveValue('##roast-chicken');
+      }
+      await expect(page.getByRole('textbox', { name: 'Count amount, row 1' })).toHaveValue('1');
+
+      if (isMobile) {
+        await expect(
+          editor.getByRole('combobox', { name: 'Preparation', exact: true }),
+        ).toHaveCount(0);
+        await editor.getByRole('textbox', { name: 'Specifics' }).fill('variation');
+        await editor.getByRole('textbox', { name: 'Alternative / note' }).fill('adjust seasoning');
+        await editor.getByRole('button', { name: 'Submit' }).click();
+      } else {
+        await expect(list.locator('[aria-label="Preparation, row 1"]')).toHaveText('');
+        await list.locator('[aria-label="Specifics, row 1"]').click();
+        await page.getByRole('textbox', { name: 'Specifics, row 1' }).fill('variation');
+        await page.keyboard.press('Enter');
+        await list.locator('[aria-label="Alternative / note, row 1"]').click();
+        await page
+          .getByRole('textbox', { name: 'Alternative / note, row 1' })
+          .fill('adjust seasoning');
+        await page.keyboard.press('Enter');
+      }
+
+      await page.getByRole('button', { name: 'Save recipe' }).click();
+      await expect(page.getByRole('heading', { name: sourceName, exact: true })).toBeVisible();
+      await expect(page.getByText(/variation/i)).toBeVisible();
+      await expect(page.getByText(/adjust seasoning/i)).toBeVisible();
+      const ingredientSurface = isMobile
+        ? '.recipe-ingredient-first-table-scroll'
+        : '.recipe-ingredient-list';
+      const accessibility = await new AxeBuilder({ page }).include(ingredientSurface).analyze();
+      expect(accessibility.violations).toEqual([]);
+      if (isMobile) {
+        const layout = await page.evaluate(() => ({
+          width: document.documentElement.clientWidth,
+          scrollWidth: document.documentElement.scrollWidth,
+        }));
+        expect(layout.scrollWidth).toBeLessThanOrEqual(layout.width);
+      }
+      await page.reload();
+      await expect(page.getByRole('heading', { name: sourceName, exact: true })).toBeVisible();
+      await expect(page.getByText(/variation/i)).toBeVisible();
+      await expect(page.getByText(/adjust seasoning/i)).toBeVisible();
+      const targetLink = page.getByRole('link', { name: /roast chicken/i });
+      await expect(targetLink).toHaveAttribute('href', `/recipes/${target.id}`);
+      await expect(targetLink).toHaveCSS('text-decoration-line', 'underline');
+      await targetLink.click();
+      await expect(page.getByRole('heading', { name: 'Roast Chicken', exact: true })).toBeVisible();
+    }
+  } finally {
+    await deleteTestUser(request, user);
+  }
+});
+
 test('ingredient catalog merge preserves repeated rows, measurements, mentions, and history @e2e @ingredientCatalog', async ({
   request,
 }) => {
@@ -1114,16 +1682,13 @@ test('desktop rows reorder by pointer and Ctrl+Arrow and reload @e2e @a11y @ingr
     const secondIngredient = page.getByRole('combobox', { name: 'Ingredient, row 2' });
     await secondIngredient.fill('Tomato');
     await page.keyboard.press('Enter');
-    await expect(secondIngredient).toHaveValue('Tomato');
-    await expect(ingredientRows).toHaveCount(2);
-    await page.keyboard.press('Enter');
+    await expect(grid.locator('[aria-label="Ingredient, row 2"]')).toHaveText('Tomato');
     await expect(ingredientRows).toHaveCount(3);
     await grid.getByRole('cell', { name: 'Add ingredient row' }).click();
     const thirdIngredient = page.getByRole('combobox', { name: 'Ingredient, row 3' });
     await thirdIngredient.fill('Onion');
     await page.keyboard.press('Enter');
-    await expect(thirdIngredient).toHaveValue('Onion');
-    await page.keyboard.press('Enter');
+    await expect(grid.locator('[aria-label="Ingredient, row 3"]')).toHaveText('Onion');
     await expect(ingredientRows).toHaveCount(4);
     const readGridGeometry = () =>
       grid.evaluate((table) => {

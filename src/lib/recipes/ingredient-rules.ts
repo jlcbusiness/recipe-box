@@ -18,6 +18,8 @@ export type IngredientRowDraft = {
   ingredientSetId: string;
   ingredientId: string | null;
   ingredientName: string;
+  linkedRecipeId?: string | null;
+  linkedRecipeName?: string | null;
   isMain: boolean;
   detail: string;
   alternateNote?: string;
@@ -37,6 +39,8 @@ export type IngredientRowPayload = {
   ingredient_set_id: string;
   ingredient_id: string | null;
   ingredient_name: string | null;
+  linked_recipe_id: string | null;
+  linked_recipe_name: string | null;
   is_main: boolean;
   detail: string;
   alternate_note: string;
@@ -223,14 +227,22 @@ export function validateIngredientRowUniqueness(
     ingredientSetId: string;
     ingredientId: string | null;
     ingredientName: string;
+    linkedRecipeId?: string | null;
+    linkedRecipeName?: string | null;
     detail: string;
   }[],
 ): string | null {
   const seen = new Set<string>();
   for (const row of rows) {
-    const identity = row.ingredientId
-      ? `id:${row.ingredientId.toLocaleLowerCase()}`
-      : `name:${row.ingredientName.trim().normalize('NFKC').toLocaleLowerCase('en-US')}`;
+    const linkedRecipeId = row.linkedRecipeId?.trim();
+    const linkedRecipeName = row.linkedRecipeName?.trim();
+    const identity = linkedRecipeId
+      ? `recipe:${linkedRecipeId.toLocaleLowerCase()}`
+      : linkedRecipeName
+        ? `recipe-name:${linkedRecipeName.normalize('NFKC').toLocaleLowerCase('en-US')}`
+        : row.ingredientId
+          ? `id:${row.ingredientId.toLocaleLowerCase()}`
+          : `name:${row.ingredientName.trim().normalize('NFKC').toLocaleLowerCase('en-US')}`;
     if (identity === 'name:') {
       continue;
     }
@@ -271,6 +283,8 @@ export function validateIngredientSize(
 export function isEmptyIngredientRow(row: IngredientRowDraft): boolean {
   return (
     !row.ingredientId &&
+    !row.linkedRecipeId &&
+    !row.linkedRecipeName?.trim() &&
     !row.ingredientName.trim() &&
     !row.isMain &&
     !row.detail.trim() &&
@@ -551,6 +565,8 @@ export function serializeIngredientRows(rows: IngredientRowDraft[]): IngredientR
 
   for (const row of rows) {
     const ingredientName = row.ingredientName.trim();
+    const linkedRecipeId = row.linkedRecipeId?.trim() || null;
+    const linkedRecipeName = row.linkedRecipeName?.trim() || null;
     const detail = row.detail.trim();
     const alternateNote = row.alternateNote?.trim() ?? '';
     const preparation = row.preparation.trim();
@@ -597,7 +613,13 @@ export function serializeIngredientRows(rows: IngredientRowDraft[]): IngredientR
       throw new Error(sizeError);
     }
 
-    if (!row.ingredientId && !ingredientName) {
+    if (linkedRecipeId && !linkedRecipeName) {
+      throw new Error('Choose a recipe for each linked ingredient row.');
+    }
+    if (linkedRecipeName && row.ingredientId) {
+      throw new Error('A row cannot be both an ingredient and a recipe.');
+    }
+    if (!row.ingredientId && !ingredientName && !linkedRecipeName) {
       if (
         row.isMain ||
         detail ||
@@ -617,7 +639,9 @@ export function serializeIngredientRows(rows: IngredientRowDraft[]): IngredientR
       recipe_ingredient_id: row.id,
       ingredient_set_id: row.ingredientSetId,
       ingredient_id: row.ingredientId,
-      ingredient_name: row.ingredientId ? null : ingredientName,
+      ingredient_name: row.ingredientId || linkedRecipeName ? null : ingredientName,
+      linked_recipe_id: linkedRecipeId,
+      linked_recipe_name: linkedRecipeName,
       is_main: row.isMain,
       detail,
       alternate_note: alternateNote,

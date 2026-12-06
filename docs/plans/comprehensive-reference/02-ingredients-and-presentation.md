@@ -15,6 +15,11 @@ Preparation, Divide, and Alternative / note values in that order; the
 Main checkbox and 12px drag handle sit in a narrow control rail outside the
 table. The table always has one trailing empty row.
 
+A row may identify either a canonical ingredient or a linked recipe, never
+both. Typing `##` in the Ingredient picker searches active recipes in the
+current account; selecting one creates a direct recipe link rather than a
+catalog ingredient. See [Recipe links as ingredients](./03-instructions-and-links.md#53-recipe-links-as-ingredients).
+
 1. **Main (Checkbox):** Checked if this ingredient defines the essence of the dish (e.g., chicken in chicken soup, lemon
    in lemon bars). Populates the recipe's `Main Ingredients` index used by the Query **Main Ingredient** field and
    Search's **Main ingredients only** option. The checkbox sits outside the table in the row

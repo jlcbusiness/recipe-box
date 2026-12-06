@@ -63,7 +63,7 @@ credential lifecycle is defined in
 | Publication | A Book, Magazine title, or Site assigned as a primary source, with an optional Author; Books also have optional Edition, ISBN, and retailer URL, and Sites require a root URL. |
 | Ingredient | A canonical account-owned ingredient with optional trusted density, user-entered nutrition profile, and one explicit Count-or-Things average-measure equivalent. |
 | Ingredient set | A recipe-owned, ordered, named grouping for ingredient rows. |
-| Recipe ingredient | An ordered ingredient row assigned to exactly one ingredient set, with persistent manual order, Main flag, specifics, an optional trimmed plain-text alternate note, preparation, measurements, optional two-portion ratio, optional Size for cubed/diced/sliced preparations, an optional recipe-only nutrition serving-size basis, and per-field nutrition overrides with their serving-size basis. |
+| Recipe ingredient | An ordered ingredient row assigned to exactly one ingredient set, with persistent manual order, Main flag, either a canonical ingredient or linked recipe identity (never both), a saved linked-recipe display name, specifics, an optional trimmed plain-text alternate note, preparation, measurements, optional two-portion ratio, optional Size for cubed/diced/sliced preparations, an optional recipe-only nutrition serving-size basis, and per-field nutrition overrides with their serving-size basis. |
 | Measurement | A volume, weight, count (a bare number), Things value (a number with an account-managed non-standard unit word), or Feel phrase attached to one recipe ingredient. Things may also carry an `amount_is_a` marker for an explicitly entered lowercase `a` representing exactly one; it is not inferred from numeric `1`. |
 | Recipe step | An ordered instruction block. |
 | Ingredient mention | A structured link from an instruction location to one recipe ingredient row and optionally one of its two portions. |
@@ -154,6 +154,15 @@ columns.
   recipe relationships.
 - A recipe has many ordered ingredient rows and many ordered instruction steps.
   Ingredient manual order is persistent and separate from temporary view sorts.
+- An ingredient row may identify one canonical ingredient or one linked recipe,
+  never both. A linked recipe is owner-scoped, cannot be the source recipe, and
+  may participate in a cycle. Its saved name remains after target purge while
+  the target ID is cleared. Per-set identity uniqueness includes the linked
+  recipe identity and row details.
+- Linked recipe names participate in Main-ingredient search but do not inherit
+  canonical ingredient settings or calculated nutrition. Private recipe
+  detail links active targets and shows incoming links in a separate **Used
+  in** list; public projections include only the readable ingredient name.
 - Every recipe has at least one ordered ingredient set. Existing recipes use a
   `Main` set; each ingredient row belongs to exactly one set. Set identity,
   order, and labels are included in save history, Trash/restore, and portable

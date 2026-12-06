@@ -657,6 +657,39 @@
   margin-top: 30px;
 }
 
+.recipe-notes-nutrition > .recipe-detail-supporting-content > .recipe-detail-section {
+  width: 100%;
+  margin: 0;
+}
+
+.recipe-notes-nutrition
+  > .recipe-detail-supporting-content
+  > .recipe-detail-section
+  + .recipe-detail-section {
+  margin-top: 30px;
+}
+
+.private-content .recipes-main .recipe-detail-references-mobile {
+  display: none;
+}
+
+@media screen and (max-width: 760px) {
+  .private-content .recipes-main .recipe-detail-references-desktop {
+    display: none;
+  }
+
+  .private-content .recipes-main .recipe-detail-references-mobile {
+    display: block;
+  }
+}
+
+.private-content
+  .recipes-main
+  .recipe-notes-nutrition.has-supporting-content
+  > .recipe-nutrition-section {
+  margin-top: 30px;
+}
+
 @media screen and (min-width: 761px) {
   .recipe-notes-nutrition {
     display: flex;
@@ -681,6 +714,40 @@
   .recipe-notes-nutrition > .recipe-nutrition-section {
     order: -1;
     flex: 0 1 340px;
+  }
+
+  .private-content .recipes-main .recipe-notes-nutrition {
+    display: block;
+  }
+
+  .private-content .recipes-main .recipe-notes-nutrition.has-nutrition {
+    display: grid;
+    grid-template-areas: "nutrition supporting";
+    grid-template-columns: minmax(0, 340px) minmax(0, 1fr);
+  }
+
+  .private-content .recipes-main .recipe-detail-supporting-content {
+    grid-area: supporting;
+    min-width: 0;
+  }
+
+  .private-content .recipes-main .recipe-notes-nutrition.has-nutrition > .recipe-nutrition-section {
+    grid-area: nutrition;
+  }
+
+  .private-content
+    .recipes-main
+    .recipe-notes-nutrition.has-supporting-content
+    > .recipe-nutrition-section {
+    margin-top: 0;
+  }
+
+  .private-content
+    .recipes-main
+    .recipe-detail-supporting-content
+    > .recipe-detail-section:first-child {
+    border-top: 0;
+    padding-top: 0;
   }
 }
 
