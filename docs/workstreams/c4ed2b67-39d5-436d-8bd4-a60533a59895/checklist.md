@@ -13,10 +13,10 @@
 - [x] Write focused tests and replace Find Grid pagination with incremental loading.
 - [x] Verify desktop/mobile behavior, accessibility, error recovery, and focused regressions.
 - [x] Reconcile the brief, product documentation, version, and save point.
-- [ ] Review effort documentation and tests for missing or stale coverage.
-- [ ] Run the full requested test suites and investigate and fix failures, including unrelated failures.
-- [ ] Resolve the existing repository-wide Markdown lint errors.
-- [ ] Run source lint, typecheck, and an isolated production build after final changes.
+- [x] Review effort documentation and tests for missing or stale coverage.
+- [x] Run the full requested test suites and investigate and fix failures, including unrelated failures.
+- [ ] Resolve the 11 remaining Markdown lint errors in the two active customizations if the user later approves edits.
+- [x] Run source lint, typecheck, and an isolated production build after final changes.
 - [x] Restore and verify the local synthetic fixture after browser testing.
 - [x] Resolve the conflicting stacked-toolbar, Rating feedback, and mobile photo placement requirements.
-- [ ] Record verified results and any remaining limitations.
+- [x] Record verified results and any remaining limitations.

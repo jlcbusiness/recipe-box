@@ -284,3 +284,45 @@ no production changes or tests had run at that checkpoint.
 - Restored the synthetic local fixture and checked its dry run: 51 recipes,
   122 photos, validated picklists, and no writes needed. Formatted two recent
   browser tests; source lint passed with 149 warnings and typecheck passed.
+
+## 2026-12-05: Sharded verification, session c4ed2b67-39d5-436d-8bd4-a60533a59895
+
+- Reviewed surviving interrupted-run failure summaries, the test configuration,
+  resource baseline, and current Markdown lint results: 488 errors across 261
+  files checked. Swap remained nearly full.
+- Ran the interrupted private-detail geometry and publication Tag-sort tests
+  separately with three Chromium repetitions each; both passed all three.
+  These checks do not establish the original failure causes.
+- Ran E2E shards 1-3 of 16 with one worker and fresh test servers: 101 passed
+  and four skipped. Started shard 4; subsequent shards are gated on at least
+  3 GiB of available memory and stop at the first test failure.
+- An invocation of `npm run lint:recipe-json` without a file failed because
+  that command requires a recipe JSON or JSONC path; it is not a suite check.
+- E2E shards 4-6 passed: 105 passed. Started shard 7 with the same precautions.
+  Observed commit `b75f26d`, made outside this session before the sharded
+  checks; the implementation remains present.
+- E2E shards 7-9 passed: 102 passed and two skipped. Started shard 10 with
+  the same precautions.
+- E2E shards 10-12 passed: 98 passed and four skipped. Started shard 13.
+  Compared Playwright's test lists: 148 of 158 accessibility cases also have
+  the E2E tag; ten cases require a separate accessibility-only run.
+- E2E shards 13-15 passed: 95 passed and seven skipped. Started shard 16.
+- E2E shard 16 passed: 34 passed. The combined 16 shards selected all 552
+  E2E cases: 535 passed, 17 skipped. The ten accessibility-only cases passed;
+  the other 148 accessibility cases were selected in the E2E shards.
+- Restored and dry-run verified the synthetic fixture. Source lint passed
+  with 149 warnings, typecheck and the isolated production build passed, and
+  the build's generated changes to `tsconfig.json` and `next-env.d.ts` were
+  restored to their pre-build contents.
+- The complete unit suite passed with 793 Vitest and eight bootstrap tests.
+  The local database suite passed 358 assertions across 24 files.
+- The fixture dry run remained clean after database tests; `git diff --check`
+  passed. Markdown lint still reports 488 errors in 32 files, including two
+  active Copilot customizations. Removed named temporary test logs and outputs.
+- The user declined changes to the two active customizations. Applied
+  Markdown lint fixes and render-checked line wrapping to other files, escaped
+  literal placeholders, and distinguished repeated historical trace headings.
+  Markdown lint now reports 11 errors, all in the two unchanged files.
+- Rechecked Markdown lint and `git diff --check`, confirmed generated build
+  files and the two customizations had no worktree changes, and removed the
+  named temporary formatter, logs, and isolated build output.

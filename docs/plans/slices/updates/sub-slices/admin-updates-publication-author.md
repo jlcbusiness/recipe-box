@@ -6,23 +6,29 @@ geometry assertion.
 
 ## Outcome
 
-Allow an optional Author on Magazine and Site publications, while preserving the existing Book Author behavior. The Author remains publication metadata; recipe-level Author is defined in a separate slice.
+Allow an optional Author on Magazine and Site publications, while preserving the existing Book Author behavior. The
+Author remains publication metadata; recipe-level Author is defined in a separate slice.
 
 ## Scope and data contract
 
-- The database already has a publication `author` column. Extend current validation and create/update behavior so Magazine and Site can use it instead of forcing it to null.
-- Keep Author optional for Magazine and Site. Preserve the existing Book Author behavior. Trim entered text; an empty Magazine/Site field saves as null.
+- The database already has a publication `author` column. Extend current validation and create/update behavior so
+  Magazine and Site can use it instead of forcing it to null.
+- Keep Author optional for Magazine and Site. Preserve the existing Book Author behavior. Trim entered text; an empty
+  Magazine/Site field saves as null.
 - Update publication creation/edit forms, actions, validation, RPC constraints, and any affected transfer/import/export contract.
 - Preserve publication IDs, recipes, recipe locations, relationships, covers, and Book behavior.
 - Use a forward migration for SQL constraints or RPC validation; do not rewrite historical migrations.
-- Existing database and publication bundles already include the `author` field; import passes it through the publication creation RPC, so no transfer schema change was needed.
+- Existing database and publication bundles already include the `author` field; import passes it through the publication
+  creation RPC, so no transfer schema change was needed.
 
 ## Interaction and failure behavior
 
 - Author is an ordinary staged publication field. Saving commits the new value; clearing and saving stores null.
 - Cancel/close discards unsaved changes. Reload shows the last saved value.
-- A validation, stale-version, or database failure keeps the form open with its draft and existing accessible error feedback; no partial publication update is allowed.
-- Reuse existing publication form labels, focus, spacing, responsive layout, and keyboard behavior. Do not add a new publication-management screen.
+- A validation, stale-version, or database failure keeps the form open with its draft and existing accessible error
+  feedback; no partial publication update is allowed.
+- Reuse existing publication form labels, focus, spacing, responsive layout, and keyboard behavior. Do not add a new
+  publication-management screen.
 
 ## Automated acceptance tests
 
@@ -46,8 +52,11 @@ Allow an optional Author on Magazine and Site publications, while preserving the
 
 - `npx vitest run tests/unit/publication-validation.test.tsx`: 13 tests passed.
 - `npm run test:database -- supabase/tests/publication_optional_author.test.sql`: 10 assertions passed.
-- Focused Chromium E2E checks passed for Magazine creation/edit/clear, Site creation, and Site edit/clear. The Site validation case confirms the Author draft survives a missing-URL error.
-- Desktop and 390px mobile field geometry/overflow checks passed; visual inspection confirmed the field fits on desktop and stacks cleanly on mobile.
+- Focused Chromium E2E checks passed for Magazine creation/edit/clear, Site creation, and Site edit/clear. The Site
+  validation case confirms the Author draft survives a missing-URL error.
+- Desktop and 390px mobile field geometry/overflow checks passed; visual inspection confirmed the field fits on desktop
+  and stacks cleanly on mobile.
 - `npm run typecheck` passed.
 - Targeted Biome checks on the publication source files passed.
-- The broader publication metadata E2E did not reach its new Author assertions: an earlier existing action-row geometry assertion failed before opening the editor.
+- The broader publication metadata E2E did not reach its new Author assertions: an earlier existing action-row geometry
+  assertion failed before opening the editor.

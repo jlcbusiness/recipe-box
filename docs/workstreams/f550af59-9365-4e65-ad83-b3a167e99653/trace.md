@@ -37,6 +37,7 @@
   found the ratio in the page payload; it did not establish why the Divide column was absent.
 
 Last recorded action: confirmed the ratio reaches `getRecipe` and the page payload; the missing column remains unexplained.
+
 ## Session f550af59-9365-4e65-ad83-b3a167e99653 — responsive ratio verification on 2026-11-15
 
 - Read the Fold 6 Playwright failure context and compared the test selector with the
@@ -45,9 +46,11 @@ Last recorded action: confirmed the ratio reaches `getRecipe` and the page paylo
   0.25 so the true split (2:6) differs from the compact ratio (1:3); wait for the
   Ingredient-first reader on mobile and assert its mobile Divide note; verify the
   whole-ingredient tooltip shows 8 cups.
-- `npx playwright test tests/e2e/instruction-mentions.spec.ts --grep "whole ingredient mention shows the full amount" --project=chromium --project="Fold 6"` — both projects passed.
+- `npx playwright test tests/e2e/instruction-mentions.spec.ts --grep "whole ingredient mention shows the full amount"
+--project=chromium --project="Fold 6"` — both projects passed.
 - `npx biome check tests/e2e/instruction-mentions.spec.ts` — passed.
 - Last recorded action: focused Playwright and Biome validation completed.
+
 ## Session f550af59-9365-4e65-ad83-b3a167e99653 — metric-only ratio display on 2026-11-15
 
 - Confirmed the behavior with the user: ratio shorthand applies only to the six supported
@@ -68,8 +71,10 @@ Last recorded action: confirmed the ratio reaches `getRecipe` and the page paylo
 - Captured and inspected desktop and Fold 6 screenshots in both reader presentations;
   removed the temporary screenshot instrumentation and captures.
 - `npx vitest run tests/unit/recipe-reader-rules.test.tsx` — 71 tests passed.
-- `npx playwright test tests/e2e/instruction-mentions.spec.ts --grep "whole ingredient mention and metric ratios preserve reader amounts" --project=chromium --project="Fold 6"` — both projects passed.
+- `npx playwright test tests/e2e/instruction-mentions.spec.ts --grep "whole ingredient mention and metric ratios
+preserve reader amounts" --project=chromium --project="Fold 6"` — both projects passed.
 - `npm run typecheck`, targeted `npx biome check`, and `git diff --check` — passed.
-- Stopped the temporary local development server. A search for the old Ingredient-first-only rule found only the historical decision row, superseded by the new amendment.
+- Stopped the temporary local development server. A search for the old Ingredient-first-only rule found only the
+  historical decision row, superseded by the new amendment.
 - Follow-up: clarified that the original ratio decision was superseded and corrected its DLC 37 brief link.
 - Last recorded action: decision-log cleanup completed; no behavior changed.

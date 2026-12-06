@@ -255,7 +255,7 @@ Last recorded action: verified Rating feedback spacing and removed test artifact
 The trace remains partial; the Fold 6 Clear-item interaction was not rerun.
 Last recorded action: verified five-second Rating success dismissal.
 
-## Session e251969a-4285-47ee-a5cb-dd9e99c0a59c — 2026-11-20 (continued)
+## Session e251969a-4285-47ee-a5cb-dd9e99c0a59c — 2026-11-20 (picker colors)
 
 - Reused the darker 80% tone/20% ink mix from the existing palm score text for
   positive and negative picker numbers. Kept neutral values and labels
@@ -271,7 +271,7 @@ Last recorded action: verified five-second Rating success dismissal.
 The trace remains partial; the Fold 6 Clear-item interaction was not rerun.
 Last recorded action: verified and visually inspected the picker tone colors.
 
-## Session e251969a-4285-47ee-a5cb-dd9e99c0a59c — 2026-11-20 (continued)
+## Session e251969a-4285-47ee-a5cb-dd9e99c0a59c — 2026-11-20 (picker alignment)
 
 - The shared browser tab showed a Chrome error page. Used the focused E2E
   instead to render and inspect the picker at its desktop test viewport.

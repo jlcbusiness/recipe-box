@@ -18,7 +18,8 @@ replaced with that value.
 - [First-draft specification](../../../first-draft-spec.md), Recipes
 - [Comprehensive reference](../../../comprehensive-reference.md), §§ 2 and 2.2
 - [Data model](../../../data-model.md), Recipe records and Configuration Boundaries
-- [Design philosophy](../../../design-philosophy.md) and [visual design guide](../../../visual-design.md), Recipe Metadata Entry
+- [Design philosophy](../../../design-philosophy.md) and [visual design guide](../../../visual-design.md), Recipe
+  Metadata Entry
 - [Decision log](../../../decision-log.md)
 - Current implementation: [recipe form](../../../../../src/app/recipes/recipe-form.tsx),
   [recipe save action](../../../../../src/app/recipes/actions.ts),

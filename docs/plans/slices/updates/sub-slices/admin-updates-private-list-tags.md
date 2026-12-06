@@ -4,7 +4,8 @@ Status: Implemented locally. Focused Chromium and Fold 6 E2E checks pass.
 
 ## Outcome
 
-Show assigned recipe tags in every private desktop recipe **List** view. Keep tags private and do not expose them in public/shared recipe data.
+Show assigned recipe tags in every private desktop recipe **List** view. Keep tags private and do not expose them in
+public/shared recipe data.
 
 ## Scope and existing pattern
 
@@ -13,9 +14,12 @@ The current recipe List modes are:
 - The simple List in a publication's recipe explorer at `/publications/[id]`.
 - The simple List in Find Recipes at `/recipes/find`.
 
-The Library's List is a list of publications, not recipes. Details tables, Grid views, mobile List layouts, and public recipe pages are not included. Both recipe simple Lists currently place the recipe link opposite rating/star/heart signals. Use the existing alphabetized tag-chip styling and preserve the marker signals.
+The Library's List is a list of publications, not recipes. Details tables, Grid views, mobile List layouts, and public
+recipe pages are not included. Both recipe simple Lists currently place the recipe link opposite rating/star/heart
+signals. Use the existing alphabetized tag-chip styling and preserve the marker signals.
 
-The current explorer-column data helper loads recipe tag assignments, but its callers use it for Details views. Reuse an owner-scoped tag-data path for both List views without loading unrelated Details values.
+The current explorer-column data helper loads recipe tag assignments, but its callers use it for Details views. Reuse an
+owner-scoped tag-data path for both List views without loading unrelated Details values.
 
 ## Display and responsive behavior
 
@@ -26,14 +30,17 @@ The current explorer-column data helper loads recipe tag assignments, but its ca
   visible padding above and below tagged rows.
 - Use the existing shared tag color treatment; text remains readable and color is decorative, not the only distinction.
 - Omit the tag line when a recipe has no assigned tags.
-- Show chips only at desktop widths of 721px and above. Keep the existing mobile List rows unchanged at 720px and below; the app's explorer styles use the 720px/721px responsive boundary.
+- Show chips only at desktop widths of 721px and above. Keep the existing mobile List rows unchanged at 720px and below;
+  the app's explorer styles use the 720px/721px responsive boundary.
 - Check both sides of that boundary (720px and 721px), plus a wider desktop width where multiple chips can wrap.
 - Preserve semantic links, row ordering, keyboard navigation, focus, and pointer behavior. Tags are not new links or controls.
 
 ## Data, privacy, and failure behavior
 
-- Read only tags assigned to the current account's recipes, using the existing authenticated owner boundary and account-scoped tag relations.
-- A query failure must follow the repository's normal explicit error path; do not silently render a successful-looking empty tag list.
+- Read only tags assigned to the current account's recipes, using the existing authenticated owner boundary and
+  account-scoped tag relations.
+- A query failure must follow the repository's normal explicit error path; do not silently render a successful-looking
+  empty tag list.
 - Keep tags out of the public recipe projection, public pages, print/download output, and saved public-copy payload.
 - No tag assignment changes are made from List view; edits continue through existing recipe editor save behavior.
 
@@ -47,7 +54,8 @@ The current explorer-column data helper loads recipe tag assignments, but its ca
 - Show no tag row for untagged recipes; preserve current name order and navigation.
 - Confirm List data uses the signed-in account's assignments and does not show another account's tags.
 - Confirm tags remain absent from public/shared output, Details/Grid behavior is unchanged, and mobile List rows remain unchanged.
-- Check layout at 720px, 721px, and a wider desktop width, including long names/multiple chips, no horizontal overflow, keyboard links, and axe results.
+- Check layout at 720px, 721px, and a wider desktop width, including long names/multiple chips, no horizontal overflow,
+  keyboard links, and axe results.
 
 ## References and follow-up
 

@@ -237,18 +237,26 @@ Cook-mode row space and targeted lint.
   choices; both passed.
 - User approved D+H and E for implementation. Updated brief and checklist
   status; no production code was changed in this approval step.
+
 ## 2026-11-18 — session 83fb1fca-a8d9-4060-aaf4-b5460d739b9a
 
-- `npx playwright test tests/e2e/publications.spec.ts --project=chromium --workers=1 --grep 'an owner can create a publication'`: standalone reruns failed at varying points—an ISBN-format expectation, later navigation timeout after the positive Grid assertion, and most recently the mobile publication name-cell `boundingBox()` assertion before zero-time assertions.
-- Targeted `npx biome check` on changed source and E2E files: exited 0 with 17 warnings, including existing unused import/parameter and CSS specificity/`!important` warnings.
+- `npx playwright test tests/e2e/publications.spec.ts --project=chromium --workers=1 --grep 'an owner can create a
+publication'`: standalone reruns failed at varying points—an ISBN-format expectation, later navigation timeout after the
+  positive Grid assertion, and most recently the mobile publication name-cell `boundingBox()` assertion before zero-time
+  assertions.
+- Targeted `npx biome check` on changed source and E2E files: exited 0 with 17 warnings, including existing unused
+  import/parameter and CSS specificity/`!important` warnings.
 - `npm run typecheck`: passed.
 - `git diff --check`: passed.
-- Removed temporary publication-navigation logs and the unsuccessful 60-second timeout; retained the zero-time Details and Grid checks and positive Grid-duration check.
+- Removed temporary publication-navigation logs and the unsuccessful 60-second timeout; retained the zero-time Details
+  and Grid checks and positive Grid-duration check.
 - Final `git diff --check` after updating continuity records: passed.
-- Replaced the single-read mobile cell `boundingBox()` assertions with `expect.poll()` over both cells' boxes and geometry; standalone publication flow passed three Chromium repeats.
+- Replaced the single-read mobile cell `boundingBox()` assertions with `expect.poll()` over both cells' boxes and
+  geometry; standalone publication flow passed three Chromium repeats.
 - Standalone publication flow on project `Fold 6`: passed.
 - `npx biome check tests/e2e/publications.spec.ts`: passed.
-- `npm run typecheck` and final `git diff --check`: passed. Chromium logged non-fatal React streaming warnings during some successful repeats.
+- `npm run typecheck` and final `git diff --check`: passed. Chromium logged non-fatal React streaming warnings during
+  some successful repeats.
 
 ## 2026-11-18 — session 83fb1fca-a8d9-4060-aaf4-b5460d739b9a (numeric input brief)
 
@@ -356,9 +364,12 @@ Cook-mode row space and targeted lint.
 - The first combined Settings/Admin browser run caught the Settings
   accessibility scan before streamed content appeared. Added waits for the
   Settings heading and tablist before running axe.
-- `npx playwright test tests/e2e/admin-updates.spec.ts --project=chromium --project="Fold 6" --grep "admins can manage classified updates" --workers=1` — both projects passed.
-- `npx playwright test tests/e2e/settings.spec.ts --project=chromium --project="Fold 6" --grep "Settings keeps preference and recipe tabs with URL and keyboard state" --workers=1` — both projects passed after the stream-aware wait.
-- `npm run typecheck` passed. Targeted Biome exited 0 with five existing CSS specificity warnings. `git diff --check` passed before the final continuity edits.
+- `npx playwright test tests/e2e/admin-updates.spec.ts --project=chromium --project="Fold 6" --grep "admins can manage
+classified updates" --workers=1` — both projects passed.
+- `npx playwright test tests/e2e/settings.spec.ts --project=chromium --project="Fold 6" --grep "Settings keeps
+preference and recipe tabs with URL and keyboard state" --workers=1` — both projects passed after the stream-aware wait.
+- `npm run typecheck` passed. Targeted Biome exited 0 with five existing CSS specificity warnings. `git diff --check`
+  passed before the final continuity edits.
 - Updated the A package status and width contract in the intake, visual guide,
   and DLC 34 brief.
 - Re-ran the admin Updates Chromium flow with a temporary output directory,

@@ -2,18 +2,44 @@
 
 ## Progress History
 
-- 2026-11-30: A fresh read-only Admin Updates fetch identified four current, unarchived Feature entries rated difficulty 2 in the effort assessment. Product and implementation research is complete; production code has not been changed.
-- 2026-11-30: The existing worktree has a user change in `.github/prompts/update.prompt.md`; it is outside this task and will be preserved.
-- 2026-11-30: Saved the umbrella effort and four sub-slice briefs. Targeted local-link and whitespace checks passed for the new files; the repository-wide `git diff --check` reports trailing whitespace only in the pre-existing user-edited prompt, which was left unchanged.
-- 2026-11-30: The requester clarified the color update covers both Verdict and Enthusiasm and wants per-entry Settings swatches with researched presets, replacing the earlier gradient interpretation. Revised the effort and color sub-slice briefs; production code remains unchanged.
-- 2026-11-30: Targeted local-link and whitespace checks passed for the revised briefs and continuity records. Color presets remain proposals pending review.
-- 2026-11-30: The requester asked for a dedicated emotion-oriented palette rather than the existing Instruction Emphasis colors and suggested Burnt Orange for Once-a-year-rich. Added a 15-color palette plus None, mapped the default entries, and verified a minimum 5.55:1 contrast across the app's light surfaces. Brief checks passed; approval remains pending.
-- 2026-11-30: The requester asked whether image opacity would be preferable to a white fade. The image brief now recommends a subtle white overlay: the transparent image slot sits on alternating white and pale-green cards, so image opacity would blend against different backgrounds. No production UI changed.
-- 2026-11-30: Reviewed all five briefs after the requester asked for concerns. Corrected stale filter-default/scope wording, documented the added 44px picklist action target, and required the image fade to preserve transparent contain margins. Targeted documentation checks passed; final implementation approval is still pending.
-- 2026-11-30: The requester approved test-first implementation of all four sub-slices and explicitly accepted that effort may exceed the Difficulty-2 estimates. A fresh API fetch confirms the four targeted entries remain incomplete and unarchived; their Feature kind and Difficulty-2 match are recorded in the effort assessment.
-- 2026-11-30: Implemented the Will not try Search toggle using the existing URL filter path. The focused E2E test passed on Find and publication explorers, including reload, Clear all, keyboard focus, and 320/352/390px widths; typecheck passed. A separate existing Query-marker test failed after Clear all with two results rather than its expected one; the changed exclusion is gated to Search mode, so Query baseline status remains unverified.
-- 2026-11-30: Implemented the Grid Enthusiasm slice with a current-page, owner-scoped query that selects only Want to try recipes. The new E2E test passed for long custom values, empty values, other States, desktop right alignment, mobile accessibility/visibility, and publication Grid; existing Grid preference coverage, typecheck, and visual screenshot review also passed. Updated the visual guide.
-- 2026-11-30: The requester explicitly authorized continuing from the approved briefs without another Admin Updates API fetch. Added image-treatment E2E coverage and a shared Find/publication Grid photo component with an alpha-preserving white fade and a decorative tomato circle-X. Targeted editor diagnostics found no errors, but the test suite and visual check remain unverified: the terminal sandbox could not start because `slirp4netns` is missing, and the shared browser page returned a Chrome error.
+- 2026-11-30: A fresh read-only Admin Updates fetch identified four current, unarchived Feature entries rated difficulty
+  2 in the effort assessment. Product and implementation research is complete; production code has not been changed.
+- 2026-11-30: The existing worktree has a user change in `.github/prompts/update.prompt.md`; it is outside this task and
+  will be preserved.
+- 2026-11-30: Saved the umbrella effort and four sub-slice briefs. Targeted local-link and whitespace checks passed for
+  the new files; the repository-wide `git diff --check` reports trailing whitespace only in the pre-existing user-edited
+  prompt, which was left unchanged.
+- 2026-11-30: The requester clarified the color update covers both Verdict and Enthusiasm and wants per-entry Settings
+  swatches with researched presets, replacing the earlier gradient interpretation. Revised the effort and color
+  sub-slice briefs; production code remains unchanged.
+- 2026-11-30: Targeted local-link and whitespace checks passed for the revised briefs and continuity records. Color
+  presets remain proposals pending review.
+- 2026-11-30: The requester asked for a dedicated emotion-oriented palette rather than the existing Instruction Emphasis
+  colors and suggested Burnt Orange for Once-a-year-rich. Added a 15-color palette plus None, mapped the default
+  entries, and verified a minimum 5.55:1 contrast across the app's light surfaces. Brief checks passed; approval remains
+  pending.
+- 2026-11-30: The requester asked whether image opacity would be preferable to a white fade. The image brief now
+  recommends a subtle white overlay: the transparent image slot sits on alternating white and pale-green cards, so image
+  opacity would blend against different backgrounds. No production UI changed.
+- 2026-11-30: Reviewed all five briefs after the requester asked for concerns. Corrected stale filter-default/scope
+  wording, documented the added 44px picklist action target, and required the image fade to preserve transparent contain
+  margins. Targeted documentation checks passed; final implementation approval is still pending.
+- 2026-11-30: The requester approved test-first implementation of all four sub-slices and explicitly accepted that
+  effort may exceed the Difficulty-2 estimates. A fresh API fetch confirms the four targeted entries remain incomplete
+  and unarchived; their Feature kind and Difficulty-2 match are recorded in the effort assessment.
+- 2026-11-30: Implemented the Will not try Search toggle using the existing URL filter path. The focused E2E test passed
+  on Find and publication explorers, including reload, Clear all, keyboard focus, and 320/352/390px widths; typecheck
+  passed. A separate existing Query-marker test failed after Clear all with two results rather than its expected one;
+  the changed exclusion is gated to Search mode, so Query baseline status remains unverified.
+- 2026-11-30: Implemented the Grid Enthusiasm slice with a current-page, owner-scoped query that selects only Want to
+  try recipes. The new E2E test passed for long custom values, empty values, other States, desktop right alignment,
+  mobile accessibility/visibility, and publication Grid; existing Grid preference coverage, typecheck, and visual
+  screenshot review also passed. Updated the visual guide.
+- 2026-11-30: The requester explicitly authorized continuing from the approved briefs without another Admin Updates API
+  fetch. Added image-treatment E2E coverage and a shared Find/publication Grid photo component with an alpha-preserving
+  white fade and a decorative tomato circle-X. Targeted editor diagnostics found no errors, but the test suite and
+  visual check remain unverified: the terminal sandbox could not start because `slirp4netns` is missing, and the shared
+  browser page returned a Chrome error.
 - 2026-11-30: Completed the image treatment and opinion-color slices, including
   desktop/mobile E2E coverage and color backup/import round-trips. The import UI
   uncovered an empty-body upload request handling bug and an incomplete

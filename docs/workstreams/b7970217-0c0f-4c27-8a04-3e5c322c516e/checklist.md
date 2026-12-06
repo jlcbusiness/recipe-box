@@ -15,10 +15,14 @@
 - [x] Add test-first coverage and render saved colors on editor option labels and selected values.
 - [x] Verify the editor menus on Chromium and Fold 6, run an accessibility scan, typecheck, lint, and visual/contrast checks.
 - [x] Keep the Settings opinion-color palette within desktop and mobile viewports, including near the bottom of the picklist.
-- [x] Verify keyboard/focus, accessibility, responsive geometry, typecheck, and changed-file lint; update the design contract and save point.
-- [x] Shorten only the Want to try State label on private Find and publication Grid cards to italicized Try; preserve Tried and non-Grid labels.
-- [x] Ensure short default Enthusiasm values remain fully visible when desktop Grid cards have room, while longer values truncate only as needed.
-- [x] Verify both Grid surfaces and unchanged List/Details labels, run focused E2E/type/lint/build checks, and update the design contract and save point.
+- [x] Verify keyboard/focus, accessibility, responsive geometry, typecheck, and changed-file lint; update the design
+  contract and save point.
+- [x] Shorten only the Want to try State label on private Find and publication Grid cards to italicized Try; preserve
+  Tried and non-Grid labels.
+- [x] Ensure short default Enthusiasm values remain fully visible when desktop Grid cards have room, while longer values
+  truncate only as needed.
+- [x] Verify both Grid surfaces and unchanged List/Details labels, run focused E2E/type/lint/build checks, and update
+  the design contract and save point.
 - [x] Reuse the existing Will not try pot-with-X icon on the faded tile and exclusion button while preserving their behavior.
 - [x] Confirm the revised publication Grid approach: active Enthusiasm/Verdict
   after State on desktop publication tiles, with time right-aligned and

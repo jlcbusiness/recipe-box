@@ -4,54 +4,95 @@
 
 Session: [b6b39672-d3ed-4fde-8bdc-51be56f8dc19](agent-host-session://ahp-session/b6b39672-d3ed-4fde-8bdc-51be56f8dc19)
 
-- Read repository guidance, the effort assessment, first-draft spec, roadmap rules, and the relevant ingredient, Settings, data-model, and visual-design contracts.
-- Retrieved the current non-completed Admin Updates list using the configured read-only API. Matched the eight difficulty-2 Fix rows; no tracker entry was changed.
+- Read repository guidance, the effort assessment, first-draft spec, roadmap rules, and the relevant ingredient,
+  Settings, data-model, and visual-design contracts.
+- Retrieved the current non-completed Admin Updates list using the configured read-only API. Matched the eight
+  difficulty-2 Fix rows; no tracker entry was changed.
 - Checked the baseline worktree state. Preserved the existing `.github/skills/` changes.
-- Inspected the Average Measures parser and tests, Find table styles and E2E coverage, Preparation loading and picklist SQL/UI, ingredient-section keyboard flow and tests, reader unit conversion and tests, create-time image pickers and edit-time clipboard handling, and instruction-photo insertion and tests.
-- Findings: Average Measures already supports arithmetic but rejects fraction literals; hidden Find marker columns can be overridden by a more-specific desktop display rule; Enter chooses the first empty ingredient row across all sections; Preparation is stored as recipe-row text and is not a managed category; picklist additions append despite the documented manual-order contract; Recipe-mode Things are currently scaled without unit conversion; create forms lack the clipboard handling present in the existing media manager; the photo-insertion E2E path does not assert the immediate picker result or caret.
+- Inspected the Average Measures parser and tests, Find table styles and E2E coverage, Preparation loading and picklist
+  SQL/UI, ingredient-section keyboard flow and tests, reader unit conversion and tests, create-time image pickers and
+  edit-time clipboard handling, and instruction-photo insertion and tests.
+- Findings: Average Measures already supports arithmetic but rejects fraction literals; hidden Find marker columns can
+  be overridden by a more-specific desktop display rule; Enter chooses the first empty ingredient row across all
+  sections; Preparation is stored as recipe-row text and is not a managed category; picklist additions append despite
+  the documented manual-order contract; Recipe-mode Things are currently scaled without unit conversion; create forms
+  lack the clipboard handling present in the existing media manager; the photo-insertion E2E path does not assert the
+  immediate picker result or caret.
 - Last recorded action: completed research and saved the plan-review checkpoint; no production code changed.
 
 ## 2026-11-29 — Session 7eb951d8-ade0-4856-a5e7-0b925f4113b0
 
 Session: [7eb951d8-ade0-4856-a5e7-0b925f4113b0](agent-host-session://ahp-session/7eb951d8-ade0-4856-a5e7-0b925f4113b0)
 
-- Resumed from the saved plan-review checkpoint and presented the scope, evidence, and acceptance checks in readable Markdown before using the question form.
-- Reviewed the Preparation editor source and Settings category list. The editor suggestions combine built-in options, persisted recipe Preparation values, and the current draft; Preparation is not a Settings-managed category. Specifics is a separate text input.
-- Opened the user-provided public recipe page in the integrated browser and captured its default view. It shows no Things measurement, and its Page settings contain only page-display options. The comprehensive reference says public pages use US customary units and do not expose account preferences, so this page does not reproduce the reported private Recipe preference behavior.
-- The user supplied a screenshot of Find showing Rating, Star, and Heart content still occupying a second row after those columns were removed from the selected visible columns. Use it as the regression reference; the attachment remains read-only and was not copied into the repository.
-- The user selected alphabetical insertion for newly added picklist values while preserving existing order, and clarified clipboard support should accept any image available on the clipboard, regardless of its source.
+- Resumed from the saved plan-review checkpoint and presented the scope, evidence, and acceptance checks in readable
+  Markdown before using the question form.
+- Reviewed the Preparation editor source and Settings category list. The editor suggestions combine built-in options,
+  persisted recipe Preparation values, and the current draft; Preparation is not a Settings-managed category. Specifics
+  is a separate text input.
+- Opened the user-provided public recipe page in the integrated browser and captured its default view. It shows no
+  Things measurement, and its Page settings contain only page-display options. The comprehensive reference says public
+  pages use US customary units and do not expose account preferences, so this page does not reproduce the reported
+  private Recipe preference behavior.
+- The user supplied a screenshot of Find showing Rating, Star, and Heart content still occupying a second row after
+  those columns were removed from the selected visible columns. Use it as the regression reference; the attachment
+  remains read-only and was not copied into the repository.
+- The user selected alphabetical insertion for newly added picklist values while preserving existing order, and
+  clarified clipboard support should accept any image available on the clipboard, regardless of its source.
 - Last recorded action: updated the review evidence and save point; no production code changed.
 
 ## 2026-11-29 — Session 7eb951d8-ade0-4856-a5e7-0b925f4113b0 (effort briefs)
 
-- The user requested two effort briefs and an approval gate before production changes. They confirmed Preparation should be managed in Settings with existing values imported.
-- Opened the corrected shared recipe URL. Its public reader shows the saved Things (Stick) measurement; the separate private recipe route redirected to Sign In, so the private preference behavior remains user-reported rather than independently reproduced.
-- Reviewed the roadmap's slice-preparation and single-demonstration requirements, Settings picklist contracts, reader measurement contracts, and the existing Things brief.
-- Created [Effort 1: Catalog and Display](../../plans/slices/updates/effort-1-catalog-and-display.md) and [Effort 2: Recipe Editing and Media](../../plans/slices/updates/effort-2-editing-and-media.md) as approval drafts. Each identifies its separate demonstrations and says focused slice briefs must precede production changes.
-- Copied the user-provided Find screenshot to session evidence without editing the attachment; `cmp` verified the copy is byte-for-byte identical. Registered it as the “Find hidden-columns screenshot evidence” artifact.
-- Last recorded action: completed the effort-brief drafts and saved the approval checkpoint; no production code changed and no tests were run.
+- The user requested two effort briefs and an approval gate before production changes. They confirmed Preparation should
+  be managed in Settings with existing values imported.
+- Opened the corrected shared recipe URL. Its public reader shows the saved Things (Stick) measurement; the separate
+  private recipe route redirected to Sign In, so the private preference behavior remains user-reported rather than
+  independently reproduced.
+- Reviewed the roadmap's slice-preparation and single-demonstration requirements, Settings picklist contracts, reader
+  measurement contracts, and the existing Things brief.
+- Created [Effort 1: Catalog and Display](../../plans/slices/updates/effort-1-catalog-and-display.md) and [Effort 2:
+  Recipe Editing and Media](../../plans/slices/updates/effort-2-editing-and-media.md) as approval drafts. Each
+  identifies its separate demonstrations and says focused slice briefs must precede production changes.
+- Copied the user-provided Find screenshot to session evidence without editing the attachment; `cmp` verified the copy
+  is byte-for-byte identical. Registered it as the “Find hidden-columns screenshot evidence” artifact.
+- Last recorded action: completed the effort-brief drafts and saved the approval checkpoint; no production code changed
+  and no tests were run.
 
 ## 2026-11-29 — Session 7eb951d8-ade0-4856-a5e7-0b925f4113b0 (Effort 2 revision)
 
-- The user approved Effort 1 and requested that Effort 2 include the photo-width caret jump: typing `-w700` after `+photo37-left-nowrap` can reorder the token while typing and split the width.
-- Reviewed the instruction-photo parser/editor contract. Modifier order is canonicalized, while the editor updates on each keystroke; the reported caret behavior is not yet independently reproduced.
-- Revised [Effort 2](../../plans/slices/updates/effort-2-editing-and-media.md) to cover both `+p` replacement by `+photoNN` and stable caret/text during modifier entry, with focused browser acceptance checks.
+- The user approved Effort 1 and requested that Effort 2 include the photo-width caret jump: typing `-w700` after
+  `+photo37-left-nowrap` can reorder the token while typing and split the width.
+- Reviewed the instruction-photo parser/editor contract. Modifier order is canonicalized, while the editor updates on
+  each keystroke; the reported caret behavior is not yet independently reproduced.
+- Revised [Effort 2](../../plans/slices/updates/effort-2-editing-and-media.md) to cover both `+p` replacement by
+  `+photoNN` and stable caret/text during modifier entry, with focused browser acceptance checks.
 - Last recorded action: revised the effort brief; awaiting user approval. No production code changed and no tests were run.
 
 ## 2026-11-29 — Session 7eb951d8-ade0-4856-a5e7-0b925f4113b0 (photo modifier order)
 
-- The user clarified that the desired behavior is to remove modifier resorting and accept `-w###` anywhere after `+photoNN`, preserving the entered order.
-- Verified the cause in the current flow: the controlled editor calls `updateInstructionMarkdownFromEditor` on every change; recognized photo suffixes are parsed and serialized by `instructionPhotoModifierSuffix` in alignment, width, step-only, no-wrap order. The caret is not translated when the visible string changes. Intermediate input triggers this only when it becomes a valid token, explaining why the jump is inconsistent.
-- Revised [Effort 2](../../plans/slices/updates/effort-2-editing-and-media.md) to preserve modifier order through editing and save/reopen, keep `+p` replacement as a separate check, and test the user's `-w700` sequence.
-- Last recorded action: revised Effort 2 to preserve entered modifier order; approval remains pending. No production code changed and no tests were run.
+- The user clarified that the desired behavior is to remove modifier resorting and accept `-w###` anywhere after
+  `+photoNN`, preserving the entered order.
+- Verified the cause in the current flow: the controlled editor calls `updateInstructionMarkdownFromEditor` on every
+  change; recognized photo suffixes are parsed and serialized by `instructionPhotoModifierSuffix` in alignment, width,
+  step-only, no-wrap order. The caret is not translated when the visible string changes. Intermediate input triggers
+  this only when it becomes a valid token, explaining why the jump is inconsistent.
+- Revised [Effort 2](../../plans/slices/updates/effort-2-editing-and-media.md) to preserve modifier order through
+  editing and save/reopen, keep `+p` replacement as a separate check, and test the user's `-w700` sequence.
+- Last recorded action: revised Effort 2 to preserve entered modifier order; approval remains pending. No production
+  code changed and no tests were run.
 
 ## 2026-11-29 — Session 7eb951d8-ade0-4856-a5e7-0b925f4113b0 (approval and refresh)
 
 - Received user approval for revised [Effort 2](../../plans/slices/updates/effort-2-editing-and-media.md).
-- Read the repository-local Admin Updates endpoint configuration and API guide; confirmed the HTTPS host is in the caller's `ADMIN_UPDATES_API_KEY` credential allowlist and that the key is configured, without displaying the key.
-- Made one read-only `GET /api/admin/updates`; the response contained a valid `updates` array and the current active, non-completed entries, including the difficulty-2 fixes in scope.
-- Inspected `AGENTS.md`, the workstream save point and checklist, and `git status --short --branch`. Existing unrelated changes in `.github/copilot-instructions.md`, `.github/skills/slice/SKILL.md`, and `.github/skills/app-updates/` were preserved.
-- Last recorded action: marked Effort 2 approved and resumed mandatory slice preparation; no production code changed and no tests were run.
+- Read the repository-local Admin Updates endpoint configuration and API guide; confirmed the HTTPS host is in the
+  caller's `ADMIN_UPDATES_API_KEY` credential allowlist and that the key is configured, without displaying the key.
+- Made one read-only `GET /api/admin/updates`; the response contained a valid `updates` array and the current active,
+  non-completed entries, including the difficulty-2 fixes in scope.
+- Inspected `AGENTS.md`, the workstream save point and checklist, and `git status --short --branch`. Existing unrelated
+  changes in `.github/copilot-instructions.md`, `.github/skills/slice/SKILL.md`, and `.github/skills/app-updates/` were
+  preserved.
+- Last recorded action: marked Effort 2 approved and resumed mandatory slice preparation; no production code changed and
+  no tests were run.
+
 ## 2026-11-29 — Session 7eb951d8-ade0-4856-a5e7-0b925f4113b0 (Average Measures)
 
 - Read the installed Next.js App Router client-boundary/interactive-app guides, Average Measures editor and parser,

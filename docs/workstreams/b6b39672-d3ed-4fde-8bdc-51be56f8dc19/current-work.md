@@ -2,15 +2,28 @@
 
 ## Progress History
 
-- 2026-11-29: Started research after retrieving the current Admin Updates entries. The worktree contains unrelated existing changes that will be preserved.
-- 2026-11-29: Mapped all eight difficulty-2 Fix rows to active, non-archived tracker entries and checked their contracts and implementation paths. Preparation management and alphabetical insertion conflict with or extend current catalog behavior; the Things report needs a concrete reproduction. Pausing for review before production edits.
-- 2026-11-29: Resumed in session 7eb951d8-ade0-4856-a5e7-0b925f4113b0 to present the review context in readable Markdown before asking for decisions.
-- 2026-11-29: The user supplied a Find screenshot confirming hidden Rating, Star, and Heart columns still occupy a second row, chose alphabetical insertion for new values without reordering existing ones, clarified that Preparation uses editor suggestions and Specifics is separate, and confirmed clipboard image origin should not matter. The provided public recipe page does not reproduce the Things preference report.
-- 2026-11-29: The user requested approval of two effort briefs before production changes, confirmed Preparation should be managed in Settings with existing values imported, and supplied the correct shared recipe URL. Its public view shows the saved Things (Stick) measurement; the private route remains inaccessible without sign-in.
-- 2026-11-29: Drafted both effort-level briefs. They separate the work into one-demonstration slices for later implementation and flag the Recipe-preference default for Things as a contract change needing approval.
-- 2026-11-29: The user approved Effort 1 and requested that Effort 2 also cover the caret jump caused by modifier-order normalization while typing photo widths. Revised Effort 2; its approval is pending.
-- 2026-11-29: The user clarified the desired fix is to remove modifier resorting entirely and allow `-w###` anywhere after `+photoNN`. Effort 2 now proposes preserving authored order through save and reload.
-- 2026-11-29: The user approved revised Effort 2. A fresh API fetch confirmed the active tracker still contains the difficulty-2 items; slice preparation can proceed, with production edits still gated on focused slice briefs.
+- 2026-11-29: Started research after retrieving the current Admin Updates entries. The worktree contains unrelated
+  existing changes that will be preserved.
+- 2026-11-29: Mapped all eight difficulty-2 Fix rows to active, non-archived tracker entries and checked their contracts
+  and implementation paths. Preparation management and alphabetical insertion conflict with or extend current catalog
+  behavior; the Things report needs a concrete reproduction. Pausing for review before production edits.
+- 2026-11-29: Resumed in session 7eb951d8-ade0-4856-a5e7-0b925f4113b0 to present the review context in readable Markdown
+  before asking for decisions.
+- 2026-11-29: The user supplied a Find screenshot confirming hidden Rating, Star, and Heart columns still occupy a
+  second row, chose alphabetical insertion for new values without reordering existing ones, clarified that Preparation
+  uses editor suggestions and Specifics is separate, and confirmed clipboard image origin should not matter. The
+  provided public recipe page does not reproduce the Things preference report.
+- 2026-11-29: The user requested approval of two effort briefs before production changes, confirmed Preparation should
+  be managed in Settings with existing values imported, and supplied the correct shared recipe URL. Its public view
+  shows the saved Things (Stick) measurement; the private route remains inaccessible without sign-in.
+- 2026-11-29: Drafted both effort-level briefs. They separate the work into one-demonstration slices for later
+  implementation and flag the Recipe-preference default for Things as a contract change needing approval.
+- 2026-11-29: The user approved Effort 1 and requested that Effort 2 also cover the caret jump caused by modifier-order
+  normalization while typing photo widths. Revised Effort 2; its approval is pending.
+- 2026-11-29: The user clarified the desired fix is to remove modifier resorting entirely and allow `-w###` anywhere
+  after `+photoNN`. Effort 2 now proposes preserving authored order through save and reload.
+- 2026-11-29: The user approved revised Effort 2. A fresh API fetch confirmed the active tracker still contains the
+  difficulty-2 items; slice preparation can proceed, with production edits still gated on focused slice briefs.
 - 2026-11-29: Prepared nine one-demonstration slice briefs and recorded the accepted Preparation, picklist-ordering,
   Things preference, and photo-modifier decisions. The Find brief also captures the source entry's minimum-width
   scrolling requirement, confirmed by the supplied screenshot.

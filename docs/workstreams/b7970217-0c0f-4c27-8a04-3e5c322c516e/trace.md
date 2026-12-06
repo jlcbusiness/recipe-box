@@ -4,62 +4,105 @@
 
 Relevant actions and outcomes:
 
-- Loaded the Admin Updates retrieval and app-update workflows; read the repository API guide and confirmed the configured HTTPS host and caller environment were available without exposing the key.
-- Made one read-only Admin Updates GET. The response contained 12 incomplete entries; matching the current Feature entries against the effort assessment selected four unarchived Difficulty-2 items.
+- Loaded the Admin Updates retrieval and app-update workflows; read the repository API guide and confirmed the
+  configured HTTPS host and caller environment were available without exposing the key.
+- Made one read-only Admin Updates GET. The response contained 12 incomplete entries; matching the current Feature
+  entries against the effort assessment selected four unarchived Difficulty-2 items.
 - Read `AGENTS.md`, checked the worktree, and preserved the existing `.github/prompts/update.prompt.md` change.
-- Read the first-draft specification, effort assessment, roadmap preparation rules, related Find Recipes and DLC 52 briefs, and the relevant product, data, design, visual, and decision references.
-- Inspected Find and publication recipe-explorer filters, grid cards, image rendering, state/opinion loading, and current search E2E coverage. No production code or tracker entry was changed.
-- Saved one effort brief and four review-pending sub-slice briefs; fixed their references to the repository's existing plan and implementation files.
-- The targeted link/whitespace check passed for all new brief and continuity files. A broader `git diff --check` stopped on trailing whitespace in the existing user-edited `.github/prompts/update.prompt.md`; that file was not changed.
+- Read the first-draft specification, effort assessment, roadmap preparation rules, related Find Recipes and DLC 52
+  briefs, and the relevant product, data, design, visual, and decision references.
+- Inspected Find and publication recipe-explorer filters, grid cards, image rendering, state/opinion loading, and
+  current search E2E coverage. No production code or tracker entry was changed.
+- Saved one effort brief and four review-pending sub-slice briefs; fixed their references to the repository's existing
+  plan and implementation files.
+- The targeted link/whitespace check passed for all new brief and continuity files. A broader `git diff --check` stopped
+  on trailing whitespace in the existing user-edited `.github/prompts/update.prompt.md`; that file was not changed.
 
 ## Session b7970217-0c0f-4c27-8a04-3e5c322c516e — revised color scope
 
-- Read the existing picklist defaults, manager row controls, Instruction Emphasis palette, and private explorer opinion-value path.
-- Researched color-emotion associations using Jonauskaite & Mohr's 2025 systematic review and Jonauskaite et al.'s 2020 cross-national study; recorded the many-to-many and cross-cultural limitations in the review brief.
-- Revised the umbrella brief and replaced the Enthusiasm-only color sub-slice with a Verdict-and-Enthusiasm per-entry color proposal. No production code, tests, or tracker entries changed.
-- Ran a targeted local-link and trailing-whitespace check on the five plan briefs and three continuity files; all passed. The unrelated pre-existing prompt whitespace remains untouched.
+- Read the existing picklist defaults, manager row controls, Instruction Emphasis palette, and private explorer
+  opinion-value path.
+- Researched color-emotion associations using Jonauskaite & Mohr's 2025 systematic review and Jonauskaite et al.'s 2020
+  cross-national study; recorded the many-to-many and cross-cultural limitations in the review brief.
+- Revised the umbrella brief and replaced the Enthusiasm-only color sub-slice with a Verdict-and-Enthusiasm per-entry
+  color proposal. No production code, tests, or tracker entries changed.
+- Ran a targeted local-link and trailing-whitespace check on the five plan briefs and three continuity files; all
+  passed. The unrelated pre-existing prompt whitespace remains untouched.
 
 ### Dedicated palette revision
 
-- Replaced the proposed reuse of Instruction Emphasis colors with a dedicated, sentiment-oriented palette after requester feedback; recorded the suggested Burnt Orange preset for Once-a-year-rich.
-- Checked all 15 proposed colors against eight current light application surfaces. The minimum text contrast was 5.55:1; all exceed 4.5:1.
-- Re-ran the targeted local-link and whitespace check on the five plan briefs and three continuity files; all passed. No production code or tests changed.
-- Compared image opacity with a white overlay against the Grid contract and CSS: the image slot is transparent and alternates over white and pale-green cards. Updated the image brief to recommend a subtle white overlay for consistent appearance, with a crisp cross-out marker.
+- Replaced the proposed reuse of Instruction Emphasis colors with a dedicated, sentiment-oriented palette after
+  requester feedback; recorded the suggested Burnt Orange preset for Once-a-year-rich.
+- Checked all 15 proposed colors against eight current light application surfaces. The minimum text contrast was 5.55:1;
+  all exceed 4.5:1.
+- Re-ran the targeted local-link and whitespace check on the five plan briefs and three continuity files; all passed. No
+  production code or tests changed.
+- Compared image opacity with a white overlay against the Grid contract and CSS: the image slot is transparent and
+  alternates over white and pale-green cards. Updated the image brief to recommend a subtle white overlay for consistent
+  appearance, with a crisp cross-out marker.
 
 ## Session b7970217-0c0f-4c27-8a04-3e5c322c516e — brief concern review
 
 - Reviewed the umbrella effort and all four sub-slice briefs after the requester asked for concerns.
-- Corrected stale statements about the confirmed filter default and Find/publication scope. Documented the additional 44px Settings action target and required image-treatment transparency around contain margins.
-- Rechecked local links and trailing whitespace for the five plan briefs and three continuity files; all passed. Production code and tests remain unchanged; overall implementation approval is still pending.
+- Corrected stale statements about the confirmed filter default and Find/publication scope. Documented the additional
+  44px Settings action target and required image-treatment transparency around contain margins.
+- Rechecked local links and trailing whitespace for the five plan briefs and three continuity files; all passed.
+  Production code and tests remain unchanged; overall implementation approval is still pending.
 
 ## Session b7970217-0c0f-4c27-8a04-3e5c322c516e — implementation approval
 
-- The requester approved test-first implementation of all four slices and accepted that effort may exceed the original Difficulty-2 estimates.
-- Confirmed the configured Admin Updates URL uses HTTPS and its hostname appears in the VS Code credential-injection allowlist. Made one GET request and filtered the response to incomplete entries; all four target IDs remain Feature entries and unarchived. The effort assessment confirms their Difficulty-2 ratings.
-- Updated the effort and sub-slice briefs to reflect approval and the accepted estimate overrun. No production code, tests, or tracker entries changed.
+- The requester approved test-first implementation of all four slices and accepted that effort may exceed the original
+  Difficulty-2 estimates.
+- Confirmed the configured Admin Updates URL uses HTTPS and its hostname appears in the VS Code credential-injection
+  allowlist. Made one GET request and filtered the response to incomplete entries; all four target IDs remain Feature
+  entries and unarchived. The effort assessment confirms their Difficulty-2 ratings.
+- Updated the effort and sub-slice briefs to reflect approval and the accepted estimate overrun. No production code,
+  tests, or tracker entries changed.
 
-The trace records task-relevant evidence rather than every tool call. Current findings and next action are in [current-work.md](./current-work.md); the action checklist is [checklist.md](./checklist.md).
-# Session b7970217-0c0f-4c27-8a04-3e5c322c516e — 2026-11-30
+The trace records task-relevant evidence rather than every tool call. Current findings and next action are in
+[current-work.md](./current-work.md); the action checklist is [checklist.md](./checklist.md).
 
-- Added the Will not try filter to the shared quick-filter toolbar and preserved its exact State exclusion through Find Search query construction. Updated the focused E2E case to cover Find and publication scopes, all four States, URL/reload, Clear all, keyboard focus, and mobile overflow at 320px, 352px, and 390px.
-- `npx playwright test tests/e2e/recipe-search.spec.ts --grep "Find and publication explorers exclude only Will not try recipes" --project chromium` — passed after correcting the Clear all locator to the button's accessible name.
+## Session b7970217-0c0f-4c27-8a04-3e5c322c516e — 2026-11-30 — Will not try filter
+
+- Added the Will not try filter to the shared quick-filter toolbar and preserved its exact State exclusion through Find
+  Search query construction. Updated the focused E2E case to cover Find and publication scopes, all four States,
+  URL/reload, Clear all, keyboard focus, and mobile overflow at 320px, 352px, and 390px.
+- `npx playwright test tests/e2e/recipe-search.spec.ts --grep "Find and publication explorers exclude only Will not try
+recipes" --project chromium` — passed after correcting the Clear all locator to the button's accessible name.
 - `npm run typecheck` — passed.
-- `npx biome check src/app/recipes/find/page.tsx src/app/recipes/recipe-marker-filters.tsx src/app/styles/recipe-actions.css tests/e2e/recipe-search.spec.ts` — exited successfully with existing CSS specificity and `innerText` warnings.
-- `npx playwright test tests/e2e/recipe-search.spec.ts --grep "Find Recipes Query filters by Starred and Hearted" --project chromium` — failed after Clear all: the snapshot showed no Query rules and two recipes, while the test expected one. The new State exclusion is included only in Search mode; Query baseline status is unverified and this unrelated failure was not changed.
-- Grid Enthusiasm: added `getRecipeExplorerEnthusiasmValues`, which queries only current-page recipe IDs in the user's Supabase scope and only `want_to_try` rows; rendered the value in Find and publication Grid metadata.
-- Added a failing-first E2E case for a long custom picklist value, empty and other-State recipes, desktop right alignment, mobile assistive access, and publication Grid. It failed before implementation because the card lacked the Enthusiasm node, then passed after implementation.
-- `npx playwright test tests/e2e/recipe-search.spec.ts --grep "Grid cards show Want to try Enthusiasm in private desktop explorers|List column preferences do not change recipe Grid cards" --project chromium` — both passed.
+- `npx biome check src/app/recipes/find/page.tsx src/app/recipes/recipe-marker-filters.tsx
+src/app/styles/recipe-actions.css tests/e2e/recipe-search.spec.ts` — exited successfully with existing CSS specificity
+  and `innerText` warnings.
+- `npx playwright test tests/e2e/recipe-search.spec.ts --grep "Find Recipes Query filters by Starred and Hearted"
+--project chromium` — failed after Clear all: the snapshot showed no Query rules and two recipes, while the test
+  expected one. The new State exclusion is included only in Search mode; Query baseline status is unverified and this
+  unrelated failure was not changed.
+- Grid Enthusiasm: added `getRecipeExplorerEnthusiasmValues`, which queries only current-page recipe IDs in the user's
+  Supabase scope and only `want_to_try` rows; rendered the value in Find and publication Grid metadata.
+- Added a failing-first E2E case for a long custom picklist value, empty and other-State recipes, desktop right
+  alignment, mobile assistive access, and publication Grid. It failed before implementation because the card lacked the
+  Enthusiasm node, then passed after implementation.
+- `npx playwright test tests/e2e/recipe-search.spec.ts --grep "Grid cards show Want to try Enthusiasm in private desktop
+explorers|List column preferences do not change recipe Grid cards" --project chromium` — both passed.
 - `npm run typecheck` — passed.
-- `npx biome check src/lib/recipes/data.ts src/app/recipes/find/page.tsx 'src/app/publications/[id]/recipe-explorer.tsx' src/app/styles/recipe-explorer.css tests/e2e/recipe-search.spec.ts` — exited successfully with existing specificity and `innerText` warnings.
-- Reviewed the captured desktop and mobile Grid card screenshots; the desktop value truncates to the card width, while mobile keeps it visually hidden and present in the accessible link name.
+- `npx biome check src/lib/recipes/data.ts src/app/recipes/find/page.tsx 'src/app/publications/[id]/recipe-explorer.tsx'
+src/app/styles/recipe-explorer.css tests/e2e/recipe-search.spec.ts` — exited successfully with existing specificity and
+  `innerText` warnings.
+- Reviewed the captured desktop and mobile Grid card screenshots; the desktop value truncates to the card width, while
+  mobile keeps it visually hidden and present in the accessible link name.
 - Updated the Grid Enthusiasm contract in `docs/plans/visual-design.md`.
+
 ## Session b7970217-0c0f-4c27-8a04-3e5c322c516e — 2026-11-30 — Will not try image treatment
 
-- Read the approved image-treatment brief, visual guide, Grid render paths, and current Next Image guide; inspected existing media upload/crop E2E patterns.
-- Attempted to inspect API prerequisites in the terminal, but sandbox startup failed because `slirp4netns` is unavailable. The user then explicitly authorized proceeding without a fresh API fetch; no API request was made.
+- Read the approved image-treatment brief, visual guide, Grid render paths, and current Next Image guide; inspected
+  existing media upload/crop E2E patterns.
+- Attempted to inspect API prerequisites in the terminal, but sandbox startup failed because `slirp4netns` is
+  unavailable. The user then explicitly authorized proceeding without a fresh API fetch; no API request was made.
 - The shared browser page reported `chrome-error://chromewebdata/`, so visual inspection was unavailable.
-- Added media E2E coverage for portrait, landscape, cropped, no-photo, and other-State cards; white-fade pixel behavior; transparent contain margins; marker bounds/accessibility; responsive widths; and navigation.
-- Added the shared `RecipeGridPhoto` renderer for Find and publication Grid cards, plus the visual-guide contract. Targeted editor diagnostics reported no errors. E2E, typecheck, lint, and visual checks remain unrun.
+- Added media E2E coverage for portrait, landscape, cropped, no-photo, and other-State cards; white-fade pixel behavior;
+  transparent contain margins; marker bounds/accessibility; responsive widths; and navigation.
+- Added the shared `RecipeGridPhoto` renderer for Find and publication Grid cards, plus the visual-guide contract.
+  Targeted editor diagnostics reported no errors. E2E, typecheck, lint, and visual checks remain unrun.
 
 ## Session b7970217-0c0f-4c27-8a04-3e5c322c516e — 2026-11-30 — Import/export and final verification
 
@@ -83,9 +126,11 @@ The trace records task-relevant evidence rather than every tool call. Current fi
 - No new Admin Updates API request, tracker mutation, or remote migration was
   performed. The user had explicitly authorized continuing without a fresh
   update fetch; the migration remains local.
-- The production build regenerated `next-env.d.ts`; restored its pre-build references because that generated change was unrelated to this effort.
+- The production build regenerated `next-env.d.ts`; restored its pre-build references because that generated change was
+  unrelated to this effort.
 
 *** End of File
+
 ## Follow-up picklist-color clarification — 2026-11-30
 
 Session: `b7970217-0c0f-4c27-8a04-3e5c322c516e`
@@ -129,6 +174,7 @@ Session: `b7970217-0c0f-4c27-8a04-3e5c322c516e`
 Last recorded action: completed the local UI and documentation updates after
 the focused verification passed.
 *** End of File
+
 ## Session b7970217-0c0f-4c27-8a04-3e5c322c516e — Settings color palette viewport fix
 
 Relevant actions and outcomes:
@@ -148,6 +194,7 @@ Relevant actions and outcomes:
 - Browser geometry and screenshots showed the full palette both above and
   below the swatch at desktop and mobile widths. No Admin Updates fetch,
   database migration, remote write, or commit was performed.
+
 ### Session b7970217-0c0f-4c27-8a04-3e5c322c516e — 2026-12-02: Grid label and Enthusiasm fit
 
 - Read the Grid visual contract, tile-Enthusiasm brief, and relevant CSS/test
@@ -160,7 +207,8 @@ Relevant actions and outcomes:
 - Removed the fixed 50% maximum from desktop Enthusiasm text; retained
   flex-based truncation and the mobile visually-hidden behavior. Updated the
   visual guide and sub-slice acceptance criteria.
-- `npx playwright test tests/e2e/recipe-search.spec.ts --grep 'Grid cards show Want to try Enthusiasm in private desktop explorers'`
+- `npx playwright test tests/e2e/recipe-search.spec.ts --grep 'Grid cards show Want to try Enthusiasm in private desktop
+explorers'`
   passed on Chromium and Fold 6, including narrow-desktop fit, long custom
   values, mobile overflow, and other State labels.
 - `npm run typecheck` passed. `npx biome check src/app/styles/recipe-explorer.css tests/e2e/recipe-search.spec.ts`
@@ -170,6 +218,7 @@ Relevant actions and outcomes:
   publication card showed the full **Specific occasion** label.
 - No Admin Updates API refresh was performed, consistent with the earlier
   explicit direction. The local dev server was stopped after visual checks.
+
 ### Session b7970217-0c0f-4c27-8a04-3e5c322c516e — 2026-12-01: Shared Will not try icon
 
 - Read the existing photo treatment, exclusion toggle, Made indicator, relevant
@@ -223,6 +272,7 @@ Session: `b7970217-0c0f-4c27-8a04-3e5c322c516e`
 
 Last recorded action: revised the briefs and continuity records pending
 approval of the proposed approach.
+
 ## 2026-12-01 — Publication Grid implementation and verification
 
 Session: `b7970217-0c0f-4c27-8a04-3e5c322c516e`
@@ -254,6 +304,7 @@ Session: `b7970217-0c0f-4c27-8a04-3e5c322c516e`
 
 Last recorded action: updated the continuity save point and checklist after
 the focused tests, typecheck, build, lint, and visual review completed.
+
 ## 2026-12-01 — Find Search/Query Grid proposal
 
 Session: `b7970217-0c0f-4c27-8a04-3e5c322c516e`
@@ -364,6 +415,7 @@ Session: `b7970217-0c0f-4c27-8a04-3e5c322c516e`
 
 Last recorded action: passed focused Markdown checks for the new workstream
 sections and `git diff --check` for tracked UI/documentation changes.
+
 ## 2026-12-01 — Will not try photo-fill refinement
 
 Session: `b7970217-0c0f-4c27-8a04-3e5c322c516e`
@@ -518,7 +570,8 @@ Session: `b7970217-0c0f-4c27-8a04-3e5c322c516e`
 - Updated the unit and publication E2E coverage to assert filter serialization
   and no document reload for Star, Heart, and Will not try.
 - `npx vitest run tests/unit/recipe-marker-filters.test.tsx`: one test passed.
-- `npx playwright test tests/e2e/recipe-search.spec.ts --grep "Will not try" --project=chromium --project="Fold 6"`: both browser cases passed, including unchanged `performance.timeOrigin`.
+- `npx playwright test tests/e2e/recipe-search.spec.ts --grep "Will not try" --project=chromium --project="Fold 6"`:
+  both browser cases passed, including unchanged `performance.timeOrigin`.
 - `npm run test:unit`: eight bootstrap tests and 783 Vitest tests across 78
   files passed. `npm run typecheck` and `npm run build` passed.
 - The production build rewrote the generated `next-env.d.ts` references to
@@ -541,7 +594,8 @@ Session: `b7970217-0c0f-4c27-8a04-3e5c322c516e`
   computed to `rgb(0, 0, 0)` instead of `none`.
 - Changed the Will not try filter CSS to keep all its SVGs unfilled in every
   state; the X's existing off/on colors remain ink/tomato.
-- `npx playwright test tests/e2e/recipe-search.spec.ts --grep "Will not try" --project=chromium --project="Fold 6"`: both browser cases passed.
+- `npx playwright test tests/e2e/recipe-search.spec.ts --grep "Will not try" --project=chromium --project="Fold 6"`:
+  both browser cases passed.
 - `npm run typecheck` passed. Biome exited 0 with CSS-specificity and existing
   E2E `innerText` warnings. Targeted Markdownlint passed on the updated visual
   guide and filter brief.

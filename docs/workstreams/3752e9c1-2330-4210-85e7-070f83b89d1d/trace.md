@@ -18,7 +18,7 @@
 - Last recorded action: updated the DLC 49 draft brief and continuity records
   ahead of the required review pause.
 
-## 2026-11-20 checkpoint — session 3752e9c1-2330-4210-85e7-070f83b89d1d
+## 2026-11-20 checkpoint — session 3752e9c1-2330-4210-85e7-070f83b89d1d — proposed contract
 
 - Recorded the user's selections: current-device timezone, transition to Tried,
   Made fields in all owner backup scopes, reset on new copies, and a centered
@@ -32,7 +32,7 @@
   planning documents; awaiting the user's final review before test-first
   implementation.
 
-## 2026-11-20 checkpoint — session 3752e9c1-2330-4210-85e7-070f83b89d1d
+## 2026-11-20 checkpoint — session 3752e9c1-2330-4210-85e7-070f83b89d1d — final decisions
 
 - The user confirmed Made is detail-only and specified that its action be
   disabled while State is Will not try, preserving Reason until a manual State
@@ -43,6 +43,7 @@
 - Ran `git diff --check`; it passed. No production code or tests have changed.
 - Last recorded action: recorded final contract decisions and approval; next is
   test-first implementation.
+
 ## Session 8ba5d6e4-739c-4867-9bd8-6d5ddd9d9c36: DLC 49 planning revision (2026-11-20)
 
 - Read the current-work record, checklist, DLC 49 brief, and targeted contracts
@@ -419,7 +420,8 @@
 - Updated desktop-only grid tracks and marker gap, retaining the control
   frames and mobile spacing. Added E2E checks for both Rating-present and
   no-Rating glyph spacing; updated the relevant visual contracts.
-- `npx playwright test tests/e2e/recipes.spec.ts --project=chromium --grep 'Rating is edited from detail|recipe marker actions follow recipe actions on desktop and mobile'`
+- `npx playwright test tests/e2e/recipes.spec.ts --project=chromium --grep 'Rating is edited from detail|recipe marker
+actions follow recipe actions on desktop and mobile'`
   ran both focused tests. Both new glyph-spacing assertions passed. The Rating
   test later failed at the known 320px feedback gap (10px measured versus 4px
   expected); the marker test later failed at a separate mobile column
@@ -733,16 +735,21 @@
 
 ## Session 8ba5d6e4-739c-4867-9bd8-6d5ddd9d9c36 — Search overflow triage (2026-11-22)
 
-- `npx playwright test tests/e2e/recipe-search.spec.ts --project=chromium --project='Fold 6' --grep='Find Details honors column minimums and scrolls instead of compressing' --workers=1`: 2 passed.
-- The same command targeting `Find Recipes searches indexed sources and isolates accounts` first failed at the mobile title overflow assertion. A geometry probe showed the locator targeted a title under a hidden zero-width route wrapper; scoping to visible Find titles and using a reliably long recipe fixture fixed the assertion. Rerun: 2 passed.
+- `npx playwright test tests/e2e/recipe-search.spec.ts --project=chromium --project='Fold 6' --grep='Find Details honors
+column minimums and scrolls instead of compressing' --workers=1`: 2 passed.
+- The same command targeting `Find Recipes searches indexed sources and isolates accounts` first failed at the mobile
+  title overflow assertion. A geometry probe showed the locator targeted a title under a hidden zero-width route
+  wrapper; scoping to visible Find titles and using a reliably long recipe fixture fixed the assertion. Rerun: 2 passed.
 - `npm run typecheck`: passed.
 - `npx biome check tests/e2e/recipe-search.spec.ts`: passed with four existing `innerText` warnings.
 - `git diff --check`: passed.
-- Last recorded action: verified the Search overflow regression in Chromium and Fold 6; the remaining full-suite failures still require triage.
+- Last recorded action: verified the Search overflow regression in Chromium and Fold 6; the remaining full-suite
+  failures still require triage.
 
 ## Session 8ba5d6e4-739c-4867-9bd8-6d5ddd9d9c36 — Refreshing full E2E results (2026-11-22)
 
-- `npx playwright test tests/e2e/explorer-state.spec.ts --project=chromium --project='Fold 6' --workers=1`: 28 passed, 2 expected skips.
+- `npx playwright test tests/e2e/explorer-state.spec.ts --project=chromium --project='Fold 6' --workers=1`: 28 passed, 2
+  expected skips.
 - `npm run typecheck`: passed.
 - `git diff --check`: passed.
 - `npm run test:e2e -- --workers=2`: started; full-suite results are pending.
@@ -751,7 +758,9 @@
 ## Session 8ba5d6e4-739c-4867-9bd8-6d5ddd9d9c36 — Fresh full E2E result (2026-11-22)
 
 - `npm run test:e2e -- --workers=2`: completed 494 tests in 27.2 minutes with 469 passed, 15 failed, and 10 skipped.
-- The 15 failures reduce to nine test cases: Library compact picklists; Find Rating/marker column resize handles; Find mobile marker geometry; reader row height; recipe classification display; reported-fixes footer alignment; Fold 6 advanced-rules focus; Fold 6 public print-column fit; and Fold 6 Find mobile metadata.
+- The 15 failures reduce to nine test cases: Library compact picklists; Find Rating/marker column resize handles; Find
+  mobile marker geometry; reader row height; recipe classification display; reported-fixes footer alignment; Fold 6
+  advanced-rules focus; Fold 6 public print-column fit; and Fold 6 Find mobile metadata.
 - Last recorded action: recorded the new full-suite result and began failure-by-failure triage.
 
 ## Session 8ba5d6e4-739c-4867-9bd8-6d5ddd9d9c36 — Find geometry triage (2026-11-22)
@@ -785,9 +794,14 @@
   the already-true `query_submitted=1` parameter rather than Query selection;
   the test now waits for `aria-selected="true"`, `tab=query`, and a visible
   Add-filter control. The Recipe Tin axe check also waits for the Library h1.
-- `npx playwright test tests/e2e/recipes.spec.ts tests/e2e/public-recipes.spec.ts --project=chromium --project='Fold 6' --grep='recipe reader sorts transiently and cooks without changing saved rows|private and shared Ingredient-first readers match text and Cook-mode spacing' --workers=1`: 4 passed.
-- `npx playwright test tests/e2e/advanced-rules.spec.ts tests/e2e/recipe-tin-library.spec.ts --project=chromium --project='Fold 6' --grep='Advanced Rules stages, validates, cancels, and compacts only on apply|Recipe Tin stays first after Library sorting and remains type-filterable' --workers=1`: 4 passed.
-- `npx playwright test tests/e2e/advanced-rules.spec.ts --project=chromium --project='Fold 6' --grep='Advanced Rules stages, validates, cancels, and compacts only on apply' --repeat-each=2 --workers=1`: 4 passed.
+- `npx playwright test tests/e2e/recipes.spec.ts tests/e2e/public-recipes.spec.ts --project=chromium --project='Fold 6'
+--grep='recipe reader sorts transiently and cooks without changing saved rows|private and shared Ingredient-first
+readers match text and Cook-mode spacing' --workers=1`: 4 passed.
+- `npx playwright test tests/e2e/advanced-rules.spec.ts tests/e2e/recipe-tin-library.spec.ts --project=chromium
+--project='Fold 6' --grep='Advanced Rules stages, validates, cancels, and compacts only on apply|Recipe Tin stays first
+after Library sorting and remains type-filterable' --workers=1`: 4 passed.
+- `npx playwright test tests/e2e/advanced-rules.spec.ts --project=chromium --project='Fold 6' --grep='Advanced Rules
+stages, validates, cancels, and compacts only on apply' --repeat-each=2 --workers=1`: 4 passed.
 - Final `npx playwright test`: 504 tests completed in 26.6 minutes; 494 passed, 10 skipped, and none failed.
 - `npm run typecheck`: passed. Focused Biome formatting checks and
   `git diff --check`: passed. Broader Biome checks still report existing

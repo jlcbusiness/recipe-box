@@ -53,4 +53,6 @@
   log now labels the former display rule as superseded.
 - Next action: None.
 - Checklist: [checklist.md](checklist.md)
-- Trace: [trace.md](trace.md), latest section `Session f550af59-9365-4e65-ad83-b3a167e99653 — metric-only ratio display on 2026-11-15`; last recorded action: decision-log cleanup completed; no behavior changed.
+- Trace: [trace.md](trace.md), latest section
+  `Session f550af59-9365-4e65-ad83-b3a167e99653 — metric-only ratio display on 2026-11-15`; last recorded action:
+  decision-log cleanup completed; no behavior changed.

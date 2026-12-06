@@ -121,6 +121,7 @@ launchers, a bundled standard schema, and an optional downloaded strict schema.
   records — no issues in the candidate or workstream records; the known long
   decision-log line remains.
 - `git diff --check` — passed.
+
 ## 2026-11-25 — Session fc351fd3-e160-4c63-bae9-40240bd848fc (focused checkpoint)
 
 - Read the user-provided production Postgres log; it identifies `tags.sort_order`
@@ -135,7 +136,7 @@ launchers, a bundled standard schema, and an optional downloaded strict schema.
   the focused pgTAP test passed (2 assertions).
 - No hosted migration list, dry-run, or database write was performed.
 
-## 2026-11-25 — Session fc351fd3-e160-4c63-bae9-40240bd848fc (focused checkpoint)
+## 2026-11-25 — Session fc351fd3-e160-4c63-bae9-40240bd848fc (chicken recipes)
 
 - Compared the provided recipe list against `soups.jsonc`, the JSONC template,
   and the account-specific strict schema. Confirmed the enthusiasm values and
@@ -145,7 +146,7 @@ launchers, a bundled standard schema, and an optional downloaded strict schema.
 - Ran the strict recipe JSON linter; all 12 recipes passed. Confirmed the
   `uploads/` directory remains Git-ignored.
 
-## 2026-11-25 — Session fc351fd3-e160-4c63-bae9-40240bd848fc (focused checkpoint)
+## 2026-11-25 — Session fc351fd3-e160-4c63-bae9-40240bd848fc (chicken ingredients)
 
 - Added the supplied ingredients to the nine named recipes with lists; left
   Chicken L'orange, Bunky Makes Spatchcocked "Yardbird", and Duck Breast With
@@ -157,7 +158,7 @@ launchers, a bundled standard schema, and an optional downloaded strict schema.
   it requires legacy `amount_min` fields. It was not used to rewrite the
   current scalar measurement format.
 
-## 2026-11-25 — Session fc351fd3-e160-4c63-bae9-40240bd848fc (focused checkpoint)
+## 2026-11-25 — Session fc351fd3-e160-4c63-bae9-40240bd848fc (meat recipes)
 
 - Read the read-only recipe list attachment; it matches the supplied recipe
   names, metadata, sections, and ingredient text.
@@ -174,7 +175,7 @@ launchers, a bundled standard schema, and an optional downloaded strict schema.
   measurement and `2 sheets` as the alternate note.
 - Ran `npm run lint:recipe-json -- uploads/meat.jsonc`; all nine recipes passed.
 
-## 2026-11-25 — Session fc351fd3-e160-4c63-bae9-40240bd848fc (focused correction)
+## 2026-11-25 — Session fc351fd3-e160-4c63-bae9-40240bd848fc (thyme correction)
 
 - Applied the larger-amount convention to the 6-to-8 sprig thyme range, using
   8 sprigs and retaining the bouquet instruction as its alternate note.

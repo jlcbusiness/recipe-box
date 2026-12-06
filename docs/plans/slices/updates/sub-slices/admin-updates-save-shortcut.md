@@ -5,22 +5,28 @@ manual verification of native browser `Ctrl+S`/`Cmd+S` behavior remains pending.
 
 ## Outcome
 
-Replace the app's `Ctrl+S`/`Cmd+S` recipe-editor shortcut with `Ctrl+Alt+Shift+S` and, on macOS, `Cmd+Option+Shift+S`. The new chord uses the existing explicit save flow and preserves its in-editor success behavior.
+Replace the app's `Ctrl+S`/`Cmd+S` recipe-editor shortcut with `Ctrl+Alt+Shift+S` and, on macOS, `Cmd+Option+Shift+S`.
+The new chord uses the existing explicit save flow and preserves its in-editor success behavior.
 
 ## Scope and boundaries
 
 - Support create and edit recipe forms only, including while a form input or instruction editor has focus.
-- The new chord invokes existing validation, serialization, authorization, concurrency checks, and save feedback. Successful saves stay in the editor.
+- The new chord invokes existing validation, serialization, authorization, concurrency checks, and save feedback.
+  Successful saves stay in the editor.
 - Remove the app's old Ctrl/Cmd+S handler. Do not prevent the browser's native behavior for that old chord.
-- Keep the visible Save button's current behavior and destination. Do not add autosave or alter unrelated keyboard and picklist interactions.
+- Keep the visible Save button's current behavior and destination. Do not add autosave or alter unrelated keyboard and
+  picklist interactions.
 - No data-model or database change is expected.
 
 ## Interaction, keyboard, and failure behavior
 
 - Saving is explicit; typing and clearing form values remain staged until Save or the new chord is used.
-- On validation, upload, or concurrency failure, keep the form open, retain the draft, and show the existing accessible error feedback.
-- On success, preserve the current shortcut behavior: an existing recipe stays on its edit route; a new recipe opens that recipe's edit route so later shortcut saves update the same record.
-- Do not intercept the old shortcut on public pages or outside the active recipe form. Keep visible focus and existing Enter/picklist behavior.
+- On validation, upload, or concurrency failure, keep the form open, retain the draft, and show the existing accessible
+  error feedback.
+- On success, preserve the current shortcut behavior: an existing recipe stays on its edit route; a new recipe opens
+  that recipe's edit route so later shortcut saves update the same record.
+- Do not intercept the old shortcut on public pages or outside the active recipe form. Keep visible focus and existing
+  Enter/picklist behavior.
 
 ## Acceptance tests
 

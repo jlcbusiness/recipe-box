@@ -2,11 +2,21 @@
 
 ## Progress History
 
-- 2026-11-20: Started DLC 48 after confirming there was no matching continuity stream. The user approved creating this stream. The existing DLC 48 notes are a draft with open decisions; production changes wait for review of a resolved brief.
-- 2026-11-20: Read the slice contracts and traced the current recipe Notes, save, public projection/copy, history, bundle, output, and offline paths. The user confirmed that Prep ahead is public only when its recipe is linkable. Replaced the draft notes with a review brief; production work remains paused pending review.
-- 2026-11-20: The user clarified that Prep ahead is pre-work instruction, not a note. Renamed the brief/index accordingly. Inspection of the paginator found it repeats the instruction section per page and measures only the heading/list; the brief now requires a first-page-only preface, height accounting, and explicit handling when it cannot fit.
-- 2026-11-20: The user selected a dedicated recipe-level field rather than a special `recipe_steps` row. The brief records that it is instructional content but has no step position, number, or reorder behavior.
-- 2026-11-20: The user approved the revised brief. Read the installed Next.js Server Function and forms guides, confirmed the local app is available but signed out, and identified the relevant private/public and bundle tests. Implementation is proceeding test-first.
+- 2026-11-20: Started DLC 48 after confirming there was no matching continuity stream. The user approved creating this
+  stream. The existing DLC 48 notes are a draft with open decisions; production changes wait for review of a resolved
+  brief.
+- 2026-11-20: Read the slice contracts and traced the current recipe Notes, save, public projection/copy, history,
+  bundle, output, and offline paths. The user confirmed that Prep ahead is public only when its recipe is linkable.
+  Replaced the draft notes with a review brief; production work remains paused pending review.
+- 2026-11-20: The user clarified that Prep ahead is pre-work instruction, not a note. Renamed the brief/index
+  accordingly. Inspection of the paginator found it repeats the instruction section per page and measures only the
+  heading/list; the brief now requires a first-page-only preface, height accounting, and explicit handling when it
+  cannot fit.
+- 2026-11-20: The user selected a dedicated recipe-level field rather than a special `recipe_steps` row. The brief
+  records that it is instructional content but has no step position, number, or reorder behavior.
+- 2026-11-20: The user approved the revised brief. Read the installed Next.js Server Function and forms guides,
+  confirmed the local app is available but signed out, and identified the relevant private/public and bundle tests.
+  Implementation is proceeding test-first.
 - 2026-11-20: Implemented Prep ahead across persistence, private/public readers, history, import/export,
   offline snapshots, and paginated output. Updated the portable format to schema version 15 and the app
   version to 1.20.0; focused unit, database, and E2E checks passed.
@@ -54,10 +64,14 @@
 
 ## Save Point
 
-- **Goal/status:** DLC 48 and follow-up fixes are complete; shared Pre-recipe Prep ingredient mentions resolve, and terminal hyphen punctuation no longer blocks typed mention parsing.
+- **Goal/status:** DLC 48 and follow-up fixes are complete; shared Pre-recipe Prep ingredient mentions resolve, and
+  terminal hyphen punctuation no longer blocks typed mention parsing.
 - **Repository/branch:** `/home/joshlamont/Code/recipe-box`, `main`.
 - **Current step:** Shared prep-reference projection and terminal-hyphen parsing fixes are complete.
-- **Last verified result:** Focused unit tests passed (41/41); the shared public recipe E2E passed on Chromium and Fold 6 (2/2); typecheck, targeted Biome checks, and `git diff --check` passed.
+- **Last verified result:** Focused unit tests passed (41/41); the shared public recipe E2E passed on Chromium and Fold
+  6 (2/2); typecheck, targeted Biome checks, and `git diff --check` passed.
 - **Next action:** No further changes requested.
 - **Checklist:** [checklist.md](./checklist.md)
-- **Execution trace:** [trace.md](./trace.md); latest section is `2026-11-22 — Shared Prep reference follow-up`, session `8ba5d6e4-739c-4867-9bd8-6d5ddd9d9c36`; last recorded action is recording focused unit, browser, typecheck, and lint results.
+- **Execution trace:** [trace.md](./trace.md); latest section is `2026-11-22 — Shared Prep reference follow-up`, session
+  `8ba5d6e4-739c-4867-9bd8-6d5ddd9d9c36`; last recorded action is recording focused unit, browser, typecheck, and lint
+  results.

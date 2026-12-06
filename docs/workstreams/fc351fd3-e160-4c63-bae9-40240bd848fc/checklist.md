@@ -26,7 +26,8 @@
 - [x] Fix the database import failure caused by the missing tag sort-order column and verify tagged imports.
 - [x] Create and strictly validate the `chicken.jsonc` recipe list with the current state and enthusiasm labels.
 - [x] Add the supplied ingredient lists to the specified chicken recipes and validate the updated import file.
-- [x] Treat ingredients with the same name but different details as distinct within a section across editor and bundle-import validation.
+- [x] Treat ingredients with the same name but different details as distinct within a section across editor and
+  bundle-import validation.
 - [x] Update the database uniqueness constraint and add unit and pgTAP regression tests for distinct ingredient details.
 - [x] Update the save RPC duplicate check to include normalized ingredient detail.
 - [x] Run the focused pgTAP regression test against the updated local database.

@@ -17,8 +17,10 @@
 - [x] Reconcile product references and decision records; apply the versioning rule if appropriate.
 - [x] Reorganize plan brief directories and update references, leaving the app-updates skill for the user.
 - [x] Rename the umbrella brief to `effort-3-difficulty-2-changes.md` and verify no stale filename references remain.
-- [x] Put recipe Author before URL for Site/Magazine, remove the redundant reset control, and verify default restoration at desktop/mobile widths.
-- [x] Show the resolved Author on private recipe details and align the action bar with the title whenever the desktop heading has enough width.
+- [x] Put recipe Author before URL for Site/Magazine, remove the redundant reset control, and verify default restoration
+  at desktop/mobile widths.
+- [x] Show the resolved Author on private recipe details and align the action bar with the title whenever the desktop
+  heading has enough width.
 - [x] Reflow private detail actions based on the rendered title and toolbar widths; place Last made below controls when stacked.
 - [x] Bottom-align inline private action controls with the title text and give the byline/source URL the full header width.
 - [x] Keep the private byline close beneath the title without extra spacing from the inline toolbar row.
@@ -26,7 +28,8 @@
 - [x] Align photo-layout Recipe details with the Ingredients/Instructions reader at desktop and mobile widths.
 - [x] Verify focused geometry tests, visual layouts, type/lint/whitespace, product contracts, and the patch version.
 - [x] Keep inline Last made out of heading flow so it cannot separate the private recipe title from its byline.
-- [x] Preserve the title's intrinsic width and re-evaluate action-bar fit after viewport resizes; cover narrow/wide resize cycles.
+- [x] Preserve the title's intrinsic width and re-evaluate action-bar fit after viewport resizes; cover narrow/wide
+  resize cycles.
 - [x] Update the private-header visual contract and bump the patch version for the verified fix.
 - [x] Audit the effort docs and tests; reconcile the current version and Author
   contrast contract, then run focused unit, database, E2E, type, and build checks.

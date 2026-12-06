@@ -65,14 +65,18 @@ idle. See the [effort assessment](../../admin-updates-effort-assessment.md).
 - Grid-opinion and recoverable-query-error browser regressions pass on both
   projects. Desktop and mobile screenshots and no-horizontal-overflow checks
   were inspected in the shared local app.
-- Typecheck, isolated production build, and repository-wide source lint pass.
-  The full unit suite passes with bounded concurrency. The full browser run
-  did not pass: the latest completed run had 534 passed, one failed, and
-  17 skipped. The affected source-links test passed focused checks after a
-  readiness adjustment. A subsequent run was stopped under memory pressure
-  after further failures; their causes remain unverified. The full browser
-  and accessibility gates remain unverified. The workstream records track the
-  remaining investigation.
+- Typecheck, an isolated production build, and repository-wide source lint
+  pass; source lint reports 149 warnings. The full unit suite passes with
+  bounded concurrency: 793 Vitest tests and eight bootstrap tests.
+- All 552 E2E cases were run in 16 serial shards with a fresh server per
+  shard: 535 passed and 17 skipped. All 158 accessibility cases were selected
+  across those shards and a separate run of the ten accessibility-only cases,
+  which all passed; some shared cases may be among the E2E skips. Failures in
+  an earlier interrupted run were not reproduced in the completed shards, but
+  their causes remain unconfirmed.
+- Repository-wide Markdown lint still reports 11 errors in two active Copilot
+  customization files that the user asked to leave unchanged. The test
+  environment used Node 24.21.0 rather than the declared Node 26.x.
 - The database suite exposed an unrelated regression: the tag-column migration
   replaced Made/Last Made filter handling. A forward migration restores those
   comparisons while retaining tag membership behavior; all 358 database

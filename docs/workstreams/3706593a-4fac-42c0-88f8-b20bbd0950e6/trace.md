@@ -48,15 +48,21 @@
   decision-log diff; its lint-reported line is unchanged.
 - Checklist and save point updated for handoff. Rendered behavior remains
   unverified because the local app was unavailable during research.
-## 2026-11-16 — session 3706593a-4fac-42c0-88f8-b20bbd0950e6
+
+## 2026-11-16 — session 3706593a-4fac-42c0-88f8-b20bbd0950e6 — implementation checks
 
 - `npm run typecheck` — passed.
 - `npx vitest run tests/unit/ingredient-rules.test.tsx tests/unit/external-reference-title.test.tsx` — 34 tests passed.
-- Focused `npx biome check` on changed implementation files — no errors; 17 warnings, including existing unused-import and CSS specificity warnings.
-- Focused Playwright Time Type test — passed when run alone; combined run timed out. A source-link test failed to find an expected URL-labeled link.
-- Settings, Updates, and reader Playwright checks timed out. `curl` to ports 3000 and 3001 also timed out while server processes were idle; stopped the local servers started for validation. Browser geometry was not verified.
-- `git status --short` — confirmed generated `next-env.d.ts` was restored; worktree contains the expected implementation and documentation changes.
-## 2026-11-16 — session 3706593a-4fac-42c0-88f8-b20bbd0950e6
+- Focused `npx biome check` on changed implementation files — no errors; 17 warnings, including existing unused-import
+  and CSS specificity warnings.
+- Focused Playwright Time Type test — passed when run alone; combined run timed out. A source-link test failed to find
+  an expected URL-labeled link.
+- Settings, Updates, and reader Playwright checks timed out. `curl` to ports 3000 and 3001 also timed out while server
+  processes were idle; stopped the local servers started for validation. Browser geometry was not verified.
+- `git status --short` — confirmed generated `next-env.d.ts` was restored; worktree contains the expected implementation
+  and documentation changes.
+
+## 2026-11-16 — session 3706593a-4fac-42c0-88f8-b20bbd0950e6 — editor geometry
 
 - Updated the desktop editor table to size to content within the available
   width; captured and inspected a populated desktop editor screenshot.
@@ -70,14 +76,17 @@
   probes returned 403, including one with an identifying app User-Agent.
 - Ran focused Biome and `git diff --check`; both exited successfully. Biome
   reported existing CSS warnings. Removed the temporary screenshot.
-## 2026-11-16 — session 3706593a-4fac-42c0-88f8-b20bbd0950e6
+
+## 2026-11-16 — session 3706593a-4fac-42c0-88f8-b20bbd0950e6 — manual source labels
 
 - Updated the manual-label e2e test to await the Edit Recipe heading after
   navigation. Removed temporary screenshot capture code after inspecting the
   desktop and Fold 6 captures.
 - Updated the slice brief, comprehensive reference, visual design, and
   decision log to describe the optional label and lookup fallback behavior.
-- `PLAYWRIGHT_BASE_URL=http://localhost:3000 npx playwright test --workers=1 --timeout=120000 tests/e2e/source-links.spec.ts --project=chromium --project='Fold 6' --grep 'manual URL labels are saved'` — both projects passed.
+- `PLAYWRIGHT_BASE_URL=http://localhost:3000 npx playwright test --workers=1 --timeout=120000
+tests/e2e/source-links.spec.ts --project=chromium --project='Fold 6' --grep 'manual URL labels are saved'` — both
+  projects passed.
 - Focused `npx biome check` on the implementation and test files — exited
   successfully with one existing CSS specificity warning.
 - Inspected both temporary screenshots; the label and URL fields fit the

@@ -168,6 +168,25 @@
   cause of the earlier VS Code crashes or of each failure. Restored and
   dry-run verified the synthetic fixture. Source lint passes with 149 warnings,
   and typecheck passes.
+- Resumed verification in smaller serial shards with a fresh test server per
+  shard. The interrupted viewport-geometry and publication Tag-sort cases each
+  passed three focused Chromium repetitions; their original failures remain
+  unexplained. E2E shards 1-15 of 16 passed with 501 passed and 17 skipped.
+  Markdown lint currently reports 488 errors across existing files.
+- The previously uncommitted implementation was committed outside this
+  session as `b75f26d` before the sharded runs. No commit was created here.
+- Playwright lists 158 accessibility cases, 148 of which are also selected
+  by the E2E run. The remaining ten can be run separately without rerunning
+  already verified cases, provided the test baseline stays unchanged.
+- Completed all 16 serial E2E shards: 535 passed and 17 skipped. The ten
+  accessibility-only cases also passed; the other 148 were selected in the
+  E2E shards, where some may have been skipped. Unit and database suites,
+  typecheck, source lint, and isolated build passed. Source lint has 149
+  warnings. Restored and dry-run verified the synthetic fixture.
+- Markdown lint still reports 488 errors in 32 files, including active
+  Copilot instructions and a prompt. The user asked that the two active
+  customizations remain unchanged. Formatted the other affected files,
+  reducing the total to 11 errors in those two files without disabling rules.
 
 ## Save Point
 
@@ -176,17 +195,15 @@
 - **Status:** Implemented in app version 1.29.0; full-suite verification and
   any resulting fixes are now requested.
 - **Repository/branch:** `/home/joshlamont/Code/recipe-box`, `main`.
-- **Current step:** Browser verification is paused after stopping the
-  incomplete run under memory pressure; the test server is stopped. A full
-  clean run has not been achieved.
-- **Last verified:** The full run had 534 passed, one failed, and 17 skipped.
-  The source-links scenario passed twice in each project after waiting for its
-  measured picklist geometry.
-- **Next action:** Investigate the interrupted run's failures and find a safe
-  way to run browser and accessibility suites within available resources.
-  Rerun the isolated build and review the Markdown lint baseline.
+- **Current step:** Browser, accessibility selection, unit, database, build,
+  typecheck, and source lint checks completed. Markdown lint remains failing
+  only in the two customization files the user asked to leave unchanged.
+- **Last verified:** E2E: 535 passed and 17 skipped; accessibility-only: ten
+  passed; units: 793 plus eight bootstrap tests; database: 358 assertions.
+- **Next action:** If the user later authorizes changes to those files,
+  address the 11 remaining Markdown lint errors and verify the customizations.
 - **Checklist:** [checklist.md](./checklist.md).
 - **Trace:** [trace.md](./trace.md), session `c4ed2b67-39d5-436d-8bd4-a60533a59895`,
-  through the renewed full browser run; last recorded action is starting
-  interrupted run, fixture restoration, lint, and typecheck.
+  through the completed verification checks; last recorded action is the
+  final Markdown lint checks and temporary-output cleanup.
   Earlier coverage is partial.

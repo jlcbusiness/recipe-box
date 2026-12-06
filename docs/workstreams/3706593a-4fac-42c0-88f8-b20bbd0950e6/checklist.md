@@ -18,7 +18,9 @@
 - [x] Verify Equipment casing in private and public reader, print, and standalone output.
 - [x] Verify automatic external-title lookup reaches the recipe save payload without live network access.
 - [x] Update the slice brief's stale visual-inspection note.
-- [x] Close the remaining acceptance-test gaps for long Preparation/divided values, Settings Equipment casing, URL-title fallbacks and persistence, and Time Type keyboard edge cases.
+- [x] Close the remaining acceptance-test gaps for long Preparation/divided values, Settings Equipment casing, URL-title
+  fallbacks and persistence, and Time Type keyboard edge cases.
 - [x] Run the focused unit and browser tests, typecheck, lint, and whitespace checks for the added coverage.
-- [x] Narrow the breakpoint acceptance so no-horizontal-scroll assertions apply through 760px, while the 761px check confirms desktop presentation.
+- [x] Narrow the breakpoint acceptance so no-horizontal-scroll assertions apply through 760px, while the 761px check
+  confirms desktop presentation.
 - [x] Bump the app patch version to 1.14.2 and align the slice brief.

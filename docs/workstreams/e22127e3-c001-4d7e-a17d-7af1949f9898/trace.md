@@ -77,6 +77,7 @@ targeted Biome check.
 
 Last recorded action: successful focused desktop title-sizing E2E, typecheck,
 targeted Biome check, and targeted Markdown lint.
+
 ### 2026-11-28 — Session e22127e3-c001-4d7e-a17d-7af1949f9898: recipe photo preview
 
 - Read the media preview component, framing behavior, CSS, E2E coverage, and
