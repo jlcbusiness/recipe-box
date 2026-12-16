@@ -1977,6 +1977,59 @@ test('desktop rows reorder by pointer and Ctrl+Arrow and reload @e2e @a11y @ingr
   }
 });
 
+test('mobile ingredient suggestions prioritize prefix matches @e2e @ingredientRows', async ({
+  page,
+  request,
+}) => {
+  const user = await createTestUser(request);
+  const config = await getLocalSupabaseConfig();
+  const ownerHeaders = {
+    apikey: config.anonKey,
+    Authorization: `Bearer ${user.accessToken}`,
+  };
+
+  try {
+    const revisionResponse = await request.get(
+      `${config.apiUrl}/rest/v1/ingredient_catalog_revisions?select=revision&account_id=eq.${user.id}`,
+      { headers: ownerHeaders },
+    );
+    expect(revisionResponse.ok()).toBeTruthy();
+    const [{ revision }] = (await revisionResponse.json()) as { revision: number }[];
+    let expectedRevision = revision;
+    for (const name of ['Garlic Salt', 'Salt', 'Smoked Salt']) {
+      const addResponse = await request.post(
+        `${config.apiUrl}/rest/v1/rpc/manage_ingredient_catalog`,
+        {
+          headers: ownerHeaders,
+          data: {
+            p_action: 'add',
+            p_expected_revision: expectedRevision,
+            p_name: name,
+          },
+        },
+      );
+      expect(addResponse.ok(), await addResponse.text()).toBeTruthy();
+      expectedRevision += 1;
+    }
+
+    await page.setViewportSize({ width: 390, height: 520 });
+    await signIn(page, user.email, user.password);
+    await page.goto('/recipes/new');
+    await page.getByLabel('Name').fill('Salt suggestion order');
+    await page.getByRole('button', { name: 'Enter ingredient' }).click();
+    const ingredientInput = page.getByRole('combobox', { name: 'Ingredient', exact: true });
+    await ingredientInput.fill('salt');
+    await expect(page.getByRole('listbox')).toBeVisible();
+    expect(await page.locator('.ingredient-cell-option').allTextContents()).toEqual([
+      'Salt',
+      'Garlic Salt',
+      'Smoked Salt',
+    ]);
+  } finally {
+    await deleteTestUser(request, user);
+  }
+});
+
 test('mobile ingredient entry uses a compact row popover @e2e @a11y @ingredientRows', async ({
   page,
   request,
