@@ -951,6 +951,7 @@ function MobileIngredientEditor({
           canAddSuggestion={(value) => !isRecipeLinkCommand(value)}
           initialHasTyped={Boolean(linkedRecipeName)}
           showAllOptionsOnClick={!linkedRecipeName}
+          prefixMatchFirst
           placement="above"
           openOnFocus={false}
           value={ingredientName}
