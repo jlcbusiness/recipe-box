@@ -393,7 +393,12 @@ export function getIngredientDisplayParts(
         ? ''
         : quantityIsArticle
           ? 'a'
-          : formatQuantityRange(measurement.amount_min, measurement.amount_max, unit?.system);
+          : formatQuantityRange(
+              measurement.amount_min,
+              measurement.amount_max,
+              unit?.system,
+              unitCode ?? undefined,
+            );
       const unitLabel = isPinch ? 'pinch' : (unit?.abbreviation ?? measurement.picklist_value);
       const unitText = isPinch
         ? 'pinch'

@@ -493,6 +493,17 @@ Cuisine, Food Type, Meal Type order, with unset groups omitted and ordinary
 tags following. Preserve the existing relative order within each group; this
 does not change assignment storage or portable exports.
 
+## Effort 12: Weight display and Admin Updates entry shortcut
+
+Weight formatting is unit-specific: `lb` retains common fractions, `oz` and
+`kg` use decimals to at most two places, and read-side `g` values round to the
+nearest tenth. Editable `oz`, `kg`, and `g` fields use exact decimal text;
+display rounding does not change stored or derived precision. In the top
+Admin Updates draft, Enter inserts a newline and continues Markdown lists,
+while Shift+Enter submits a typed draft. Keep immediate creation on type
+selection and leave saved-row editing unchanged. See the
+[Effort 12 brief](slices/updates/effort-12-measurement-and-admin-update-fixes.md).
+
 ## Recording New Decisions
 
 Add a decision only when it changes data ownership, public behavior, a future

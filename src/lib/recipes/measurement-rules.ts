@@ -272,14 +272,23 @@ function formatQuantityValue(
   value: number,
   system: MeasurementSystem,
   useUnicodeGlyphs: boolean,
+  unitCode?: string,
 ): string {
   if (!Number.isFinite(value) || value <= 0) {
     return '';
   }
 
-  if (system === 'metric') {
+  const maximumFractionDigits =
+    unitCode === 'lb'
+      ? null
+      : unitCode === 'g'
+        ? 1
+        : unitCode === 'oz' || unitCode === 'kg' || system === 'metric'
+          ? 2
+          : null;
+  if (maximumFractionDigits !== null) {
     return new Intl.NumberFormat('en-US', {
-      maximumFractionDigits: 2,
+      maximumFractionDigits,
     }).format(value);
   }
 
@@ -293,31 +302,39 @@ function formatQuantityValue(
   );
 }
 
-export function formatQuantity(value: number, system: MeasurementSystem = 'us_customary'): string {
-  return formatQuantityValue(value, system, true);
+export function formatQuantity(
+  value: number,
+  system: MeasurementSystem = 'us_customary',
+  unitCode?: string,
+): string {
+  return formatQuantityValue(value, system, true, unitCode);
 }
 
 export function formatQuantityRange(
   minimum: number,
   maximum: number | null,
   system: MeasurementSystem = 'us_customary',
+  unitCode?: string,
 ): string {
-  const lower = formatQuantity(minimum, system);
-  return maximum === null ? lower : `${lower}-${formatQuantity(maximum, system)}`;
+  const lower = formatQuantity(minimum, system, unitCode);
+  return maximum === null ? lower : `${lower}-${formatQuantity(maximum, system, unitCode)}`;
 }
 
 export function formatQuantityInput(
   value: string,
   _system: MeasurementSystem = 'us_customary',
+  unitCode?: string,
 ): string {
   const parsed = parseQuantityInput(value);
   if (!parsed) {
     return value;
   }
-  const minimum = formatEditableQuantityValue(parsed.minimum);
-  return parsed.maximum === null
-    ? minimum
-    : `${minimum}-${formatEditableQuantityValue(parsed.maximum)}`;
+  const formatValue = (amount: number) =>
+    unitCode === 'oz' || unitCode === 'g' || unitCode === 'kg'
+      ? formatGroupedDecimal(amount)
+      : formatEditableQuantityValue(amount);
+  const minimum = formatValue(parsed.minimum);
+  return parsed.maximum === null ? minimum : `${minimum}-${formatValue(parsed.maximum)}`;
 }
 
 function formatEditableQuantityValue(value: number): string {

@@ -770,6 +770,19 @@ export function AdminUpdates({ updates }: { updates: AdminUpdate[] }) {
   }
 
   function handleEditorKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
+    if (
+      event.key === 'Enter' &&
+      event.shiftKey &&
+      !event.nativeEvent.isComposing &&
+      editor?.id === null
+    ) {
+      event.preventDefault();
+      if (editor.kind || editor.body.trim()) {
+        persistInlineEditor(null, editor);
+      }
+      return;
+    }
+
     if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
       const textarea = event.currentTarget;
       const continuation = continueInstructionListOnEnter(

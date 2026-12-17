@@ -6698,7 +6698,7 @@ test('recipe detail print matches the active presentation @e2e', async ({
     const printIngredient = page.locator('.recipe-ingredient-list li').first();
     const flourMention = page.getByRole('button', { name: 'flour', exact: true });
     const amountPopup = page.getByRole('tooltip');
-    const ingredientText = '354.88 ml / 4 ¼ oz all-purpose flour, sifted';
+    const ingredientText = '354.88 ml / 4.23 oz all-purpose flour, sifted';
     const scaledIngredientText = '709.76 ml / 8.47 oz all-purpose flour, sifted';
     await expect(printIngredient.locator('.recipe-ingredient-name')).toHaveText(ingredientText);
     const saltUnitPicker = page.getByRole('combobox', { name: 'Change Salt volume unit' });
@@ -6986,7 +6986,7 @@ test('recipe detail print matches the active presentation @e2e', async ({
     await page.getByRole('button', { name: 'Submit' }).click();
     await expect(page.getByText('Serves 2', { exact: true })).toBeVisible();
     await expect(printIngredient.locator('.recipe-ingredient-name')).toHaveText(
-      '177.44 ml / 2 ⅛ oz all-purpose flour, sifted',
+      '177.44 ml / 2.12 oz all-purpose flour, sifted',
     );
     await page.getByRole('combobox', { name: 'Change Flour volume unit' }).click();
     const unitMenu = page.getByRole('listbox');
@@ -7027,7 +7027,7 @@ test('recipe detail print matches the active presentation @e2e', async ({
     await expect(amountPopup).toHaveText('12 TBSP / 0.06 kg');
     await page.mouse.move(0, 0);
     await expect(amountPopup).toBeHidden();
-    const activeIngredientText = '12 TBSP / 2 ⅛ oz all-purpose flour, sifted';
+    const activeIngredientText = '12 TBSP / 2.12 oz all-purpose flour, sifted';
     const readerA11y = await new AxeBuilder({ page }).analyze();
     expect(readerA11y.violations).toEqual([]);
     if (testInfo.project.name === 'Fold 6') {
@@ -7094,7 +7094,7 @@ test('recipe detail print matches the active presentation @e2e', async ({
     );
     await expect(printedAmountCell).toBeVisible();
     await expect(printedAmountCell).toContainText('12 TBSP');
-    await expect(printedAmountCell).toContainText('2 ⅛ oz');
+    await expect(printedAmountCell).toContainText('2.12 oz');
     await outputButton.click();
     await page.getByRole('menuitem', { name: 'Print', exact: true }).click();
     await expect(page.locator('html')).toHaveAttribute('data-print-requested', 'true');
@@ -7130,7 +7130,7 @@ test('recipe detail print matches the active presentation @e2e', async ({
     await expect(page.getByText('Mix flour.')).toBeVisible();
     await expect(printedIngredientRow.locator('th')).toContainText('flour');
     await expect(printedIngredientRow).toContainText('12 TBSP');
-    await expect(printedIngredientRow).toContainText('2 ⅛ oz');
+    await expect(printedIngredientRow).toContainText('2.12 oz');
     await expect(page.locator('.recipe-detail-section').first()).toHaveCSS('break-inside', 'avoid');
     const pdf = await page.pdf();
     expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
@@ -7150,7 +7150,7 @@ test('recipe detail print matches the active presentation @e2e', async ({
     const pdfText = pdfPages.join('\n').replace(/\s+/gu, ' ').trim();
     expect(pdfText).toContain('Serves 2');
     expect(pdfText).toContain('12 TBSP');
-    expect(pdfText).toContain('2 ⅛ oz');
+    expect(pdfText).toContain('2.12 oz');
     expect(pdfText).toContain('pinch');
     expect(pdfText).not.toContain('Submit');
     expect(pdfText).not.toContain('Reset');

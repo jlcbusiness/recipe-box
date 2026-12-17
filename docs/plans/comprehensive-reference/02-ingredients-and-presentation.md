@@ -36,11 +36,13 @@ catalog ingredient. See [Recipe links as ingredients](./03-instructions-and-link
    and survive unrelated recipe saves. Evaluate actual arithmetic expressions
    exactly before applying the quantity parser and its validation; malformed
    expressions do not fall through as literals. Blank for Feel phrases.
-   On blur, the editor preserves exact values expressible with supported
-   fraction denominators as fraction text; other parsed values retain shortest
-   round-trip decimal text instead of being rounded to hundredths. Recipe
-   reading groups thousands and displays supported US customary fractions as
-   Unicode glyphs, while preserving legacy-range and unit-system formatting.
+   On blur, pound (`lb`) inputs preserve exact values expressible with
+   supported fraction denominators as fraction text. Ounce (`oz`), gram
+   (`g`), and kilogram (`kg`) weight inputs use shortest round-trip decimal
+   text without rounding. Other parsed values retain their existing unit
+   formatting. Recipe reading groups thousands and formats weight by unit:
+   pounds use supported US customary fractions, ounces and kilograms use at
+   most two decimal places, and grams use at most one decimal place.
 4. **Measurement Category (fixed selector and fields):**
    - **Unit:** The default category. Shows separate Volume amount/unit and Weight amount/unit fields. Either or both
      dimensions may be entered; a slash separates them visually and in recipe display.
@@ -171,15 +173,18 @@ catalog ingredient. See [Recipe links as ingredients](./03-instructions-and-link
   - Feel items (`to taste`, `as needed`) are not scaled.
 - **Rounding and Fractions:**
   - Internally, values are preserved as high-precision floating numbers.
-  - US customary reader display uses common cooking fractions with denominators 2, 3, 4, and 8 as Unicode glyphs when
-    within $0.03$ of the fraction (e.g., $0.25 \rightarrow ¼$ , $0.333 \rightarrow ⅓$ , $1.625 \rightarrow 1\ ⅝$ ).
-    Glyphs are slightly larger and vertically centered with surrounding digits, with optical corrections where font
-    metrics require them. Other reader quantities display as decimals rounded to two places (e.g., $1.17$ cups).
-    Quantity inputs separately accept leading decimals, conventional fraction text, and optional fraction glyphs.
-    On blur, exact values expressible with supported fraction denominators remain fraction text; other parsed values
-    use shortest round-trip decimal text so formatting does not change their numeric value before save.
-  - Metric measurements always display as decimals rounded to at most two decimal places (e.g., $1.5$ L, $0.33$ g,
-    $1.625$ g displayed as $1.63$ g); never display metric quantities as fractions.
+  - US customary volume display uses common cooking fractions with denominators 2, 3, 4, and 8 as Unicode glyphs
+    when within $0.03$ of the fraction (e.g., $0.25 \rightarrow ¼$, $0.333 \rightarrow ⅓$,
+    $1.625 \rightarrow 1\ ⅝$). Pound (`lb`) weight display follows the same fraction rule; ounce (`oz`) weight
+    display uses decimals rounded to at most two places. Glyphs are slightly larger and vertically centered with
+    surrounding digits, with optical corrections where font metrics require them. Other customary reader quantities
+    retain their existing formatting.
+  - Metric volume and kilogram (`kg`) display use decimals rounded to at most two places. Gram (`g`) display uses
+    decimals rounded to the nearest tenth. No metric quantity uses fractions. These are display rules only; derived
+    values and saved measurements retain their existing precision.
+  - Quantity inputs accept leading decimals, conventional fraction text, and optional fraction glyphs. Pound (`lb`)
+    inputs preserve exact supported fractions as fraction text; ounce (`oz`), kilogram (`kg`), and gram (`g`) inputs
+    normalize to shortest round-trip decimal text without display rounding.
 
 ### 3.5 Unit Display Preferences
 

@@ -691,7 +691,11 @@ row, and each saved row retains an empty field above it for the next update.
 The required type picker is a compact **+ Add tag** pill until Fix, Change,
 Feature, or Later is chosen; it can also change the type of a saved entry.
 Choosing a type while the top draft contains text creates the entry
-immediately; with no text, the type remains staged in the draft. No add, edit,
+immediately; with no text, the type remains staged in the draft.
+In the top new-entry field, Enter inserts a newline and continues Markdown
+lists; Shift+Enter submits a typed draft. With text but no type, submit
+preserves the draft and reports the existing validation error. IME composition
+does not submit, and saved-row editing remains unchanged. No add, edit,
 archive, or restore action buttons or explanatory helper text are shown. A
 small eye/eye-off control hides or reveals completed entries; its icon reflects
 current visibility (crossed eye when hidden, open eye when visible), and
@@ -1469,15 +1473,18 @@ so its amount omits a trailing “of” (for example, `a bunch`), including when
 the saved unit label ends in “of”. Instruction-reference amount tooltips also
 omit “of” (for example, `1 dash`). A marked scalar Things amount displays as `a` only when its
 effective scaled amount is exactly one; numeric `1` is never rewritten, and
-equivalent Volume or Weight displays stay numeric. US customary quantities use
-Unicode glyphs for familiar fractions when close to halves, thirds, quarters,
-or eighths. Quantity editors accept leading decimals such as `.5`, retain exact
-values expressible with supported fraction denominators as fraction text, and
-use shortest round-trip decimal text for other parsed values on blur; the same
-glyphs are also accepted as input. Display glyphs are slightly larger and
-vertically centered with optical corrections where font metrics require them.
-In reader display, metric quantities never use fractions and display at most
-two decimal places. Structured instruction
+equivalent Volume or Weight displays stay numeric. US customary volume and
+pound (`lb`) weight quantities use Unicode glyphs for familiar fractions when
+close to halves, thirds, quarters, or eighths; ounce (`oz`) weights use
+decimals with at most two places. Metric volume and kilogram (`kg`) weights
+use decimals with at most two places; gram (`g`) weights round to the nearest
+tenth for display. Display rounding does not change saved or derived
+precision. Quantity editors accept leading decimals such as `.5`; `lb`
+preserves exact supported fractions as fraction text, while `oz`, `kg`, and
+`g` inputs use shortest round-trip decimal text without rounding. The same
+fraction glyphs are accepted as input where fraction entry applies. Display
+glyphs are slightly larger and vertically centered with optical corrections
+where font metrics require them. Structured instruction
 mentions remain readable inline buttons. Hover and keyboard focus reveal the
 current scaled and converted amount in one square popup above the mention,
 clamped to the visual viewport, with a strong background and small pointer

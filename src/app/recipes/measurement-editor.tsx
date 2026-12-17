@@ -307,6 +307,7 @@ export function MeasurementEditor({
         : formatQuantityInput(
             scalar ? String(scalar.minimum) : measurement.quantity,
             quantitySystem(type, measurement.unitCode),
+            measurement.unitCode,
           );
     let nextMeasurements =
       formattedQuantity !== measurement.quantity

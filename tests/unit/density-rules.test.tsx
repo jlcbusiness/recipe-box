@@ -120,8 +120,9 @@ describe('trusted density rules', () => {
     const derived = deriveDensityCounterpart(measurements, 'volume', flourDensity);
     const weight = derived.find((measurement) => measurement.type === 'weight');
 
-    expect(weight?.quantity).toBe('17.14');
+    expect(weight?.quantity).toBe('17.1');
     expect(weight?.derivedFromDensity).toBe(true);
+    expect(weight?.derivedQuantity).toEqual({ minimum: 120 / 7, maximum: null });
     expect(serializeMeasurements(derived)).toEqual(
       expect.arrayContaining([
         expect.objectContaining({

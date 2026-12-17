@@ -135,7 +135,7 @@ Select **Create new project** and wait for it to finish provisioning.
 
 In the downloaded project folder, install dependencies and sign in to the
 Supabase CLI included with the project. The repository pins Supabase CLI
-`3.1.0` as a development dependency, so `npm install` installs it locally;
+`3.7.0` as a development dependency, so `npm install` installs it locally;
 you do not need to install the CLI globally. `npx supabase` runs this
 repository's pinned version.
 

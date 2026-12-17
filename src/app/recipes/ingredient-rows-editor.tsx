@@ -373,7 +373,7 @@ function PortionEditor({
           : null;
   const remainderText =
     portions && total !== null
-      ? `${formatQuantity(portions[1], measurementSystem)}${unitLabel ? ` ${unitLabel}` : ''}`
+      ? `${formatQuantity(portions[1], measurementSystem, measurementDraft?.unitCode)}${unitLabel ? ` ${unitLabel}` : ''}`
       : '';
   const remainderParts = remainderText.split(/([½⅓⅔¼¾⅛⅜⅝⅞])/u);
 
@@ -388,7 +388,11 @@ function PortionEditor({
           value={
             row.portionOneAmount ??
             (row.portionOneRatio != null && total != null
-              ? formatQuantityInput(String(total * row.portionOneRatio))
+              ? formatQuantityInput(
+                  String(total * row.portionOneRatio),
+                  measurementSystem,
+                  measurementDraft?.unitCode,
+                )
               : '')
           }
           onClick={(event) => event.stopPropagation()}

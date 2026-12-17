@@ -156,11 +156,14 @@ list that accepts new user-entered values.
 
 Numeric values accept integers, ranges, decimals, fractions, and mixed numbers,
 including comma-grouped whole-number parts such as `1,000` or `1,000-2,000`.
-Store precise values. US customary display uses common fractions with
-denominators 2, 3, 4, and 8 where practical, otherwise at most two decimal
-places; displayed quantities group thousands. Metric display never uses
-fractions and shows at most two decimal
-places. Things pluralize above one; among fixed unit labels, only `cup`
+Store precise values. US customary volume and pound (`lb`) weight display use
+common fractions with denominators 2, 3, 4, and 8 where practical. Ounce
+(`oz`) and kilogram (`kg`) weight display use decimals rounded to at most two
+places; gram (`g`) display uses decimals rounded to the nearest tenth. Metric
+volume and weight display never use fractions. Display rounding does not
+change saved values or derived precision; editable `oz`, `kg`, and `g` inputs
+use exact decimal text. Displayed quantities group thousands. Things pluralize
+above one; among fixed unit labels, only `cup`
 pluralizes as `cups`.
 
 Settings supports one trusted density per canonical ingredient, expressed with

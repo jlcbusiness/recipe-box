@@ -298,6 +298,10 @@ delete Admin accounts or transfer Owner status.
 - Choosing Fix, Change, Feature, or Later while the top draft contains text creates
   the entry immediately. With no text, the type remains staged in the draft;
   saved-row type changes continue to save through the inline editor.
+- In the top new-entry field, Enter inserts a newline and continues Markdown
+  lists. Shift+Enter submits a typed draft. If text is present without a type,
+  the existing required-type validation appears and the draft remains intact.
+  IME composition does not submit; saved-row editing behavior is unchanged.
 - Each saved entry has Markdown body text and exactly one required
   classification: **Fix**, **Change**, **Feature**, or **Later**. Fix identifies
   a correction to unintended behavior, Change a deliberate modification to

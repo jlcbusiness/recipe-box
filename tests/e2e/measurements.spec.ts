@@ -1783,7 +1783,6 @@ test('owners enter, view, edit, and reload measurements on desktop and mobile @e
       const ingredientInput = page.getByRole('combobox', { name: `Ingredient, row ${row}` });
       await ingredientInput.fill(name);
       await ingredientInput.press('Enter');
-      await ingredientInput.press('Enter');
       const typePicker = page.getByRole('combobox', { name: `Ingredient type, row ${row}` });
       const typeLabel = {
         units: 'Unit',
@@ -1851,8 +1850,10 @@ test('owners enter, view, edit, and reload measurements on desktop and mobile @e
       'height',
       '48px',
     );
-    await page.getByRole('textbox', { name: 'Weight amount, row 1' }).fill('120');
+    await page.getByRole('textbox', { name: 'Weight amount, row 1' }).fill('1/2');
     await chooseMeasurementOption('Weight unit, row 1', 'g');
+    await expect(page.getByRole('textbox', { name: 'Weight amount, row 1' })).toHaveValue('0.5');
+    await page.getByRole('textbox', { name: 'Weight amount, row 1' }).fill('120');
     const volumeUnitWidth = await page
       .getByRole('combobox', { name: 'Volume unit, row 1' })
       .evaluate((select) => select.getBoundingClientRect().width);
@@ -1873,8 +1874,9 @@ test('owners enter, view, edit, and reload measurements on desktop and mobile @e
     ).toBeLessThanOrEqual(80);
     await addIngredientRow(2, 'Milk', 'units', '1', 'cup');
     await addIngredientRow(3, 'Butter', 'units', '', '');
-    await page.getByRole('textbox', { name: 'Weight amount, row 3' }).fill('4');
+    await page.getByRole('textbox', { name: 'Weight amount, row 3' }).fill('4 1/4');
     await chooseMeasurementOption('Weight unit, row 3', 'oz');
+    await expect(page.getByRole('textbox', { name: 'Weight amount, row 3' })).toHaveValue('4.25');
     await addIngredientRow(4, 'Eggs', 'count', '2 + 1', '');
     await expect(page.getByRole('textbox', { name: 'Count amount, row 4' })).toHaveCSS(
       'text-align',
@@ -2004,9 +2006,9 @@ test('owners enter, view, edit, and reload measurements on desktop and mobile @e
     await expect(page.getByRole('button', { name: 'Save recipe' })).toBeVisible();
     await page.getByRole('button', { name: 'Save recipe' }).click();
     await expect(page.getByRole('heading', { name: 'Measured recipe' })).toBeVisible();
-    await expect(page.getByText('1,200 cups / 4 ¼ oz flour', { exact: true })).toBeVisible();
+    await expect(page.getByText('1,200 cups / 4.23 oz flour', { exact: true })).toBeVisible();
     await expect(page.getByText('1 cup milk', { exact: true })).toBeVisible();
-    await expect(page.getByText('4 oz butter', { exact: true })).toBeVisible();
+    await expect(page.getByText('4.25 oz butter', { exact: true })).toBeVisible();
     await expect(page.getByText('3 eggs', { exact: true })).toBeVisible();
     await expect(page.getByText('2 bunches of cilantro', { exact: true })).toBeVisible();
     await expect(page.getByText('salt to taste', { exact: true })).toBeVisible();
@@ -2025,7 +2027,7 @@ test('owners enter, view, edit, and reload measurements on desktop and mobile @e
     await expect(page.getByRole('columnheader', { name: 'Divide' })).toHaveCount(0);
     const mobileAmount = flourRow.locator('.recipe-ingredient-column-amount-mobile');
     await expect(mobileAmount).toContainText('1,200 cups');
-    await expect(mobileAmount).toContainText('4 ¼ oz');
+    await expect(mobileAmount).toContainText('4.23 oz');
     const volumeLine = mobileAmount.locator('.recipe-reader-mobile-volume');
     const weightLine = mobileAmount.locator('.recipe-reader-mobile-weight');
     const mobileAmountGeometry = await Promise.all([

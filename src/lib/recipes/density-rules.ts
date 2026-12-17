@@ -123,7 +123,12 @@ export function deriveDensityCounterpart(
     const unit = units.find((candidate) => candidate.code === targetUnitCode);
     const derivedTarget: MeasurementDraft = {
       ...target,
-      quantity: formatQuantityRange(derivedQuantity.minimum, derivedQuantity.maximum, unit?.system),
+      quantity: formatQuantityRange(
+        derivedQuantity.minimum,
+        derivedQuantity.maximum,
+        unit?.system,
+        targetUnitCode,
+      ),
       unitCode: targetUnitCode,
       derivedFromDensity: true,
       derivedQuantity,

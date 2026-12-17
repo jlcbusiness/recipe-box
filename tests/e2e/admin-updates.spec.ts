@@ -739,6 +739,76 @@ test('admins can manage classified updates and versioned completion @e2e @a11y',
   }
 });
 
+test('admins can submit new update drafts with Shift+Enter @e2e @a11y', async ({
+  page,
+  request,
+}, testInfo) => {
+  test.setTimeout(60_000);
+  const { apiUrl, anonKey } = await getLocalSupabaseConfig();
+  const admin = await createAdminTestUser(request);
+  const runId = `${Date.now()}-${testInfo.project.name.replace(/\s/gu, '-')}`;
+  const missingTypeBody = `Shift+Enter without type ${runId}.`;
+  const body = `Shift+Enter submit ${runId}.`;
+  const useTouch = testInfo.project.name === 'Fold 6';
+
+  try {
+    await signInAs(page, admin);
+    await page.goto('/settings?tab=app-admin');
+    const appAdminTab = page.getByRole('tab', { name: 'App admin' });
+    const updatesTab = page.getByRole('tab', { name: 'Updates' });
+    await appAdminTab.press('ArrowRight');
+    await expect(updatesTab).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('tabpanel', { name: 'Updates' })).toBeVisible();
+    await waitForUpdatesInteractionReady(page, useTouch);
+
+    const addRow = page.locator('.admin-update-row.is-new');
+    const draft = page.getByRole('textbox', { name: 'Add update' });
+    const typePicker = addRow.getByRole('combobox', { name: '+ Add tag' });
+    await draft.fill(missingTypeBody);
+    await draft.press('Shift+Enter');
+    await expect(
+      page.getByRole('alert').filter({
+        hasText: 'Choose Fix, Change, Feature, or Later before saving.',
+      }),
+    ).toBeVisible();
+    await expect(draft).toHaveValue(missingTypeBody);
+
+    await draft.fill('');
+    const featureOption = page.getByRole('option', { name: 'Feature', exact: true });
+    if (useTouch) {
+      await typePicker.tap();
+      await featureOption.tap();
+    } else {
+      await typePicker.click();
+      await featureOption.click();
+    }
+    await expect(addRow.getByRole('combobox', { name: 'Feature' })).toBeVisible();
+    await draft.fill(body);
+    await draft.evaluate((element) => {
+      const event = new KeyboardEvent('keydown', {
+        key: 'Enter',
+        shiftKey: true,
+        bubbles: true,
+      });
+      Object.defineProperty(event, 'isComposing', { value: true });
+      element.dispatchEvent(event);
+    });
+    await expect(draft).toHaveValue(body);
+    await expect(updateRow(page, body)).toHaveCount(0);
+
+    await draft.press('Shift+Enter');
+    await expect(page.locator('.admin-updates [role="status"]')).toHaveText('Update added.');
+    await expect(updateRow(page, body)).toBeVisible();
+    await expect(draft).toHaveValue('');
+  } finally {
+    try {
+      await cleanupTestUpdates(request, apiUrl, anonKey, admin, runId);
+    } finally {
+      await deleteTestUser(request, admin);
+    }
+  }
+});
+
 test('admins reflow update text by available content width @e2e', async ({
   page,
   request,

@@ -339,6 +339,8 @@ export function RecipeForm({
               ? ''
               : formatQuantityInput(
                   `${measurement.amount_min}${measurement.amount_max === null ? '' : `-${measurement.amount_max}`}`,
+                  undefined,
+                  measurement.unit_code ?? undefined,
                 ),
           unitCode: measurement.unit_code ?? '',
           picklistValueId: measurement.picklist_value_id ?? '',

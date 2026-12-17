@@ -68,7 +68,7 @@ function createDraft(ingredientId = '', ingredientQuery = ''): DensityDraft {
 function formatMeasurement(amount: number, unitCode: string, dimension: 'volume' | 'weight') {
   const units = dimension === 'volume' ? volumeUnits : weightUnits;
   const unit = units.find((candidate) => candidate.code === unitCode);
-  return `${formatQuantity(amount, unit?.system)} ${unit?.abbreviation ?? unitCode}`;
+  return `${formatQuantity(amount, unit?.system, unitCode)} ${unit?.abbreviation ?? unitCode}`;
 }
 
 function formatDensityValue(

@@ -165,6 +165,22 @@ describe('measurement rules', () => {
     expect(formatQuantityRange(0.333333, 1.666, 'metric')).toBe('0.33-1.67');
   });
 
+  it('formats weight display by unit, using fractions only for pounds', () => {
+    expect(formatQuantity(0.5, 'us_customary', 'lb')).toBe('½');
+    expect(formatQuantity(0.5, 'metric', 'lb')).toBe('½');
+    expect(formatQuantity(0.5, 'us_customary', 'oz')).toBe('0.5');
+    expect(formatQuantity(0.5, 'metric', 'kg')).toBe('0.5');
+    expect(formatQuantity(120 / 7, 'metric', 'g')).toBe('17.1');
+    expect(formatQuantityRange(0.5, 1.666, 'us_customary', 'oz')).toBe('0.5-1.67');
+  });
+
+  it('formats non-pound weight inputs as precise decimals without rounding', () => {
+    expect(formatQuantityInput('1/2', 'us_customary', 'lb')).toBe('1/2');
+    expect(formatQuantityInput('1/2', 'us_customary', 'oz')).toBe('0.5');
+    expect(formatQuantityInput('1/2', 'metric', 'g')).toBe('0.5');
+    expect(formatQuantityInput('0.3333333333334', 'metric', 'g')).toBe('0.3333333333334');
+  });
+
   it('groups large quantities without changing customary fractions', () => {
     expect(formatQuantity(1234)).toBe('1,234');
     expect(formatQuantity(1234.5)).toBe('1,234 ½');

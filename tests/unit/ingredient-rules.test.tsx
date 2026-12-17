@@ -421,7 +421,7 @@ describe('ingredient row rules', () => {
     ).toBe('salt to taste');
   });
 
-  it('formats metric view amounts as decimals with at most two places', () => {
+  it('formats metric volume to two places and gram amounts to tenths', () => {
     expect(
       formatIngredientDisplay({
         ingredient_name: 'Flour',
@@ -444,7 +444,7 @@ describe('ingredient row rules', () => {
           },
         ],
       }),
-    ).toBe('1.5 L / 0.33-1.67 g flour');
+    ).toBe('1.5 L / 0.3-1.7 g flour');
   });
 
   it('shows a display-only pinch for scalar teaspoon values nearest to 1/16 tsp', () => {
@@ -520,6 +520,10 @@ describe('ingredient row rules', () => {
     expect(display(2, null, 'tsp', 'volume')).toBe('2 tsp flour');
     expect(display(1, null, 'tbsp', 'volume')).toBe('1 TBSP flour');
     expect(display(2, null, 'oz', 'weight')).toBe('2 oz flour');
+    expect(display(0.5, null, 'lb', 'weight')).toBe('½ lb flour');
+    expect(display(0.5, null, 'oz', 'weight')).toBe('0.5 oz flour');
+    expect(display(0.333333, null, 'g', 'weight')).toBe('0.3 g flour');
+    expect(display(0.333333, null, 'kg', 'weight')).toBe('0.33 kg flour');
   });
 
   it('pluralizes Thing units when the maximum quantity is greater than one', () => {
