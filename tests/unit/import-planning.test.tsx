@@ -77,6 +77,104 @@ function createInput() {
 }
 
 describe('database import planning', () => {
+  it('reports account-wide recipe and publication assignment counts for tag type changes', () => {
+    const data = emptyData();
+    data.scope = { type: 'recipe', id: sourceRecipeId };
+    data.records.recipes = [{ id: sourceRecipeId, publication_id: null, name: 'Lemon cake' }];
+    data.records.tags = [{ id: 'source-basil', name: 'Basil', tag_type: 'food_type' }];
+    data.records.recipe_tags = [{ recipe_id: sourceRecipeId, tag_id: 'source-basil' }];
+    const existing = {
+      publications: [],
+      recipes: [
+        { id: destinationRecipeId, publication_id: null, name: 'Lemon cake' },
+        { id: externalDestinationRecipeId, publication_id: null, name: 'Soup' },
+      ],
+      tags: [{ id: 'local-basil', name: 'Basil', tag_type: 'cuisine' }],
+      recipe_tags: [
+        { recipe_id: destinationRecipeId, tag_id: 'local-basil' },
+        { recipe_id: externalDestinationRecipeId, tag_id: 'local-basil' },
+      ],
+      publication_tags: [{ publication_id: destinationPublicationId, tag_id: 'local-basil' }],
+      recipe_references: [],
+    };
+
+    const plan = planImport(
+      data,
+      existing,
+      { [`recipe:${sourceRecipeId}`]: { action: 'duplicate', targetId: destinationRecipeId } },
+      () => newRecipeId,
+    );
+
+    expect(plan).toMatchObject({
+      tagTypeChanges: [
+        {
+          tagId: 'local-basil',
+          tagName: 'Basil',
+          previousType: 'cuisine',
+          nextType: 'food_type',
+          recipeAssignmentCount: 2,
+          publicationAssignmentCount: 1,
+        },
+      ],
+    });
+  });
+
+  it('does not reclassify a typed tag from an ordinary incoming tag', () => {
+    const { data, existing } = createInput();
+    data.records.tags = [{ id: 'source-basil', name: 'Basil', tag_type: 'ordinary' }];
+    data.records.recipe_tags = [{ recipe_id: sourceRecipeId, tag_id: 'source-basil' }];
+    const expandedExisting = {
+      ...existing,
+      tags: [{ id: 'local-basil', name: 'Basil', tag_type: 'food_type' }],
+      recipe_tags: [],
+    };
+
+    const plan = planImport(
+      data,
+      expandedExisting,
+      {
+        [`publication:${sourcePublicationId}`]: {
+          action: 'keep',
+          targetId: destinationPublicationId,
+        },
+        [`recipe:${sourceRecipeId}`]: { action: 'duplicate', targetId: destinationRecipeId },
+      },
+      () => newRecipeId,
+    );
+
+    expect(plan.tagTypeChanges).toEqual([]);
+    expect(plan.records.tags).toEqual([]);
+    expect(plan.records.recipe_tags[0].tag_id).toBe('local-basil');
+  });
+
+  it('ignores tag type changes owned only by kept recipes', () => {
+    const { data, existing } = createInput();
+    data.records.tags = [{ id: 'source-basil', name: 'Basil', tag_type: 'food_type' }];
+    data.records.recipe_tags = [{ recipe_id: sourceRecipeId, tag_id: 'source-basil' }];
+    const expandedExisting = {
+      ...existing,
+      tags: [{ id: 'local-basil', name: 'Basil', tag_type: 'cuisine' }],
+      recipe_tags: [{ recipe_id: destinationRecipeId, tag_id: 'local-basil' }],
+    };
+
+    const plan = planImport(
+      data,
+      expandedExisting,
+      {
+        [`publication:${sourcePublicationId}`]: {
+          action: 'keep',
+          targetId: destinationPublicationId,
+        },
+        [`recipe:${sourceRecipeId}`]: { action: 'keep', targetId: destinationRecipeId },
+      },
+      () => newRecipeId,
+    );
+
+    expect(plan.tagTypeChanges).toEqual([]);
+    expect(plan.records.tags).toEqual([]);
+    expect(plan.records.recipe_tags).toEqual([]);
+  });
+
   it.each(['create', 'duplicate', 'replace'] as const)(
     'preserves the Site URL as a reference when %s imports target Recipe Tin',
     (action) => {

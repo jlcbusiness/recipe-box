@@ -47,14 +47,40 @@ const sourceAssetId = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
 const importPath = `${accountId}/imports/dddddddd-dddd-4ddd-8ddd-dddddddddddd.zip`;
 
 function emptyRecords() {
-  return Object.fromEntries(exportTableNames.map((table) => [table, []]));
+  return Object.fromEntries(exportTableNames.map((table) => [table, []])) as Record<
+    string,
+    unknown[]
+  >;
 }
 
-function request(body: unknown) {
+function request(body: Record<string, unknown>) {
   return new Request('http://localhost/api/imports/commit', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
+    body: JSON.stringify({
+      tagRevisions: { catalog: 4, assignments: 9 },
+      tagTypeChanges: [],
+      ...body,
+    }),
+  });
+}
+
+function withTagRevisions(
+  rpc: (
+    name: string,
+    args: Record<string, unknown>,
+  ) => Promise<{ data: Record<string, unknown> | null; error?: unknown }>,
+) {
+  return vi.fn(async (name: string, args: Record<string, unknown>) => {
+    const result = await rpc(name, args);
+    if (name !== 'read_export_snapshot' || !result.data) return result;
+    return {
+      ...result,
+      data: {
+        ...result.data,
+        tag_revisions: result.data.tag_revisions ?? { catalog: 4, assignments: 9 },
+      },
+    };
   });
 }
 
@@ -157,7 +183,7 @@ describe('import commit route', () => {
       }
       return { data: { recipes: 1 }, error: null };
     });
-    createAdminClient.mockReturnValue({ rpc });
+    createAdminClient.mockReturnValue({ rpc: withTagRevisions(rpc) });
 
     const response = await POST(request({ path: importPath, choices: {}, rootVersions: [] }));
     const body = await response.json();
@@ -172,11 +198,77 @@ describe('import commit route', () => {
         p_account_preferences: {},
         p_expected_versions: [],
         p_media_sources: [],
+        p_expected_tag_catalog_revision: 4,
+        p_expected_tag_assignment_revision: 9,
+        p_reviewed_tag_type_changes: [],
         p_records: expect.objectContaining({
           recipes: [expect.objectContaining({ id: expect.any(String) })],
         }),
       }),
     );
+  });
+
+  it('rejects a stale tag revision before staging media or committing records', async () => {
+    const rpc = vi.fn(async (name: string) => {
+      if (name === 'read_export_snapshot') {
+        return {
+          data: {
+            records: {},
+            accountPreferences: {},
+            tag_revisions: { catalog: 5, assignments: 9 },
+          },
+          error: null,
+        };
+      }
+      return { data: null, error: null };
+    });
+    createAdminClient.mockReturnValue({ rpc: withTagRevisions(rpc) });
+
+    const response = await POST(request({ path: importPath, choices: {}, rootVersions: [] }));
+
+    expect(response.status).toBe(409);
+    await expect(response.json()).resolves.toMatchObject({
+      error: 'Tag values or assignments changed. Preview the archive again.',
+    });
+    expect(rpc).toHaveBeenCalledTimes(1);
+    expect(createImportImageStager).not.toHaveBeenCalled();
+  });
+
+  it('rejects changes that differ from the tag impact the user reviewed', async () => {
+    const rpc = vi.fn(async (name: string) => {
+      if (name === 'read_export_snapshot') {
+        return {
+          data: { records: {}, tag_revisions: { catalog: 4, assignments: 9 } },
+          error: null,
+        };
+      }
+      return { data: null, error: null };
+    });
+    createAdminClient.mockReturnValue({ rpc: withTagRevisions(rpc) });
+
+    const response = await POST(
+      request({
+        path: importPath,
+        choices: {},
+        rootVersions: [],
+        tagTypeChanges: [
+          {
+            tagId: '11111111-1111-4111-8111-111111111111',
+            tagName: 'Breakfast',
+            previousType: 'ordinary',
+            nextType: 'food_type',
+            recipeAssignmentCount: 0,
+            publicationAssignmentCount: 0,
+          },
+        ],
+      }),
+    );
+
+    expect(response.status).toBe(409);
+    await expect(response.json()).resolves.toMatchObject({
+      error: 'Tag changes differ from the review. Preview the archive again.',
+    });
+    expect(rpc).toHaveBeenCalledTimes(1);
   });
 
   it('requires an account-settings choice and only applies archive settings when selected', async () => {
@@ -194,7 +286,7 @@ describe('import commit route', () => {
       }
       return { data: { recipes: 0 }, error: null };
     });
-    createAdminClient.mockReturnValue({ rpc });
+    createAdminClient.mockReturnValue({ rpc: withTagRevisions(rpc) });
 
     const missingChoice = await POST(request({ path: importPath, choices: {}, rootVersions: [] }));
     expect(missingChoice.status).toBe(400);
@@ -279,7 +371,7 @@ describe('import commit route', () => {
       }
       return { data: { recipes: 1 }, error: null };
     });
-    createAdminClient.mockReturnValue({ rpc });
+    createAdminClient.mockReturnValue({ rpc: withTagRevisions(rpc) });
 
     const response = await POST(
       request({
@@ -359,7 +451,7 @@ describe('import commit route', () => {
       }
       return { data: { recipes: 1 }, error: null };
     });
-    createAdminClient.mockReturnValue({ rpc });
+    createAdminClient.mockReturnValue({ rpc: withTagRevisions(rpc) });
 
     const response = await POST(
       request({
@@ -402,7 +494,7 @@ describe('import commit route', () => {
       },
       error: null,
     });
-    createAdminClient.mockReturnValue({ rpc });
+    createAdminClient.mockReturnValue({ rpc: withTagRevisions(rpc) });
 
     const response = await POST(
       request({
@@ -465,7 +557,7 @@ describe('import commit route', () => {
       },
       error: null,
     });
-    createAdminClient.mockReturnValue({ rpc });
+    createAdminClient.mockReturnValue({ rpc: withTagRevisions(rpc) });
 
     const response = await POST(
       request({
@@ -535,7 +627,7 @@ describe('import commit route', () => {
       }
       return { data: { recipes: 1 }, error: null };
     });
-    createAdminClient.mockReturnValue({ rpc });
+    createAdminClient.mockReturnValue({ rpc: withTagRevisions(rpc) });
 
     const response = await POST(
       request({
@@ -620,7 +712,7 @@ describe('import commit route', () => {
       },
       error: null,
     });
-    createAdminClient.mockReturnValue({ rpc });
+    createAdminClient.mockReturnValue({ rpc: withTagRevisions(rpc) });
 
     const response = await POST(
       request({
@@ -651,7 +743,7 @@ describe('import commit route', () => {
         ? { data: { records: {}, accountPreferences: {} }, error: null }
         : { data: null, error: { code: 'PGRST202' } },
     );
-    createAdminClient.mockReturnValue({ rpc });
+    createAdminClient.mockReturnValue({ rpc: withTagRevisions(rpc) });
 
     const response = await POST(request({ path: importPath, choices: {}, rootVersions: [] }));
 
@@ -670,7 +762,7 @@ describe('import commit route', () => {
       }
       return { data: { publications: 1 }, error: null };
     });
-    createAdminClient.mockReturnValue({ rpc });
+    createAdminClient.mockReturnValue({ rpc: withTagRevisions(rpc) });
 
     const response = await POST(
       request({ path: importPath, expectedScope: 'publication', choices: {}, rootVersions: [] }),
@@ -730,7 +822,7 @@ describe('import commit route', () => {
         },
       };
     });
-    createAdminClient.mockReturnValue({ rpc });
+    createAdminClient.mockReturnValue({ rpc: withTagRevisions(rpc) });
 
     const response = await POST(
       request({ path: importPath, expectedScope: 'publication', choices: {}, rootVersions: [] }),
@@ -783,7 +875,7 @@ describe('import commit route', () => {
     const eq = vi.fn().mockReturnValue({ maybeSingle });
     const select = vi.fn().mockReturnValue({ eq });
     const from = vi.fn().mockReturnValue({ select });
-    createAdminClient.mockReturnValue({ rpc, from });
+    createAdminClient.mockReturnValue({ rpc: withTagRevisions(rpc), from });
 
     const response = await POST(request({ path: importPath, choices: {}, rootVersions: [] }));
 
@@ -806,7 +898,7 @@ describe('import commit route', () => {
 
   it('rejects a bundle whose scope does not match the requested import action', async () => {
     const rpc = vi.fn();
-    createAdminClient.mockReturnValue({ rpc });
+    createAdminClient.mockReturnValue({ rpc: withTagRevisions(rpc) });
 
     const response = await POST(
       request({ path: importPath, expectedScope: 'recipe', choices: {}, rootVersions: [] }),

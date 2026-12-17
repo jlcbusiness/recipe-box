@@ -4,6 +4,7 @@ import {
   getPublications,
   getRecipeLinkOptions,
   getRecipePicklists,
+  getTagSetColors,
   getTags,
 } from '../../../lib/recipes/data';
 import { createClient } from '../../../lib/supabase/server';
@@ -35,13 +36,15 @@ export default async function NewRecipePage({
     throw new Error('Unable to load account settings.');
   }
 
-  const [picklists, ingredients, publications, recipeOptions, tags] = await Promise.all([
-    getRecipePicklists(supabase),
-    getIngredients(supabase),
-    getPublications(supabase),
-    getRecipeLinkOptions(supabase),
-    getTags(supabase),
-  ]);
+  const [picklists, ingredients, publications, recipeOptions, tags, tagSetColors] =
+    await Promise.all([
+      getRecipePicklists(supabase),
+      getIngredients(supabase),
+      getPublications(supabase),
+      getRecipeLinkOptions(supabase),
+      getTags(supabase),
+      getTagSetColors(supabase),
+    ]);
   const initialPublicationId = publications.some(({ id }) => id === requestedPublicationId)
     ? requestedPublicationId
     : (publications.find(({ publication_type }) => publication_type === 'collection')?.id ?? null);
@@ -71,6 +74,7 @@ export default async function NewRecipePage({
         publicUsername={account?.public_username ?? null}
         recipeOptions={recipeOptions}
         tags={tags}
+        tagSetColors={tagSetColors}
       />
     </main>
   );

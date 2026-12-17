@@ -4,7 +4,12 @@ import { Pencil } from 'lucide-react';
 import { useActionState, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { MediaAssetDisplay } from '../../lib/media/data';
 import { formatIsbnInput } from '../../lib/publications/validation';
-import type { PublicationOption, PublicationType, TagOption } from '../../lib/recipes/data';
+import type {
+  PublicationOption,
+  PublicationType,
+  TagOption,
+  TagSetColorMap,
+} from '../../lib/recipes/data';
 import { MediaManager } from '../media/media-manager';
 import { TagMultiSelect } from '../tags/tag-controls';
 import { updatePublication } from './actions';
@@ -25,6 +30,7 @@ export function PublicationEditAction({
   destinations,
   hasRecipes,
   tags,
+  tagSetColors,
   selectedTagIds,
 }: {
   publication: EditablePublication;
@@ -32,6 +38,7 @@ export function PublicationEditAction({
   destinations: Pick<PublicationOption, 'id' | 'name' | 'publication_type'>[];
   hasRecipes: boolean;
   tags: TagOption[];
+  tagSetColors: TagSetColorMap;
   selectedTagIds: string[];
 }) {
   const [isOpen, setIsOpen] = useState(false);
@@ -55,6 +62,7 @@ export function PublicationEditAction({
           publication={publication}
           selectedTagIds={selectedTagIds}
           tags={tags}
+          tagSetColors={tagSetColors}
           onClose={() => setIsOpen(false)}
           onSaved={() => setIsOpen(false)}
         />
@@ -69,6 +77,7 @@ function PublicationEditDialog({
   destinations,
   hasRecipes,
   tags,
+  tagSetColors,
   selectedTagIds,
   onClose,
   onSaved,
@@ -78,6 +87,7 @@ function PublicationEditDialog({
   destinations: Pick<PublicationOption, 'id' | 'name' | 'publication_type'>[];
   hasRecipes: boolean;
   tags: TagOption[];
+  tagSetColors: TagSetColorMap;
   selectedTagIds: string[];
   onClose: () => void;
   onSaved: () => void;
@@ -278,7 +288,7 @@ function PublicationEditDialog({
             />
           </label>
         )}
-        <TagMultiSelect selectedIds={selectedTagIds} tags={tags} />
+        <TagMultiSelect selectedIds={selectedTagIds} tags={tags} tagSetColors={tagSetColors} />
         {actionState?.error && (
           <p className="publication-form-error" role="alert">
             {actionState.error}

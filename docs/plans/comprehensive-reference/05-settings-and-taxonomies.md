@@ -136,12 +136,16 @@ viewport instead of taking over the screen.
 Tags have a separate full-width Settings section after Ingredient catalog,
 using the same section spacing and rule treatment. Its left-side disclosure
 chevron follows the shared right-when-closed/down-when-open convention. The
-alphabetical list shows up to eight tags before scrolling. Names are trimmed,
-preserve entered casing, and are unique per account after case-folding, with a
-160-character maximum. Each tag uses one of 16 fixed, translucent pastel colors
-for visual distinction only; tags remain flat and have no hierarchy or manual
-ordering. Revision-checked catalog changes have append-only history, including
-recoloring.
+three typed sets (Food Type, Meal Type, and Cuisine) appear at the top and are
+collapsed by default. Expanding a set gives its ordered values a defining
+border; each set has its own editable shared color, with initial defaults of
+peach, seafoam, and powder blue. Food Type, Meal Type, and Cuisine borders are
+dashed, dotted, and solid respectively, so color is not the only cue. Ordinary
+tags remain in an alphabetical list that shows up to eight items before
+scrolling and retain individual colors from the fixed 16-color translucent
+pastel palette. Names are trimmed, internal whitespace is collapsed, entered
+casing is preserved, and names are unique per account after case-folding, with
+a 160-character maximum.
 
 Add and search use the Ingredient catalog's shared pattern. A no-match search
 offers an italicized `add {tag}` action; click or Enter creates the trimmed
@@ -152,15 +156,23 @@ viewport on mobile. Color editing opens a matching pane with the 16 swatches in
 a 4-by-4 grid. Use the Ingredient catalog's spacing treatment between search,
 list, and add affordances.
 
-Recipe and publication forms provide a searchable multi-select that reuses a
-case-insensitive catalog match or creates the typed tag inline. The compact
-italic `add tag` affordance opens an approximately one-inch input that grows
-only enough to fit entered text and wraps with the selected chips. Inline
-creation updates the catalog immediately and records catalog history; the
-selected assignment remains a form draft until the recipe or publication is
-saved. Leaving a form after creating a tag can leave an unused catalog entry,
-which can be deleted in Settings. Removing a selected chip only changes that
-entity's draft assignment.
+Removing a value from a set keeps its tag and assignments as an ordinary tag;
+deleting it follows the existing in-use replacement rules. Adding an existing
+ordinary tag to a set requires confirmation because every recipe and
+publication already assigned that tag acquires the set. A tag cannot move
+directly between sets, same-name values cannot be added twice, and merges
+between different sets are blocked.
+
+Recipe and publication forms provide one searchable multi-select for ordinary
+and typed tags, plus a faded, dashed add button for each set. The set buttons
+open a searchable, scrollable list and hide tags already selected on that
+record. The compact italic `add tag` affordance opens an approximately
+one-inch input that grows only enough to fit entered text and wraps with the
+selected chips. Inline creation updates the catalog immediately and records
+catalog history; the selected assignment remains a form draft until the recipe
+or publication is saved. Leaving a form after creating a tag can leave an
+unused catalog entry, which can be deleted in Settings. Removing a selected
+chip only changes that entity's draft assignment.
 
 Settings owns global rename, pairwise merge, delete, and recolor. Recoloring
 updates every recipe and publication chip that uses the tag without changing
@@ -168,10 +180,11 @@ entity assignment versions. Merge requires a deliberate survivor choice;
 deleting a tag in use requires a replacement and performs the same assignment
 transfer transactionally. An unused tag can be deleted directly.
 
-Private detail views show selected tags as alphabetized text chips with
-translucent pastel fills and borders; text remains readable and color is not
-the only cue. Recipe detail keeps its Print/Edit action line immediately after
-the tags, with matching vertical spacing, even when the recipe has no assigned
+Private detail views show selected tags as alphabetized, pill-shaped chips with
+translucent pastel fills; ordinary chips are borderless, while typed chips keep
+their set-specific border patterns. Text remains readable and color is not the
+only cue. Recipe detail keeps its Print/Edit action line immediately after the
+tags, with matching vertical spacing, even when the recipe has no assigned
 tags. Publication detail omits the tag line when unassigned. Recipe and
 publication history snapshots include tag IDs, names, and color keys. Public
 recipe payloads do not include tags. Query filtering and cross-record tag

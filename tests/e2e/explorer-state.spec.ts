@@ -28,6 +28,27 @@ async function saveExplorerState(
   expect(response.ok(), await response.text()).toBeTruthy();
 }
 
+async function saveLegacyExplorerState(
+  request: import('@playwright/test').APIRequestContext,
+  config: Awaited<ReturnType<typeof getLocalSupabaseConfig>>,
+  user: Awaited<ReturnType<typeof createTestUser>>,
+  context: string,
+  state: object,
+) {
+  const response = await request.post(
+    `${config.apiUrl}/rest/v1/explorer_state?on_conflict=account_id,context_key`,
+    {
+      headers: {
+        apikey: config.serviceRoleKey,
+        Authorization: `Bearer ${config.serviceRoleKey}`,
+        Prefer: 'resolution=merge-duplicates,return=minimal',
+      },
+      data: { account_id: user.id, context_key: context, state },
+    },
+  );
+  expect(response.ok(), await response.text()).toBeTruthy();
+}
+
 async function createPublication(
   request: import('@playwright/test').APIRequestContext,
   config: Awaited<ReturnType<typeof getLocalSupabaseConfig>>,
@@ -117,6 +138,73 @@ test('Publication recipe preferences save Rating and marker widths @e2e', async 
       filters: [{ field: 'citation', operator: 'contains', value: 'cookbook' }],
       view: 'details',
     });
+  } finally {
+    await deleteTestUser(request, user);
+  }
+});
+
+test('Retired recipe filters reset remembered state with a notice @e2e', async ({
+  page,
+  request,
+}) => {
+  const user = await createTestUser(request);
+  const config = await getLocalSupabaseConfig();
+  const context = 'recipes-find';
+
+  try {
+    await saveLegacyExplorerState(request, config, user, context, {
+      schema_version: 2,
+      display_preferences: {
+        visible_columns: ['food_type', 'state'],
+        column_widths: { food_type: 130, state: 100 },
+      },
+      column_filters: {
+        food_type: ['Legacy soup'],
+        cuisine: ['Legacy cuisine'],
+        state: ['tried'],
+      },
+      filters: [
+        { field: 'food_type', operator: 'in', value: ['Legacy soup'] },
+        { field: 'state', operator: 'in', value: ['tried'] },
+      ],
+      sort: 'cuisine',
+      direction: 'desc',
+      view: 'details',
+    });
+
+    await signIn(page, user.email, user.password);
+    await page.goto('/recipes/find');
+    await expect(page).toHaveURL(
+      (url) => url.searchParams.get('classification_filters_reset') === '1',
+    );
+    await expect(page.getByRole('status').filter({ hasText: 'now tags' })).toContainText(
+      'Food Type',
+    );
+
+    const params = new URL(page.url()).searchParams;
+    const filters = params
+      .getAll('filter')
+      .map((filter) => JSON.parse(filter) as { field: string });
+    expect(filters.map(({ field }) => field)).toEqual(['state']);
+    expect(params.has('column_food_type')).toBe(false);
+    expect(params.has('column_cuisine')).toBe(false);
+    expect(params.get('sort')).toBe('name');
+
+    const persistedStateUrl = `${config.apiUrl}/rest/v1/explorer_state?select=state&context_key=eq.${encodeURIComponent(context)}`;
+    const readPersistedState = async () => {
+      const response = await request.get(persistedStateUrl, {
+        headers: {
+          apikey: config.anonKey,
+          Authorization: `Bearer ${user.accessToken}`,
+        },
+      });
+      if (!response.ok()) return '';
+      const [row] = (await response.json()) as { state: Record<string, unknown> }[];
+      return JSON.stringify(row?.state ?? {});
+    };
+    await expect.poll(readPersistedState).toContain('"field":"state"');
+    await expect.poll(readPersistedState).not.toContain('food_type');
+    await expect.poll(readPersistedState).not.toContain('cuisine');
   } finally {
     await deleteTestUser(request, user);
   }

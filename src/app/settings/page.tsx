@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
 import { normalizeHiddenRecipeColumns, normalizeRecipeColumnOrder } from '../../lib/explorer-state';
-import type { PicklistCategory, TagOption } from '../../lib/recipes/data';
+import type { PicklistCategory } from '../../lib/recipes/data';
 import {
   defaultInstructionEmphasis,
   isInstructionEmphasisColor,
@@ -9,6 +9,8 @@ import type { TemperatureSystem } from '../../lib/recipes/instruction-markdown';
 import { isMeasurementSystemPreference } from '../../lib/recipes/measurement-rules';
 import type { NutritionEquivalent, NutritionProfile } from '../../lib/recipes/nutrition-rules';
 import { normalizePicklistMatchText } from '../../lib/recipes/picklist-rules';
+import { isTagColorKey, type TagColorKey } from '../../lib/recipes/tag-colors';
+import type { TagSetType } from '../../lib/recipes/tag-types';
 import { createClient } from '../../lib/supabase/server';
 import { getAdminSettingsPanels } from '../admin/admin-settings-panels';
 import {
@@ -24,7 +26,7 @@ import {
 import { RecipeColumnOrderManager } from './recipe-column-order-manager';
 import { RecipePicklistManager } from './recipe-picklist-manager';
 import { SettingsTabs } from './settings-tabs';
-import { TagCatalogManager } from './tag-catalog-manager';
+import { type ManagedTag, TagCatalogManager } from './tag-catalog-manager';
 import { UnitPreferences } from './unit-preferences';
 
 export const metadata = {
@@ -80,6 +82,7 @@ export default async function SettingsPage({
     ingredientEquivalentsResult,
     ingredientCatalogRevisionResult,
     tagsResult,
+    tagSetPreferencesResult,
     tagCatalogRevisionResult,
     recipeTagAssignmentsResult,
     publicationTagAssignmentsResult,
@@ -90,7 +93,7 @@ export default async function SettingsPage({
       .order('category')
       .order('sort_order'),
     supabase.from('recipe_picklist_revisions').select('category, revision'),
-    supabase.from('recipes').select('id, food_type_id, verdict_id, enthusiasm_id'),
+    supabase.from('recipes').select('id, verdict_id, enthusiasm_id'),
     supabase.from('recipe_picklist_assignments').select('recipe_id, picklist_value_id'),
     supabase
       .from('recipe_ingredient_measurements')
@@ -113,7 +116,13 @@ export default async function SettingsPage({
         'ingredient_id, measurement_type, picklist_value_id, picklist_value, volume_amount, volume_unit_code, weight_amount, weight_unit_code',
       ),
     supabase.from('ingredient_catalog_revisions').select('revision').maybeSingle(),
-    supabase.from('tags').select('id, name, color_key').order('name'),
+    supabase
+      .from('tags')
+      .select('id, name, color_key, tag_type, sort_order')
+      .order('tag_type')
+      .order('sort_order')
+      .order('name'),
+    supabase.from('tag_set_preferences').select('tag_type, color_key').order('tag_type'),
     supabase.from('tag_catalog_revisions').select('revision').maybeSingle(),
     supabase.from('recipe_tags').select('tag_id, recipe_id'),
     supabase.from('publication_tags').select('tag_id, publication_id'),
@@ -134,6 +143,7 @@ export default async function SettingsPage({
     ingredientCatalogRevisionResult.error ||
     !ingredientCatalogRevisionResult.data ||
     tagsResult.error ||
+    tagSetPreferencesResult.error ||
     tagCatalogRevisionResult.error ||
     !tagCatalogRevisionResult.data ||
     recipeTagAssignmentsResult.error ||
@@ -152,7 +162,6 @@ export default async function SettingsPage({
   }
 
   for (const recipe of recipesResult.data ?? []) {
-    addRecipeReference(recipe.food_type_id, recipe.id);
     addRecipeReference(recipe.verdict_id, recipe.id);
     addRecipeReference(recipe.enthusiasm_id, recipe.id);
   }
@@ -276,6 +285,24 @@ export default async function SettingsPage({
       },
     ]),
   );
+  const setColorByType = new Map(
+    (tagSetPreferencesResult.data ?? []).map((preference) => [
+      preference.tag_type,
+      preference.color_key,
+    ]),
+  );
+  const getSetColor = (tagType: TagSetType): TagColorKey => {
+    const colorKey = setColorByType.get(tagType);
+    if (!colorKey || !isTagColorKey(colorKey)) {
+      throw new Error(`Unable to load the ${tagType} tag set color.`);
+    }
+    return colorKey;
+  };
+  const tagSetColors: Record<TagSetType, TagColorKey> = {
+    food_type: getSetColor('food_type'),
+    meal_type: getSetColor('meal_type'),
+    cuisine: getSetColor('cuisine'),
+  };
 
   return (
     <main aria-labelledby="page-title" className="settings-main">
@@ -363,8 +390,9 @@ export default async function SettingsPage({
               initialRevision={ingredientCatalogRevisionResult.data.revision}
             />
             <TagCatalogManager
-              initialTags={(tagsResult.data ?? []) as TagOption[]}
+              initialTags={(tagsResult.data ?? []) as ManagedTag[]}
               initialRevision={tagCatalogRevisionResult.data.revision}
+              initialSetColors={tagSetColors}
               referenceCounts={tagReferenceCounts}
             />
           </>

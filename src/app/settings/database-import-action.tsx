@@ -2,7 +2,7 @@
 
 import { RefreshCw, Upload, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { type RefObject, useId, useRef, useState } from 'react';
+import { type RefObject, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createClient } from '../../lib/supabase/browser';
 import { Picklist, type PicklistOption } from '../picklist';
 
@@ -47,6 +47,17 @@ type ImportPreview = {
   preferences: string[];
   privacy: { privateRecipes: number; publicRecipes: number };
   conflicts: ImportConflict[];
+  tagRevisions: { catalog: number; assignments: number };
+  tagReviewReady: boolean;
+  tagReviewMessage: string;
+  tagTypeChanges: Array<{
+    tagId: string;
+    tagName: string;
+    previousType: 'ordinary' | 'food_type' | 'meal_type' | 'cuisine';
+    nextType: 'ordinary' | 'food_type' | 'meal_type' | 'cuisine';
+    recipeAssignmentCount: number;
+    publicationAssignmentCount: number;
+  }>;
 };
 
 type Selection = { action: ImportAction; targetId: string };
@@ -61,8 +72,14 @@ const accountPreferenceLabels: Record<string, string> = {
   recipe_column_order: 'Recipe column order',
   recipe_hidden_columns: 'Hidden recipe columns',
 };
-type BusyAction = 'preview' | 'commit' | 'cancel' | null;
+type BusyAction = 'preview' | 'review' | 'commit' | 'cancel' | null;
 const omitRecipeOption = '__omit_recipe__';
+const tagTypeLabels: Record<ImportPreview['tagTypeChanges'][number]['nextType'], string> = {
+  ordinary: 'Ordinary',
+  food_type: 'Food Type',
+  meal_type: 'Meal Type',
+  cuisine: 'Cuisine',
+};
 
 type ImportActionProps = {
   scope: ImportScope;
@@ -133,6 +150,8 @@ export function ImportAction({
   const [completionNotice, setCompletionNotice] = useState('');
   const [error, setError] = useState('');
   const [needsRefresh, setNeedsRefresh] = useState(false);
+  const [tagReviewError, setTagReviewError] = useState('');
+  const [reviewedTagChoicesKey, setReviewedTagChoicesKey] = useState('');
   const label =
     triggerLabel ??
     (scope.type === 'database'
@@ -185,8 +204,67 @@ export function ImportAction({
         );
       }),
   );
+  const reviewRequest = useMemo(() => {
+    if (!preview || !archivePath) return null;
+    const choices: Record<string, { action: 'keep' | 'duplicate' | 'replace'; targetId: string }> =
+      {};
+    for (const conflict of preview.conflicts) {
+      if (
+        conflict.kind === 'recipe' &&
+        preview.scope.type === 'publication' &&
+        publicationChoiceAction !== 'keep'
+      ) {
+        continue;
+      }
+      const key = `${conflict.kind}:${conflict.incomingId}`;
+      if (preview.scope.type === 'database') {
+        if (!databaseConflictAction) return null;
+        choices[key] = {
+          action: databaseConflictAction === 'replace' ? 'replace' : 'keep',
+          targetId: conflict.candidates[0].id,
+        };
+        continue;
+      }
+      const selection = selections[key];
+      if (
+        !selection?.action ||
+        !conflict.candidates.some((item) => item.id === selection.targetId)
+      ) {
+        return null;
+      }
+      choices[key] = { action: selection.action, targetId: selection.targetId };
+    }
+
+    return {
+      path: archivePath,
+      expectedScope: preview.scope.type,
+      choices,
+      recipeDestinationPublicationIds: Object.fromEntries(
+        Object.entries(destinationPublicationIds).filter(
+          ([, destinationId]) => destinationId && destinationId !== omitRecipeOption,
+        ),
+      ),
+      omitRecipeIds: Object.entries(destinationPublicationIds)
+        .filter(([, destinationId]) => destinationId === omitRecipeOption)
+        .map(([recipeId]) => recipeId),
+      omitSourcePublication:
+        unmatchedSourcePublication && missingPublicationAction === 'destinations',
+    };
+  }, [
+    archivePath,
+    databaseConflictAction,
+    destinationPublicationIds,
+    missingPublicationAction,
+    preview,
+    publicationChoiceAction,
+    selections,
+    unmatchedSourcePublication,
+  ]);
+  const reviewKey = reviewRequest ? JSON.stringify(reviewRequest) : '';
   const canCommit = Boolean(
-    preview &&
+    preview?.tagReviewReady &&
+      reviewedTagChoicesKey === reviewKey &&
+      !tagReviewError &&
       (preview.scope.type !== 'database' ||
         preview.conflicts.length === 0 ||
         databaseConflictAction !== '') &&
@@ -203,6 +281,62 @@ export function ImportAction({
       (!unmatchedSourcePublication || missingPublicationAction === 'create' || destinationsReady),
   );
 
+  useEffect(() => {
+    if (!preview || !reviewKey || !reviewRequest) return;
+    if (reviewKey === reviewedTagChoicesKey) return;
+    if (preview.tagReviewReady && !reviewedTagChoicesKey) {
+      setReviewedTagChoicesKey(reviewKey);
+      return;
+    }
+
+    let cancelled = false;
+    setBusy('review');
+    setTagReviewError('');
+    void (async () => {
+      try {
+        const response = await fetch('/api/imports/preview', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(reviewRequest),
+        });
+        if (!response.ok) {
+          if (response.status === 409) setNeedsRefresh(true);
+          throw new Error(await responseError(response, 'Unable to review tag changes.'));
+        }
+        const result = (await response.json()) as Pick<
+          ImportPreview,
+          'tagRevisions' | 'tagReviewReady' | 'tagReviewMessage' | 'tagTypeChanges'
+        >;
+        if (!cancelled) {
+          setPreview((current) =>
+            current
+              ? {
+                  ...current,
+                  tagRevisions: result.tagRevisions,
+                  tagReviewReady: result.tagReviewReady,
+                  tagReviewMessage: result.tagReviewMessage,
+                  tagTypeChanges: result.tagTypeChanges,
+                }
+              : current,
+          );
+          setReviewedTagChoicesKey(reviewKey);
+        }
+      } catch (reviewError) {
+        if (!cancelled) {
+          setTagReviewError(
+            reviewError instanceof Error ? reviewError.message : 'Unable to review tag changes.',
+          );
+        }
+      } finally {
+        if (!cancelled) setBusy(null);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [preview, reviewKey, reviewRequest, reviewedTagChoicesKey]);
+
   function resetSelection(keepDialogOpen = false) {
     setFile(null);
     setArchivePath(null);
@@ -213,6 +347,8 @@ export function ImportAction({
     setDestinationPublicationIds({});
     setMissingPublicationAction('create');
     setNeedsRefresh(false);
+    setTagReviewError('');
+    setReviewedTagChoicesKey('');
     setCompletionNotice('');
     if (fileInput.current) fileInput.current.value = '';
     if (compact && !keepDialogOpen) dialog.current?.close();
@@ -243,6 +379,8 @@ export function ImportAction({
       }
       const result = (await response.json()) as ImportPreview;
       setPreview(result);
+      setTagReviewError('');
+      setReviewedTagChoicesKey('');
       setSelections(selectionsFor(result.conflicts));
       setDatabaseConflictAction('');
       setDatabasePreferencesAction('');
@@ -256,6 +394,8 @@ export function ImportAction({
       setStatus('Preview ready.');
     } catch (previewError) {
       setPreview(null);
+      setTagReviewError('');
+      setReviewedTagChoicesKey('');
       setError(
         previewError instanceof Error ? previewError.message : 'Unable to preview this archive.',
       );
@@ -421,6 +561,8 @@ export function ImportAction({
           expectedScope: scope.type,
           choices,
           rootVersions,
+          tagRevisions: preview.tagRevisions,
+          tagTypeChanges: preview.tagTypeChanges,
           recipeDestinationPublicationIds,
           omitRecipeIds,
           ...(preview.scope.type === 'database' && preview.preferences.length > 0
@@ -538,6 +680,35 @@ export function ImportAction({
 
       {preview && (
         <section aria-label="Import details" className="database-import-preview">
+          <section
+            aria-labelledby={`${inputId}-tag-changes-title`}
+            className="database-import-tag-changes"
+          >
+            <h3 id={`${inputId}-tag-changes-title`}>Tag set changes</h3>
+            {busy === 'review' && <progress aria-label="Reviewing tag changes" />}
+            {tagReviewError ? (
+              <p role="alert">{tagReviewError}</p>
+            ) : !preview.tagReviewReady ? (
+              <p aria-live="polite">{preview.tagReviewMessage}</p>
+            ) : preview.tagTypeChanges.length === 0 ? (
+              <p>No existing tags will change type.</p>
+            ) : (
+              <ul className="database-import-tag-change-list">
+                {preview.tagTypeChanges.map((change) => (
+                  <li key={change.tagId}>
+                    <strong>{change.tagName}</strong>
+                    <span>
+                      {tagTypeLabels[change.previousType]} &rarr; {tagTypeLabels[change.nextType]}
+                    </span>
+                    <span>
+                      {change.recipeAssignmentCount} recipe assignment(s);{' '}
+                      {change.publicationAssignmentCount} publication assignment(s) affected
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
           {preview.preferences.length > 0 &&
             (preview.scope.type === 'database' ? (
               <fieldset className="database-import-global-choice">

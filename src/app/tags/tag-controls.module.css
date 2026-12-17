@@ -84,6 +84,124 @@
   font-size: 14px;
 }
 
+.setPickerGroup {
+  display: flex;
+  width: 100%;
+  flex: 1 1 100%;
+  min-width: 0;
+  align-items: center;
+}
+
+.setButtons {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+
+.setButton {
+  display: inline-flex;
+  min-height: 30px;
+  max-width: 100%;
+  align-items: center;
+  gap: 4px;
+  overflow-wrap: anywhere;
+  border: 1px dashed;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.3;
+  cursor: pointer;
+  padding: 4px 9px;
+}
+
+.setButton:hover:not(:disabled) {
+  filter: brightness(0.94);
+}
+
+.setButton:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.setButton:disabled {
+  cursor: wait;
+}
+
+.setPopover {
+  position: absolute;
+  z-index: 20;
+  display: grid;
+  box-sizing: border-box;
+  width: min(360px, calc(100vw - 24px));
+  max-width: calc(100vw - 24px);
+  min-width: 0;
+  min-height: 0;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 6px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  margin: 0;
+  background: var(--paper);
+  box-shadow: 0 5px 16px rgb(25 32 24 / 16%);
+  padding: 8px;
+  overflow: hidden;
+}
+
+.setSearchInput {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.setOptions {
+  display: grid;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0;
+}
+
+.chip[data-border-pattern="dot"],
+.setButton[data-border-pattern="dot"] {
+  border-style: dotted;
+}
+
+.chip[data-border-pattern="dot"] {
+  border-width: 2px;
+}
+
+.chip[data-border-pattern="dashed"],
+.setButton[data-border-pattern="dashed"] {
+  border-style: dashed;
+  border-width: 1px;
+}
+
+.chip[data-border-pattern="dashed"] {
+  border-width: 2px;
+}
+
+.chip[data-border-pattern="solid"],
+.setButton[data-border-pattern="solid"] {
+  border-style: solid;
+  border-width: 2px;
+}
+
+.optionSwatch[data-border-pattern="dot"] {
+  border-style: dotted;
+}
+
+.optionSwatch[data-border-pattern="dashed"] {
+  border-style: dashed;
+  border-width: 1px;
+}
+
+.optionSwatch[data-border-pattern="solid"] {
+  border-style: solid;
+  border-width: 2px;
+}
+
 :global(.recipe-form) .picker {
   position: relative;
   width: fit-content;
@@ -154,10 +272,14 @@
   max-width: 100%;
   overflow-wrap: anywhere;
   border: 1px solid;
-  border-radius: 2px;
+  border-radius: 999px;
   padding: 3px 4px 3px 8px;
   font-size: 13px;
   line-height: 1.35;
+}
+
+.chip[data-tag-type="ordinary"] {
+  border: 0;
 }
 
 .displayChip {
@@ -208,6 +330,10 @@
   }
 
   .option {
+    min-height: 44px;
+  }
+
+  .setOptions .option {
     min-height: 44px;
   }
 }

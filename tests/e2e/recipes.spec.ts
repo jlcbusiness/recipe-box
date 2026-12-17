@@ -12,6 +12,11 @@ import {
   type TestUser,
 } from '../support/local-supabase';
 
+function requireValue<T>(value: T | null | undefined, label: string): T {
+  if (value === null || value === undefined) throw new Error(`Expected ${label}.`);
+  return value;
+}
+
 async function signIn(page: import('@playwright/test').Page, email: string, password: string) {
   await page.goto('/');
   await page.getByLabel('Email').fill(email);
@@ -25,7 +30,7 @@ function relativeLuminance(color: string) {
     .match(/\d+(?:\.\d+)?/g)
     ?.slice(0, 3)
     .map(Number);
-  if (!channels || channels.length !== 3) throw new Error(`Unexpected computed color: ${color}`);
+  if (channels?.length !== 3) throw new Error(`Unexpected computed color: ${color}`);
   const isSrgb = color.startsWith('color(srgb ');
   const linear = channels.map((channel) => {
     const value = isSrgb ? channel : channel / 255;
@@ -111,10 +116,7 @@ test('recipe Author follows publication defaults and stages Recipe Tin bylines @
       `Author source A ${user.id.slice(0, 8)}`,
       'Ada Baker',
     );
-    const secondPublicationId = await createPublication(
-      `Author source B ${user.id.slice(0, 8)}`,
-      'Grace Cook',
-    );
+    await createPublication(`Author source B ${user.id.slice(0, 8)}`, 'Grace Cook');
     await page.goto(`/recipes/new?publication=${firstPublicationId}`);
     await expect(author).toHaveValue('Ada Baker');
     await expect(page.locator('#recipe-author-hint')).toHaveText(
@@ -470,6 +472,29 @@ async function getPicklistId(
   const [picklistValue] = JSON.parse(responseBody) as { id: string }[];
   if (!picklistValue) throw new Error(`Expected the ${value} ${category} picklist value.`);
   return picklistValue.id;
+}
+
+async function getTagId(
+  request: import('@playwright/test').APIRequestContext,
+  config: LocalSupabaseConfig,
+  user: TestUser,
+  tagType: string,
+  name: string,
+) {
+  const response = await request.get(
+    `${config.apiUrl}/rest/v1/tags?select=id&account_id=eq.${user.id}&tag_type=eq.${tagType}&name=eq.${encodeURIComponent(name)}`,
+    {
+      headers: {
+        apikey: config.anonKey,
+        Authorization: `Bearer ${user.accessToken}`,
+      },
+    },
+  );
+  const responseBody = await response.text();
+  expect(response.ok(), responseBody).toBeTruthy();
+  const [tag] = JSON.parse(responseBody) as { id: string }[];
+  if (!tag) throw new Error(`Expected the ${name} ${tagType} tag.`);
+  return tag.id;
 }
 
 test('private recipe detail aligns actions by title width and stacks Last made below controls @e2e', async ({
@@ -1212,8 +1237,9 @@ test('an owner can create, view, edit, and reload a Recipe Tin recipe @e2e', asy
       .getByRole('combobox', { name: 'Publication' })
       .boundingBox();
     const stateBounds = await page.getByLabel('State').boundingBox();
-    const foodTypeBounds = await page
-      .getByRole('combobox', { name: 'Food Type', exact: true })
+    const tagsGroup = page.getByRole('group', { name: 'Tags' });
+    const foodTypeBounds = await tagsGroup
+      .getByRole('button', { name: 'Add Food Type' })
       .boundingBox();
     const enthusiasmBounds = await page
       .getByRole('combobox', { name: 'Enthusiasm', exact: true })
@@ -1233,15 +1259,13 @@ test('an owner can create, view, edit, and reload a Recipe Tin recipe @e2e', asy
     }
     const singlePicklistLabel = page.locator('.recipe-single-picklist > span').first();
     const multiPicklistLabel = page.getByRole('group', { name: 'Equipment' }).locator('legend');
+    const tagsLabel = tagsGroup.locator('legend');
     await expect(singlePicklistLabel).toHaveCSS('font-size', '13px');
     await expect(multiPicklistLabel).toHaveCSS('font-size', '13px');
+    await expect(tagsLabel).toHaveCSS('font-size', '14px');
     await expect(singlePicklistLabel).toHaveCSS('font-weight', '400');
     await expect(multiPicklistLabel).toHaveCSS('font-weight', '400');
     await expect(page.getByRole('combobox', { name: 'State', exact: true })).toHaveCSS(
-      'font-weight',
-      '400',
-    );
-    await expect(page.getByRole('button', { name: 'Meal Type: Select' })).toHaveCSS(
       'font-weight',
       '400',
     );
@@ -1253,7 +1277,6 @@ test('an owner can create, view, edit, and reload a Recipe Tin recipe @e2e', asy
     } else {
       expect(Math.abs(stateBounds.y - enthusiasmBounds.y)).toBeLessThanOrEqual(1);
     }
-    expect(foodTypeBounds.y).toBeGreaterThan(stateBounds.y);
     const servesBounds = await page.getByLabel('Serves').boundingBox();
     const makesFieldBounds = await page.locator('.recipe-makes-field').boundingBox();
     const makesQuantityBounds = await page.getByLabel('Makes quantity').boundingBox();
@@ -1299,13 +1322,13 @@ test('an owner can create, view, edit, and reload a Recipe Tin recipe @e2e', asy
     await expect(page.getByRole('combobox', { name: 'Enthusiasm', exact: true })).toContainText(
       'What am I feeling?',
     );
-    expect(foodTypeBounds?.width).toBeLessThanOrEqual(220);
-    expect(foodTypeBounds.height).toBe(nameBounds.height);
     const formBounds = await page.locator('.recipe-form').boundingBox();
     const notesBounds = await page.getByLabel('Notes (Markdown)').boundingBox();
     expect(Math.abs((notesBounds?.width ?? 0) - (formBounds?.width ?? 0))).toBeLessThanOrEqual(1);
     await expect(page.locator('.recipe-form-fields').first()).toHaveCSS('display', 'flex');
-    await selectSinglePicklist(page, 'Food Type', 'Soup');
+    await tagsGroup.getByRole('button', { name: 'Add Food Type' }).click();
+    await page.getByRole('option', { name: 'Soup', exact: true }).click();
+    await expect(tagsGroup.getByRole('button', { name: 'Remove Soup' })).toBeVisible();
     await expect(page.getByRole('group', { name: 'Times (min)' })).toBeVisible();
     await expect(page.getByLabel('Serves')).toBeVisible();
     for (const integerInput of await page
@@ -1321,40 +1344,6 @@ test('an owner can create, view, edit, and reload a Recipe Tin recipe @e2e', asy
       'text-align',
       'left',
     );
-    const foodTypeAfterSelectionBounds = await page
-      .getByRole('combobox', { name: 'Food Type', exact: true })
-      .boundingBox();
-    const stateAfterSelectionBounds = await page.getByLabel('State').boundingBox();
-    if (!foodTypeAfterSelectionBounds || !stateAfterSelectionBounds) {
-      throw new Error('Recipe metadata controls must have measurable bounds after selection.');
-    }
-    const mealTriggerBounds = await page
-      .getByRole('button', { name: 'Meal Type: Select' })
-      .boundingBox();
-    const cuisineTriggerBounds = await page
-      .getByRole('button', { name: 'Cuisine: Select' })
-      .boundingBox();
-    const equipmentTriggerBounds = await page
-      .getByRole('button', { name: 'Equipment: Select' })
-      .boundingBox();
-    expect(mealTriggerBounds?.height).toBe(stateBounds.height);
-    expect(cuisineTriggerBounds?.height).toBe(stateBounds.height);
-    expect(equipmentTriggerBounds?.height).toBe(stateBounds.height);
-    if (testInfo.project.name === 'Fold 6') {
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
-        352,
-      );
-    } else {
-      expect(
-        Math.abs((mealTriggerBounds?.y ?? 0) - foodTypeAfterSelectionBounds.y),
-      ).toBeLessThanOrEqual(4);
-      expect(
-        Math.abs((cuisineTriggerBounds?.y ?? 0) - foodTypeAfterSelectionBounds.y),
-      ).toBeLessThanOrEqual(4);
-      expect(
-        Math.abs((equipmentTriggerBounds?.y ?? 0) - stateAfterSelectionBounds.y),
-      ).toBeLessThanOrEqual(4);
-    }
     await expect(page.locator('.recipe-time-fields')).toHaveCSS('display', 'flex');
     const timeSection = page.locator('.recipe-time-fieldset');
     const addTimeButton = timeSection.getByRole('button', { name: 'Add time' });
@@ -1363,25 +1352,23 @@ test('an owner can create, view, edit, and reload a Recipe Tin recipe @e2e', asy
     await expect(totalTime).toHaveText('0');
     await expect(timeSection.getByRole('group')).toHaveCount(0);
 
-    const mealGroup = page.getByRole('group', { name: 'Meal Type' });
-    await expect(mealGroup.getByRole('checkbox')).toHaveCount(0);
-    await page.getByRole('button', { name: 'Meal Type: Select' }).click();
-    const dinnerOption = page.getByRole('button', { name: 'Dinner', exact: true });
+    const mealButton = tagsGroup.getByRole('button', { name: 'Add Meal Type' });
+    await mealButton.click();
+    const dinnerOption = page.getByRole('option', { name: 'Dinner', exact: true });
     const mealMenuBounds = await page
-      .getByRole('group', { name: 'Meal Type options' })
+      .getByRole('listbox', { name: 'Meal Type options' })
       .boundingBox();
-    expect(mealMenuBounds?.width).toBeLessThanOrEqual(220);
+    const viewportWidth = page.viewportSize()?.width ?? 0;
+    expect(mealMenuBounds?.x).toBeGreaterThanOrEqual(0);
+    expect(mealMenuBounds?.width).toBeLessThanOrEqual(viewportWidth);
+    expect((mealMenuBounds?.x ?? 0) + (mealMenuBounds?.width ?? 0)).toBeLessThanOrEqual(
+      viewportWidth,
+    );
     await dinnerOption.click();
-    await expect(dinnerOption).toHaveAttribute('aria-pressed', 'true');
-    await expect(dinnerOption).toHaveCSS('font-weight', '700');
-    await expect(
-      page
-        .getByRole('button', { name: /Meal Type: Dinner/ })
-        .locator('.recipe-picklist-trigger-label'),
-    ).toHaveText(/✓\s*Dinner/);
-    await expect(dinnerOption).toBeVisible();
-    await page.getByRole('button', { name: 'Cuisine: Select' }).click();
-    await page.getByRole('button', { name: 'Italian', exact: true }).click();
+    await expect(tagsGroup.getByRole('button', { name: 'Remove Dinner' })).toBeVisible();
+    await tagsGroup.getByRole('button', { name: 'Add Cuisine' }).click();
+    await page.getByRole('option', { name: 'Italian', exact: true }).click();
+    await expect(tagsGroup.getByRole('button', { name: 'Remove Italian' })).toBeVisible();
     await selectSinglePicklist(page, 'State', 'Want to Try');
     await selectSinglePicklist(page, 'Enthusiasm', 'Absolutely');
     await expect(page.getByLabel('Serves')).toHaveValue('1,200');
@@ -1545,7 +1532,10 @@ test('an owner can create, view, edit, and reload a Recipe Tin recipe @e2e', asy
     await expect(detailMetadata).toHaveCSS('display', 'flex');
     await expect(detailMetadata).toHaveCSS('flex-wrap', 'wrap');
     await expect(detailMetadata).toHaveCSS('row-gap', '11px');
-    await expect(page.locator('.recipe-detail-classification')).toBeHidden();
+    const savedTagList = page.getByRole('list', { name: 'Tags' });
+    await expect(savedTagList).toContainText('Soup');
+    await expect(savedTagList).toContainText('Dinner');
+    await expect(savedTagList).toContainText('Italian');
     await expect(page.locator('.recipe-detail-times')).toHaveCSS('margin-top', '11px');
     await expect(page.locator('.recipe-time-list')).toHaveCSS('margin-top', '0px');
     await expect(page.locator('.recipe-time-list > div dt')).toHaveText([
@@ -1574,7 +1564,6 @@ test('an owner can create, view, edit, and reload a Recipe Tin recipe @e2e', asy
     expect(
       Math.abs(timeDividerGeometry.dividerCenter - timeDividerGeometry.fieldGapCenter),
     ).toBeLessThanOrEqual(1);
-    const detailSectionBounds = await page.locator('.recipe-detail-section').first().boundingBox();
     expect(detailLabels).toEqual(['Serves', 'Makes', 'Equipment']);
     await expect(page.getByRole('heading', { name: 'Time Breakdown', exact: true })).toBeHidden();
     const mobileViewportWidth = testInfo.project.name === 'Fold 6' ? 307 : 390;
@@ -1737,42 +1726,20 @@ test('an owner can create, view, edit, and reload a Recipe Tin recipe @e2e', asy
     const mobilePublicationBounds = await page
       .getByRole('combobox', { name: 'Publication' })
       .boundingBox();
-    const foodTypeTrigger = page.getByRole('combobox', { name: 'Food Type', exact: true });
-    const foodTypeTriggerBounds = await foodTypeTrigger.boundingBox();
-    const mealTypeTriggerBounds = await page
-      .getByRole('button', { name: /Meal Type:/ })
-      .boundingBox();
+    const mobileTagsGroup = page.getByRole('group', { name: 'Tags' });
+    const tagsBounds = await mobileTagsGroup.boundingBox();
     expect(mobilePublicationBounds?.height).toBe(mobileNameBounds?.height);
-    expect(foodTypeTriggerBounds?.height).toBe(mealTypeTriggerBounds?.height);
-    expect(foodTypeTriggerBounds?.height).toBe(mobileNameBounds?.height);
-    expect(
-      Math.abs((foodTypeTriggerBounds?.y ?? 0) - (mealTypeTriggerBounds?.y ?? 0)),
-    ).toBeLessThanOrEqual(1);
-    const foodTypeLabelBounds = await page
-      .locator('.recipe-single-picklist')
-      .filter({ has: foodTypeTrigger })
-      .locator(':scope > span:first-child')
-      .boundingBox();
-    const mealTypeLabel = page.getByRole('group', { name: 'Meal Type' }).locator('legend');
-    const mealTypeLabelBounds = await mealTypeLabel.boundingBox();
-    await expect(mealTypeLabel).toHaveCSS('font-size', '13px');
-    expect(
-      Math.abs((foodTypeLabelBounds?.y ?? 0) - (mealTypeLabelBounds?.y ?? 0)),
-    ).toBeLessThanOrEqual(1);
-    expect(
-      Math.abs((foodTypeLabelBounds?.height ?? 0) - (mealTypeLabelBounds?.height ?? 0)),
-    ).toBeLessThanOrEqual(1);
+    expect(tagsBounds?.x).toBeGreaterThanOrEqual(0);
+    expect((tagsBounds?.x ?? 0) + (tagsBounds?.width ?? 0)).toBeLessThanOrEqual(390);
+    await expect(mobileTagsGroup.locator('legend')).toHaveCSS('font-size', '14px');
+    await expect(mobileTagsGroup.getByRole('button', { name: 'Remove Soup' })).toBeVisible();
+    await expect(mobileTagsGroup.getByRole('button', { name: 'Remove Dinner' })).toBeVisible();
+    await expect(mobileTagsGroup.getByRole('button', { name: 'Remove Italian' })).toBeVisible();
     const mobileStateBounds = await page
       .getByRole('combobox', { name: 'State', exact: true })
       .boundingBox();
     const mobileServesBounds = await page.getByLabel('Serves').boundingBox();
     expect(mobileServesBounds?.height).toBe(mobileStateBounds?.height);
-    await foodTypeTrigger.click();
-    const foodTypeMenuBounds = await page.getByRole('listbox').boundingBox();
-    expect(
-      Math.abs((foodTypeMenuBounds?.x ?? 0) - (foodTypeTriggerBounds?.x ?? 0)),
-    ).toBeLessThanOrEqual(1);
-    await page.getByRole('option', { name: 'Soup', exact: true }).click();
     await selectSinglePicklist(page, 'State', 'Tried');
     await selectSinglePicklist(page, 'Verdict', 'Favorite');
     await page.getByLabel('Name').fill('Sunday tomato and basil soup');
@@ -1853,11 +1820,15 @@ test('private recipe detail hides evaluation metadata except for Will not try @e
     await page.goto('/recipes/new');
     await page.getByLabel('Name').fill('Metadata visibility fixture');
     await page.getByLabel('Serves').fill('4');
-    await selectSinglePicklist(page, 'Food Type', 'Soup');
-    await page.getByRole('button', { name: 'Meal Type: Select' }).click();
-    await page.getByRole('button', { name: 'Dinner', exact: true }).click();
-    await page.getByRole('button', { name: 'Cuisine: Select' }).click();
-    await page.getByRole('button', { name: 'Italian', exact: true }).click();
+    const tagGroup = page.getByRole('group', { name: 'Tags' });
+    for (const [setName, tagName] of [
+      ['Food Type', 'Soup'],
+      ['Meal Type', 'Dinner'],
+      ['Cuisine', 'Italian'],
+    ]) {
+      await tagGroup.getByRole('button', { name: `Add ${setName}` }).click();
+      await page.getByRole('option', { name: tagName, exact: true }).click();
+    }
     await selectSinglePicklist(page, 'Enthusiasm', 'Specific occasion');
     await page.getByLabel('Occasion Details').fill('Sunday brunch');
     await page.getByRole('button', { name: 'Save recipe' }).click();
@@ -1868,23 +1839,26 @@ test('private recipe detail hides evaluation metadata except for Will not try @e
         .locator('.recipe-metadata:not(.recipe-time-list) dt:visible')
         .allTextContents();
       for (const label of labels) expect(visibleLabels).not.toContain(label);
-      await expect(page.locator('.recipe-detail-classification')).toBeHidden();
+      await expect(page.locator('.recipe-detail-classification')).toHaveCount(0);
     }
 
-    await expectHiddenMetadata([
-      'State',
-      'Enthusiasm',
-      'Occasion Details',
-      'Food Type',
-      'Meal Type',
-      'Cuisine',
-    ]);
+    await expectHiddenMetadata(['State', 'Enthusiasm', 'Occasion Details']);
+    const detailTags = page.getByRole('list', { name: 'Tags' });
+    await expect(detailTags).toContainText('Soup');
+    await expect(detailTags).toContainText('Dinner');
+    await expect(detailTags).toContainText('Italian');
     const wantToTryLabels = await page
       .locator('.recipe-metadata:not(.recipe-time-list) dt:visible')
       .allTextContents();
     expect(wantToTryLabels).toContain('Serves');
     async function expectDetailFits(width: number) {
       await page.setViewportSize({ width, height: 844 });
+      if (width <= 761) {
+        await expect(page.locator('.recipe-detail-heading')).toHaveAttribute(
+          'data-actions-stacked',
+          'true',
+        );
+      }
       const bounds = await page.locator('.recipe-print-metadata').boundingBox();
       const documentSize = await page.evaluate(() => ({
         content: document.documentElement.scrollWidth,
@@ -1904,11 +1878,10 @@ test('private recipe detail hides evaluation metadata except for Will not try @e
     await expectDetailFits(390);
 
     await page.getByRole('link', { name: 'Edit' }).click();
-    await expect(page.getByRole('combobox', { name: 'Food Type', exact: true })).toHaveValue(
-      'Soup',
-    );
-    await expect(page.getByRole('button', { name: /Meal Type: Dinner/ })).toBeVisible();
-    await expect(page.getByRole('button', { name: /Cuisine: Italian/ })).toBeVisible();
+    const editTags = page.getByRole('group', { name: 'Tags' });
+    await expect(editTags.getByRole('button', { name: 'Remove Soup' })).toBeVisible();
+    await expect(editTags.getByRole('button', { name: 'Remove Dinner' })).toBeVisible();
+    await expect(editTags.getByRole('button', { name: 'Remove Italian' })).toBeVisible();
     await expect(page.getByRole('combobox', { name: 'Enthusiasm', exact: true })).toContainText(
       'Specific occasion',
     );
@@ -1918,7 +1891,7 @@ test('private recipe detail hides evaluation metadata except for Will not try @e
     await selectSinglePicklist(page, 'Verdict', 'Favorite');
     await page.getByRole('button', { name: 'Save recipe' }).click();
     await expect(page.getByRole('heading', { name: 'Metadata visibility fixture' })).toBeVisible();
-    await expectHiddenMetadata(['State', 'Verdict', 'Food Type', 'Meal Type', 'Cuisine']);
+    await expectHiddenMetadata(['State', 'Verdict']);
 
     await page.getByRole('link', { name: 'Edit' }).click();
     await selectSinglePicklist(page, 'State', 'Will not try');
@@ -3173,7 +3146,9 @@ test('recipe marker actions follow recipe actions on desktop and mobile @e2e @a1
     const desktopRowTops = desktopControls.map((bounds) => bounds.y);
     expect(Math.max(...desktopRowTops) - Math.min(...desktopRowTops)).toBeLessThanOrEqual(1);
     expect(Math.abs(desktopMadeBounds.y - desktopRowTops[0])).toBeLessThanOrEqual(1);
-    expect(desktopControls[4]!.x).toBeLessThan(desktopControls[5]!.x);
+    expect(requireValue(desktopControls[4], 'fifth desktop control').x).toBeLessThan(
+      requireValue(desktopControls[5], 'sixth desktop control').x,
+    );
     const desktopTreatments = await Promise.all(
       [pageSettingsButton, printButton, desktopDuplicate, editLink].map((button) =>
         button.evaluate((element) => {
@@ -3233,7 +3208,7 @@ test('recipe marker actions follow recipe actions on desktop and mobile @e2e @a1
     await expect(desktopDuplicateDialog).toBeHidden();
     await expect(desktopDuplicate).toBeFocused();
     const desktopGaps = desktopControls.slice(3).map((bounds, index) => {
-      const previousBounds = desktopControls[index + 2]!;
+      const previousBounds = requireValue(desktopControls[index + 2], 'previous desktop control');
       return bounds.x - (previousBounds.x + previousBounds.width);
     });
     for (const gap of desktopGaps) {
@@ -3354,25 +3329,31 @@ test('recipe marker actions follow recipe actions on desktop and mobile @e2e @a1
     expect(heartBounds.x - (starBounds.x + starBounds.width)).toBe(4);
     expect(madeButtonBounds.x - (heartBounds.x + heartBounds.width)).toBe(4);
     const firstRowBottom = Math.max(
-      ...toolbarActionBounds.map((bounds) => bounds!.y + bounds!.height),
+      ...toolbarActionBounds.map((bounds) => {
+        const requiredBounds = requireValue(bounds, 'toolbar action bounds');
+        return requiredBounds.y + requiredBounds.height;
+      }),
     );
     expect(markerGroupBounds.y).toBeGreaterThanOrEqual(firstRowBottom);
-    expect(toolbarActionBounds[5]!.x + toolbarActionBounds[5]!.width).toBeLessThanOrEqual(
-      toolbarRight,
-    );
+    const sixthToolbarAction = requireValue(toolbarActionBounds[5], 'sixth toolbar action');
+    expect(sixthToolbarAction.x + sixthToolbarAction.width).toBeLessThanOrEqual(toolbarRight);
     const actionGaps = toolbarActionBounds.slice(1).map((bounds, index) => {
-      const previousBounds = toolbarActionBounds[index]!;
-      return bounds!.x - (previousBounds.x + previousBounds.width);
+      const previousBounds = requireValue(toolbarActionBounds[index], 'previous toolbar action');
+      const currentBounds = requireValue(bounds, 'toolbar action');
+      return currentBounds.x - (previousBounds.x + previousBounds.width);
     });
-    expect(toolbarActionBounds[1]!.width).toBeGreaterThan(36);
-    expect(toolbarActionBounds[1]!.width).toBe(72);
+    const secondToolbarAction = requireValue(toolbarActionBounds[1], 'second toolbar action');
+    expect(secondToolbarAction.width).toBeGreaterThan(36);
+    expect(secondToolbarAction.width).toBe(72);
     for (const actionGap of actionGaps.slice(1)) {
-      expect(Math.abs(actionGap - actionGaps[0])).toBeLessThanOrEqual(1);
+      expect(
+        Math.abs(actionGap - requireValue(actionGaps[0], 'first toolbar action gap')),
+      ).toBeLessThanOrEqual(1);
     }
-    expect(pageSettingsBounds.x - toolbarActionBounds[3]!.x - toolbarActionBounds[3]!.width).toBe(
-      4,
-    );
-    expect(pageSettingsBounds.y).toBe(toolbarActionBounds[4]!.y);
+    const fourthToolbarAction = requireValue(toolbarActionBounds[3], 'fourth toolbar action');
+    const fifthToolbarAction = requireValue(toolbarActionBounds[4], 'fifth toolbar action');
+    expect(pageSettingsBounds.x - fourthToolbarAction.x - fourthToolbarAction.width).toBe(4);
+    expect(pageSettingsBounds.y).toBe(fifthToolbarAction.y);
     await duplicateButton.evaluate((button) => button.blur());
     const duplicateBounds = await duplicateButton.boundingBox();
     expect(duplicateBounds).not.toBeNull();
@@ -3418,9 +3399,7 @@ test('recipe marker actions follow recipe actions on desktop and mobile @e2e @a1
     if (!mobileDialogBounds) throw new Error('Expected the mobile duplicate dialog.');
     expect(mobileDialogBounds.x).toBeGreaterThanOrEqual(0);
     expect(mobileDialogBounds.x + mobileDialogBounds.width).toBeLessThanOrEqual(390);
-    expect(
-      toolbarActionBounds[5]!.x - toolbarActionBounds[4]!.x - toolbarActionBounds[4]!.width,
-    ).toBe(4);
+    expect(sixthToolbarAction.x - fifthToolbarAction.x - fifthToolbarAction.width).toBe(4);
     await mobileDuplicateDialog.getByRole('button', { name: 'Cancel' }).click();
     await expect(duplicateButton).toBeFocused();
     const inactiveBorders = await Promise.all(
@@ -3445,11 +3424,15 @@ test('recipe marker actions follow recipe actions on desktop and mobile @e2e @a1
     if (!starFormBounds) throw new Error('Expected the Star action hit area.');
     await page.mouse.click(starFormBounds.x + 2, starFormBounds.y + starFormBounds.height / 2);
     await expect(starButton).toHaveAttribute('aria-pressed', 'true');
-    const activeStarStyles = await starButton.evaluate((element) => ({
-      backgroundColor: getComputedStyle(element).backgroundColor,
-      boxShadow: getComputedStyle(element).boxShadow,
-      iconFill: getComputedStyle(element.querySelector('svg')!).fill,
-    }));
+    const activeStarStyles = await starButton.evaluate((element) => {
+      const icon = element.querySelector('svg');
+      if (!icon) throw new Error('Expected the Star action icon.');
+      return {
+        backgroundColor: getComputedStyle(element).backgroundColor,
+        boxShadow: getComputedStyle(element).boxShadow,
+        iconFill: getComputedStyle(icon).fill,
+      };
+    });
     expect(activeStarStyles.backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
     expect(activeStarStyles.boxShadow).toContain('inset');
     expect(activeStarStyles.iconFill).toBe('rgb(224, 180, 61)');
@@ -3504,10 +3487,11 @@ test('recipe marker actions follow recipe actions on desktop and mobile @e2e @a1
       throw new Error('Expected narrow mobile recipe action geometry.');
     }
     expect(narrowDocumentWidth).toBeLessThanOrEqual(320);
-    expect(narrowSettingsBounds.x - narrowActionBounds[3]!.x - narrowActionBounds[3]!.width).toBe(
-      4,
-    );
-    expect(narrowSettingsBounds.y).toBe(narrowActionBounds[4]!.y);
+    const fourthNarrowAction = requireValue(narrowActionBounds[3], 'fourth narrow action');
+    const fifthNarrowAction = requireValue(narrowActionBounds[4], 'fifth narrow action');
+    const sixthNarrowAction = requireValue(narrowActionBounds[5], 'sixth narrow action');
+    expect(narrowSettingsBounds.x - fourthNarrowAction.x - fourthNarrowAction.width).toBe(4);
+    expect(narrowSettingsBounds.y).toBe(fifthNarrowAction.y);
     expect(narrowDuplicateBounds.x).toBe(narrowEditBounds.x);
     expect(
       Math.abs(
@@ -3525,20 +3509,22 @@ test('recipe marker actions follow recipe actions on desktop and mobile @e2e @a1
     expect(narrowDialogBounds.x + narrowDialogBounds.width).toBeLessThanOrEqual(314);
     await narrowDuplicateDialog.getByRole('button', { name: 'Cancel' }).click();
     await expect(duplicateButton).toBeFocused();
-    expect(narrowActionBounds[5]!.x - narrowActionBounds[4]!.x - narrowActionBounds[4]!.width).toBe(
-      4,
-    );
+    expect(sixthNarrowAction.x - fifthNarrowAction.x - fifthNarrowAction.width).toBe(4);
     expect(narrowHeartBounds.x + narrowHeartBounds.width).toBeLessThanOrEqual(
       narrowToolbarBounds.x + narrowToolbarBounds.width + 1,
     );
     const narrowActionGaps = narrowActionBounds.slice(1).map((bounds, index) => {
-      const previousBounds = narrowActionBounds[index]!;
-      return bounds!.x - (previousBounds.x + previousBounds.width);
+      const previousBounds = requireValue(narrowActionBounds[index], 'previous narrow action');
+      const currentBounds = requireValue(bounds, 'narrow action');
+      return currentBounds.x - (previousBounds.x + previousBounds.width);
     });
-    expect(narrowActionBounds[1]!.width).toBeGreaterThan(36);
-    expect(narrowActionBounds[1]!.width).toBe(72);
+    const secondNarrowAction = requireValue(narrowActionBounds[1], 'second narrow action');
+    expect(secondNarrowAction.width).toBeGreaterThan(36);
+    expect(secondNarrowAction.width).toBe(72);
     for (const actionGap of narrowActionGaps.slice(1)) {
-      expect(Math.abs(actionGap - narrowActionGaps[0])).toBeLessThanOrEqual(1);
+      expect(
+        Math.abs(actionGap - requireValue(narrowActionGaps[0], 'first narrow action gap')),
+      ).toBeLessThanOrEqual(1);
     }
 
     await page.setViewportSize({ width: 1280, height: 900 });
@@ -3734,21 +3720,20 @@ test('recipe multiselect stays anchored and hides measurement text @e2e', async 
     const equipmentOptions = page.getByRole('group', { name: 'Equipment options' });
     await page.getByRole('button', { name: 'Equipment: Select' }).click();
     await expect(equipmentOptions).toBeVisible();
-    const foodTypeTrigger = page.getByRole('combobox', { name: 'Food Type', exact: true });
+    const tagsGroup = page.getByRole('group', { name: 'Tags' });
+    const foodTypeTrigger = tagsGroup.getByRole('button', { name: 'Add Food Type' });
     await foodTypeTrigger.focus();
-    const foodTypeOptions = page.getByRole('listbox');
-    await expect(foodTypeOptions).toHaveCount(1);
-    await expect(equipmentOptions).toBeHidden();
-    const mealTypeTrigger = page.getByRole('button', { name: 'Meal Type: Select' });
-    await mealTypeTrigger.focus();
     await page.keyboard.press('Enter');
-    const mealTypeOptions = page.getByRole('group', { name: 'Meal Type options' });
-    await expect(mealTypeOptions).toBeVisible();
-    await expect(foodTypeOptions).toHaveCount(0);
+    const foodTypeOptions = page.getByRole('listbox', { name: 'Food Type options' });
+    const foodTypeSearch = page.getByRole('combobox', { name: 'Search Food Type' });
+    await expect(foodTypeOptions).toBeVisible();
+    await expect(foodTypeSearch).toBeFocused();
+    await expect(equipmentOptions).toBeHidden();
     await page.keyboard.press('Escape');
-    await expect(mealTypeOptions).toBeHidden();
+    await expect(foodTypeOptions).toBeHidden();
+    await expect(foodTypeTrigger).toBeFocused();
 
-    for (const label of ['Equipment', 'Meal Type', 'Cuisine']) {
+    for (const label of ['Equipment']) {
       const measure = page
         .getByRole('group', { name: label })
         .locator('span[aria-hidden="true"]')
@@ -3757,10 +3742,9 @@ test('recipe multiselect stays anchored and hides measurement text @e2e', async 
       await expect(measure).not.toBeVisible();
     }
 
-    const mealTypeGroup = page.getByRole('group', { name: 'Meal Type' });
-    const mealTypeLegend = mealTypeGroup.locator('legend');
-    const mealTypeBefore = await mealTypeLegend.boundingBox();
-    expect(mealTypeBefore).not.toBeNull();
+    const tagsLegend = tagsGroup.locator('legend');
+    const tagsBefore = await tagsLegend.boundingBox();
+    expect(tagsBefore).not.toBeNull();
     await page.getByRole('button', { name: 'Equipment: Select' }).click();
     const equipmentMenu = page.getByRole('group', { name: 'Equipment options' });
     await expect(equipmentMenu).toBeVisible();
@@ -3768,7 +3752,9 @@ test('recipe multiselect stays anchored and hides measurement text @e2e', async 
     const firstEquipmentOption = equipmentMenu.getByRole('button').first();
     await expect(firstEquipmentOption).toHaveCSS('display', 'flex');
     await expect(firstEquipmentOption).toHaveCSS('text-align', 'left');
-    const firstOptionLabel = (await firstEquipmentOption.innerText()).trim();
+    const firstOptionText = await firstEquipmentOption.textContent();
+    if (firstOptionText === null) throw new Error('Expected the equipment option label.');
+    const firstOptionLabel = firstOptionText.trim();
     await firstEquipmentOption.click();
     await expect(firstEquipmentOption).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('input[name="equipment_ids"]')).toHaveCount(1);
@@ -3822,9 +3808,9 @@ test('recipe multiselect stays anchored and hides measurement text @e2e', async 
       page.getByRole('button', { name: `Equipment: ${firstOptionLabel}` }),
     ).toBeVisible();
     await expect(page.locator('button[aria-controls="equipment-options"]')).toBeFocused();
-    const mealTypeAfter = await mealTypeLegend.boundingBox();
-    expect(mealTypeAfter).not.toBeNull();
-    expect(Math.abs((mealTypeAfter?.y ?? 0) - (mealTypeBefore?.y ?? 0))).toBeLessThanOrEqual(1);
+    const tagsAfter = await tagsLegend.boundingBox();
+    expect(tagsAfter).not.toBeNull();
+    expect(Math.abs((tagsAfter?.y ?? 0) - (tagsBefore?.y ?? 0))).toBeLessThanOrEqual(1);
   } finally {
     await deleteTestUser(request, user);
   }
@@ -3926,7 +3912,11 @@ test('recipes and history are isolated to their owning account @e2e', async ({ r
           `${left.category}:${left.value}`.localeCompare(`${right.category}:${right.value}`),
         );
     expect(seedEntries(ownerPicklists)).toEqual(seedEntries(otherPicklists));
-    expect(ownerPicklists).toHaveLength(91);
+    expect(
+      ownerPicklists.every(
+        ({ category }) => !['food_type', 'meal_type', 'cuisine'].includes(category),
+      ),
+    ).toBe(true);
     expect(ownerPicklists.every(({ id }) => !otherPicklists.some((value) => value.id === id))).toBe(
       true,
     );
@@ -4045,27 +4035,14 @@ test('recipe saves preserve conditional data and reject stale versions atomicall
       `${config.apiUrl}/rest/v1/recipe_picklist_values?select=id&category=eq.enthusiasm&value=eq.${encodeURIComponent('Specific occasion')}`,
       { headers },
     );
-    const dinnerResponse = await request.get(
-      `${config.apiUrl}/rest/v1/recipe_picklist_values?select=id&category=eq.meal_type&value=eq.Dinner`,
-      { headers },
-    );
+    const dinnerId = await getTagId(request, config, user, 'meal_type', 'Dinner');
     const favoriteResponse = await request.get(
       `${config.apiUrl}/rest/v1/recipe_picklist_values?select=id&category=eq.verdict&value=eq.Favorite`,
       { headers },
     );
-    const otherDinnerResponse = await request.get(
-      `${config.apiUrl}/rest/v1/recipe_picklist_values?select=id&category=eq.meal_type&value=eq.Dinner`,
-      {
-        headers: {
-          apikey: config.anonKey,
-          Authorization: `Bearer ${other.accessToken}`,
-        },
-      },
-    );
     const [{ id: enthusiasmId }] = await specificOccasionResponse.json();
-    const [{ id: dinnerId }] = await dinnerResponse.json();
     const [{ id: favoriteId }] = await favoriteResponse.json();
-    const [{ id: otherDinnerId }] = await otherDinnerResponse.json();
+    const otherDinnerId = await getTagId(request, config, other, 'meal_type', 'Dinner');
     const payload: Record<string, unknown> = {
       p_recipe_id: null,
       p_expected_version: null,
@@ -4089,12 +4066,18 @@ test('recipe saves preserve conditional data and reject stale versions atomicall
       p_total_time_minutes: null,
       p_notes_markdown: '',
       p_ingredient_rows: [],
-      p_meal_type_ids: [dinnerId],
+      p_instruction_steps: [],
+      p_publication_id: null,
+      p_publication_page: null,
+      p_recipe_url: null,
+      p_recipe_relationships: { site_listing: null, pairings: [], references: [] },
+      p_tag_ids: [dinnerId],
+      p_meal_type_ids: [],
       p_cuisine_ids: [],
       p_equipment_ids: [],
     };
     const save = (overrides: Record<string, unknown>) =>
-      request.post(`${config.apiUrl}/rest/v1/rpc/save_recipe`, {
+      request.post(`${config.apiUrl}/rest/v1/rpc/save_recipe_with_relationships`, {
         headers,
         data: { ...payload, ...overrides },
       });
@@ -4137,7 +4120,7 @@ test('recipe saves preserve conditional data and reject stale versions atomicall
       p_recipe_id: recipeId,
       p_expected_version: 1,
       p_name: 'Stale recipe edit',
-      p_meal_type_ids: [],
+      p_tag_ids: [],
     });
     expect((await staleUpdate.json()).code).toBe('PT409');
 
@@ -4145,7 +4128,7 @@ test('recipe saves preserve conditional data and reject stale versions atomicall
       p_recipe_id: recipeId,
       p_expected_version: 2,
       p_name: 'Invalid association edit',
-      p_meal_type_ids: [otherDinnerId],
+      p_tag_ids: [otherDinnerId],
     });
     expect((await invalidAssociationUpdate.json()).code).toBe('23503');
 
@@ -4157,10 +4140,10 @@ test('recipe saves preserve conditional data and reject stale versions atomicall
       { name: 'Updated Sunday dinner recipe', state: 'tried', verdict_id: favoriteId, version: 2 },
     ]);
     const assignments = await request.get(
-      `${config.apiUrl}/rest/v1/recipe_picklist_assignments?select=picklist_value_id&recipe_id=eq.${recipeId}`,
+      `${config.apiUrl}/rest/v1/recipe_tags?select=tag_id&recipe_id=eq.${recipeId}`,
       { headers },
     );
-    expect(await assignments.json()).toEqual([{ picklist_value_id: dinnerId }]);
+    expect(await assignments.json()).toEqual([{ tag_id: dinnerId }]);
     const history = await request.get(
       `${config.apiUrl}/rest/v1/recipe_history?select=event_type,actor_user_id,before_data,after_data&record_id=eq.${recipeId}&order=created_at.asc`,
       { headers },
@@ -4175,6 +4158,7 @@ test('recipe saves preserve conditional data and reject stale versions atomicall
         name: 'Sunday dinner recipe',
         version: 1,
         occasion_details: 'For Sunday dinner',
+        tags: expect.arrayContaining([expect.objectContaining({ id: dinnerId, name: 'Dinner' })]),
       },
     });
     expect(historyRows[1]).toMatchObject({
@@ -4186,6 +4170,7 @@ test('recipe saves preserve conditional data and reject stale versions atomicall
         state: 'tried',
         verdict_id: favoriteId,
         version: 2,
+        tags: expect.arrayContaining([expect.objectContaining({ id: dinnerId, name: 'Dinner' })]),
       },
     });
   } finally {
@@ -4262,10 +4247,8 @@ test('State controls conditional fields and clears old draft values @e2e', async
     await expect(statePicklist).toBeVisible();
     await statePicklist.click();
     await expect(page.getByRole('listbox')).toHaveCount(1);
-    await page.getByRole('combobox', { name: 'Food Type', exact: true }).click();
-    await expect(page.getByRole('listbox')).toHaveCount(1);
-    await page.getByRole('option', { name: 'Soup', exact: true }).click();
-    await expect(page.locator('input[name="food_type_id"]')).not.toHaveValue('');
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('listbox')).toHaveCount(0);
     await selectSinglePicklist(page, 'State', 'Want to Try');
     await expect(page.getByLabel('Enthusiasm')).toBeVisible();
     await expect(page.getByLabel('Verdict')).toBeHidden();
@@ -4438,24 +4421,28 @@ test('Recipe Tin list and editor are accessible on desktop and mobile @a11y', as
       .getByRole('button', { name: 'Add time' });
     await expect(totalTime).toHaveText('0');
     await expect(addTimeButton).toBeVisible();
-    const mealTriggerBounds = await page
-      .getByRole('button', { name: 'Meal Type: Select' })
-      .boundingBox();
+    const tagGroup = page.getByRole('group', { name: 'Tags' });
+    const mealTrigger = tagGroup.getByRole('button', { name: 'Add Meal Type' });
+    const mealTriggerBounds = await mealTrigger.boundingBox();
     const nameFieldBounds = await page.getByLabel('Name').boundingBox();
     const publicationFieldBounds = await page
       .getByRole('combobox', { name: 'Publication' })
       .boundingBox();
-    expect(mealTriggerBounds?.height).toBe(nameFieldBounds?.height);
+    expect(mealTriggerBounds?.height).toBeGreaterThan(0);
+    expect(mealTriggerBounds?.x).toBeGreaterThanOrEqual(0);
+    expect((mealTriggerBounds?.x ?? 0) + (mealTriggerBounds?.width ?? 0)).toBeLessThanOrEqual(390);
     expect(publicationFieldBounds?.height).toBe(nameFieldBounds?.height);
     const totalTimeBounds = await totalTime.boundingBox();
     const totalTimeRowBounds = await totalTimeRow.boundingBox();
     expect(totalTimeBounds?.height).toBeGreaterThan(0);
     expect(totalTimeRowBounds?.height).toBeGreaterThanOrEqual(48);
-    await page.getByRole('button', { name: 'Meal Type: Select' }).click();
-    const mealOptionBounds = await page
-      .getByRole('button', { name: 'Dinner', exact: true })
+    await mealTrigger.click();
+    const mealOptionBounds = await tagGroup
+      .getByRole('listbox', { name: 'Meal Type options' })
       .boundingBox();
-    expect(mealOptionBounds?.height).toBe(mealTriggerBounds?.height);
+    expect(mealOptionBounds?.width).toBeGreaterThan(0);
+    expect(mealOptionBounds?.x).toBeGreaterThanOrEqual(0);
+    expect((mealOptionBounds?.x ?? 0) + (mealOptionBounds?.width ?? 0)).toBeLessThanOrEqual(390);
     const multiPicklistA11y = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
       .analyze();
@@ -4679,10 +4666,14 @@ test('owners can mark instruction durations with typed delimiters @e2e', async (
     await expect(page.locator('.recipes-main')).toHaveClass(/no-print-emphasis-colors/);
     await expect(temperatureText).toHaveText('205°C');
     await expect(stoveHeatText).toHaveText('medium high');
-    const colors = await durationText.evaluate((element) => ({
-      text: getComputedStyle(element).color,
-      parent: getComputedStyle(element.parentElement!).color,
-    }));
+    const colors = await durationText.evaluate((element) => {
+      const parent = element.parentElement;
+      if (!parent) throw new Error('Expected the duration emphasis parent.');
+      return {
+        text: getComputedStyle(element).color,
+        parent: getComputedStyle(parent).color,
+      };
+    });
     expect(colors.text).toBe(colors.parent);
 
     await page.emulateMedia({ media: 'screen' });
@@ -6198,11 +6189,15 @@ test('instruction mention popups follow reader scale and unit overrides @e2e @a1
     const fractionSizing = await page
       .locator('.recipe-fraction-glyph')
       .first()
-      .evaluate((element) => ({
-        fraction: Number.parseFloat(getComputedStyle(element).fontSize),
-        surrounding: Number.parseFloat(getComputedStyle(element.parentElement!).fontSize),
-        verticalAlign: getComputedStyle(element).verticalAlign,
-      }));
+      .evaluate((element) => {
+        const parent = element.parentElement;
+        if (!parent) throw new Error('Expected the fraction glyph parent.');
+        return {
+          fraction: Number.parseFloat(getComputedStyle(element).fontSize),
+          surrounding: Number.parseFloat(getComputedStyle(parent).fontSize),
+          verticalAlign: getComputedStyle(element).verticalAlign,
+        };
+      });
     expect(fractionSizing.fraction).toBeGreaterThan(fractionSizing.surrounding);
     expect(fractionSizing.verticalAlign).toBe('middle');
     const popupFraction = amountPopup.locator('.recipe-fraction-glyph');
@@ -6350,18 +6345,18 @@ test('recipe detail print matches the active presentation @e2e', async ({
       prepTimeTypeId,
       cookTimeTypeId,
       equipmentId,
-      foodTypeId,
       specificOccasionId,
+      foodTypeId,
       mealTypeId,
       cuisineId,
     ] = await Promise.all([
       getPicklistId(request, config, user, 'time_type', 'Prep'),
       getPicklistId(request, config, user, 'time_type', 'Cook'),
       getPicklistId(request, config, user, 'equipment', 'Medium skillet'),
-      getPicklistId(request, config, user, 'food_type', 'Soup'),
       getPicklistId(request, config, user, 'enthusiasm', 'Specific occasion'),
-      getPicklistId(request, config, user, 'meal_type', 'Dinner'),
-      getPicklistId(request, config, user, 'cuisine', 'Italian'),
+      getTagId(request, config, user, 'food_type', 'Soup'),
+      getTagId(request, config, user, 'meal_type', 'Dinner'),
+      getTagId(request, config, user, 'cuisine', 'Italian'),
     ]);
     const saved = await request.post(`${config.apiUrl}/rest/v1/rpc/save_recipe_with_time_entries`, {
       headers: {
@@ -6372,7 +6367,7 @@ test('recipe detail print matches the active presentation @e2e', async ({
         p_recipe_id: null,
         p_expected_version: null,
         p_name: 'A recipe to print',
-        p_food_type_id: foodTypeId,
+        p_food_type_id: null,
         p_state: 'want_to_try',
         p_verdict_id: null,
         p_enthusiasm_id: specificOccasionId,
@@ -6380,8 +6375,8 @@ test('recipe detail print matches the active presentation @e2e', async ({
         p_reason: null,
         p_serves: 4,
         p_notes_markdown: 'Serve warm.',
-        p_meal_type_ids: [mealTypeId],
-        p_cuisine_ids: [cuisineId],
+        p_meal_type_ids: [],
+        p_cuisine_ids: [],
         p_equipment_ids: [equipmentId],
         p_ingredient_rows: [
           {
@@ -6440,7 +6435,7 @@ test('recipe detail print matches the active presentation @e2e', async ({
         p_publication_page: null,
         p_recipe_url: null,
         p_recipe_relationships: { site_listing: null, pairings: [], references: [] },
-        p_tag_ids: [],
+        p_tag_ids: [foodTypeId, mealTypeId, cuisineId],
         p_ingredient_sets: [{ id: ingredientSetId, label: 'Main', position: 0 }],
         p_score: null,
         p_makes_quantity: null,
@@ -6635,7 +6630,9 @@ test('recipe detail print matches the active presentation @e2e', async ({
       const outputPage = await page.context().newPage();
       try {
         await outputPage.setContent(html);
-        return await outputPage.locator('.recipe-output-metadata').innerText();
+        const metadata = await outputPage.locator('.recipe-output-metadata').textContent();
+        if (metadata === null) throw new Error('Expected the output metadata.');
+        return metadata;
       } finally {
         await outputPage.close();
       }
@@ -8655,7 +8652,7 @@ test('Ingredient-first mobile notes stay readable at a narrow viewport @e2e @a11
   }
 });
 
-test('owners can create Equipment, Food Type, Meal Type, and Cuisine values in the recipe editor and author unordered instruction lists @e2e @a11y', async ({
+test('owners can create typed tags in the recipe editor and author unordered instruction lists @e2e @a11y', async ({
   page,
   request,
 }) => {
@@ -8666,19 +8663,15 @@ test('owners can create Equipment, Food Type, Meal Type, and Cuisine values in t
     await page.goto('/recipes/new');
     await page.getByLabel('Name').fill('DLC 25 editor workflow recipe');
 
-    const foodTypeTrigger = page.getByRole('combobox', { name: 'Food Type', exact: true });
-    const foodTypeBounds = await foodTypeTrigger.boundingBox();
-    const mealTypeBounds = await page
-      .getByRole('button', { name: 'Meal Type: Select' })
-      .boundingBox();
-    const cuisineBounds = await page.getByRole('button', { name: 'Cuisine: Select' }).boundingBox();
-    expect(foodTypeBounds?.height).toBe(mealTypeBounds?.height);
-    expect(foodTypeBounds?.height).toBe(cuisineBounds?.height);
-    await foodTypeTrigger.fill('Unconfirmed food type');
-    await expect(page.getByRole('option', { name: /Add.*Unconfirmed food type/u })).toBeVisible();
+    const tagGroup = page.getByRole('group', { name: 'Tags' });
+    const foodTypeTrigger = tagGroup.getByRole('button', { name: 'Add Food Type' });
+    const foodOptions = page.getByRole('listbox', { name: 'Food Type options' });
+    await foodTypeTrigger.click();
+    const foodSearch = page.getByRole('combobox', { name: 'Search Food Type' });
+    await foodSearch.fill('Unconfirmed food type');
+    await expect(foodOptions.getByRole('option', { name: /Add.*to Food Type/u })).toBeVisible();
     const viewport = page.viewportSize();
-    const foodTypeMenu = page.getByRole('listbox');
-    const foodTypeMenuBounds = await foodTypeMenu.boundingBox();
+    const foodTypeMenuBounds = await foodOptions.boundingBox();
     expect(viewport).not.toBeNull();
     expect(foodTypeMenuBounds?.x).toBeGreaterThanOrEqual(0);
     expect((foodTypeMenuBounds?.x ?? 0) + (foodTypeMenuBounds?.width ?? 0)).toBeLessThanOrEqual(
@@ -8687,18 +8680,23 @@ test('owners can create Equipment, Food Type, Meal Type, and Cuisine values in t
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
     ).toBe(true);
-    await foodTypeTrigger.press('Escape');
-    await expect(page.getByRole('listbox')).toHaveCount(0);
-    await expect(foodTypeTrigger).not.toHaveValue('Unconfirmed food type');
+    await foodSearch.press('Escape');
+    await expect(foodOptions).toBeHidden();
+    await expect(foodTypeTrigger).toBeFocused();
 
-    await foodTypeTrigger.fill('  Savory   Galette  ');
-    await page.getByRole('option', { name: /Add.*Savory Galette/u }).click();
-    await expect(foodTypeTrigger).toHaveValue('Savory Galette');
+    await foodTypeTrigger.click();
+    await foodSearch.fill('  Savory   Galette  ');
+    await foodOptions.getByRole('option', { name: /Add.*Savory Galette.*to Food Type/u }).click();
+    await expect(tagGroup.getByRole('button', { name: 'Remove Savory Galette' })).toBeVisible();
     await expect(page).toHaveURL(/\/recipes\/new$/);
-    await foodTypeTrigger.fill('  savory   GALETTE  ');
-    await expect(page.getByRole('option', { name: 'Savory Galette', exact: true })).toBeVisible();
-    await expect(page.getByRole('option', { name: /Add.*savory.*GALETTE/u })).toHaveCount(0);
-    await foodTypeTrigger.press('Escape');
+    await tagGroup.getByRole('button', { name: 'Remove Savory Galette' }).click();
+    await foodTypeTrigger.click();
+    await foodSearch.fill('  savory   GALETTE  ');
+    await expect(
+      foodOptions.getByRole('option', { name: 'Savory Galette', exact: true }),
+    ).toBeVisible();
+    await expect(foodOptions.getByRole('option', { name: /Add.*to Food Type/u })).toHaveCount(0);
+    await foodOptions.getByRole('option', { name: 'Savory Galette', exact: true }).click();
 
     await page.getByRole('button', { name: 'Equipment: Select' }).click();
     const equipmentMenu = page.getByRole('group', { name: 'Equipment options' });
@@ -8732,23 +8730,17 @@ test('owners can create Equipment, Food Type, Meal Type, and Cuisine values in t
     expect(openMenuA11y.violations).toEqual([]);
     await page.keyboard.press('Escape');
 
-    await page.getByRole('button', { name: 'Meal Type: Select' }).click();
-    const mealTypeMenu = page.getByRole('group', { name: 'Meal Type options' });
-    await mealTypeMenu.getByRole('textbox', { name: 'Search Meal Type' }).fill('Late night');
-    await mealTypeMenu.getByRole('button', { name: /Add.*Late night/u }).click();
-    await expect(
-      mealTypeMenu.getByRole('button', { name: 'Late night', exact: true }),
-    ).toHaveAttribute('aria-pressed', 'true');
-    await page.keyboard.press('Escape');
-
-    await page.getByRole('button', { name: 'Cuisine: Select' }).click();
-    const cuisineMenu = page.getByRole('group', { name: 'Cuisine options' });
-    await cuisineMenu.getByRole('textbox', { name: 'Search Cuisine' }).fill('Peruvian Nikkei');
-    await cuisineMenu.getByRole('button', { name: /Add.*Peruvian Nikkei/u }).click();
-    await expect(
-      cuisineMenu.getByRole('button', { name: 'Peruvian Nikkei', exact: true }),
-    ).toHaveAttribute('aria-pressed', 'true');
-    await page.keyboard.press('Escape');
+    for (const [setName, tagName] of [
+      ['Meal Type', 'Late night'],
+      ['Cuisine', 'Peruvian Nikkei'],
+    ]) {
+      await tagGroup.getByRole('button', { name: `Add ${setName}` }).click();
+      const setSearch = page.getByRole('combobox', { name: `Search ${setName}` });
+      const setOptions = page.getByRole('listbox', { name: `${setName} options` });
+      await setSearch.fill(tagName);
+      await setOptions.getByRole('option', { name: /Add.*to/u }).click();
+      await expect(tagGroup.getByRole('button', { name: `Remove ${tagName}` })).toBeVisible();
+    }
 
     const instructionDraft = page.getByPlaceholder('Add instruction…');
     await instructionDraft.click();
@@ -8783,6 +8775,12 @@ test('owners can create Equipment, Food Type, Meal Type, and Cuisine values in t
     await expect(page).toHaveTitle('Recipe Box - DLC 25 editor workflow recipe');
     await expect(page.locator('.recipe-metadata').first()).toContainText('carbon steel wok');
     await expect(page.locator('.recipe-detail-classification')).toHaveCount(0);
+    const savedTags = page.getByRole('list', { name: 'Tags' });
+    await expect(savedTags.getByRole('listitem')).toContainText([
+      'Late night',
+      'Peruvian Nikkei',
+      'Savory Galette',
+    ]);
 
     const stepItem = page.locator('.recipe-instruction-list > li').first();
     await expect(stepItem.locator('p')).toHaveText('Prep the aromatics:');
@@ -8799,12 +8797,11 @@ test('owners can create Equipment, Food Type, Meal Type, and Cuisine values in t
     await expect(unorderedList.locator('li').nth(1).locator('strong')).toHaveText('onion');
 
     await page.getByRole('link', { name: 'Edit' }).click();
-    await expect(page.getByRole('combobox', { name: 'Food Type', exact: true })).toHaveValue(
-      'Savory Galette',
-    );
+    const editTags = page.getByRole('group', { name: 'Tags' });
+    await expect(editTags.getByRole('button', { name: 'Remove Savory Galette' })).toBeVisible();
     await expect(page.getByRole('button', { name: /Equipment:.*Carbon steel wok/ })).toBeVisible();
-    await expect(page.getByRole('button', { name: /Meal Type:.*Late night/ })).toBeVisible();
-    await expect(page.getByRole('button', { name: /Cuisine:.*Peruvian Nikkei/ })).toBeVisible();
+    await expect(editTags.getByRole('button', { name: 'Remove Late night' })).toBeVisible();
+    await expect(editTags.getByRole('button', { name: 'Remove Peruvian Nikkei' })).toBeVisible();
     await expect(page.getByRole('textbox', { name: 'Instruction step 1' })).toHaveValue(
       /Prep the aromatics:\n- Mince #garlic\n- Dice \*\*onion\*\*$/,
     );

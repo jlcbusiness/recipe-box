@@ -401,10 +401,14 @@ remain unchanged.
 Treat Tags as a multi-select membership filter, not a facet of combined tag
 sets. Offer each assigned tag as an individual option; selecting one matches
 every recipe assigned that tag, including recipes with additional tags.
-Selecting multiple tags matches any selected tag, and untagged recipes remain
-available through **Blank**. This makes each reusable tag independently
-filterable and countable. See the
-[Effort 7 implementation brief](slices/updates/effort-7-sort-filter-by-tags.md).
+The default **Any** mode matches recipes with any selected tag. The
+user-directed Effort 11 follow-up adds **All**, which requires every selected
+tag.
+**Blank** matches untagged recipes in Any; in All it is exclusive and matches
+untagged recipes only when selected by itself. This makes each reusable tag
+independently filterable and countable while supporting both common match
+modes. See the [Effort 7 implementation brief](slices/updates/effort-7-sort-filter-by-tags.md)
+and [Effort 11 brief](slices/updates/effort-11-typed-classification-tags.md).
 
 ## Admin Updates Effort 7: Details header controls
 
@@ -470,6 +474,24 @@ private **Used in** list on the target recipe. Public projections may show
 the saved name as text but never expose its private recipe ID or Used in
 relationships. See the
 [Effort 10 brief](slices/updates/effort-10-link-recipes-as-ingredients.md).
+
+## User-directed Effort 11: typed classification tags
+
+Food Type, Meal Type, and Cuisine become tag types, while ordinary tags remain
+untyped. A tag has one set membership, and same-name values resolve to one
+account tag using Food Type, then Meal Type, then Cuisine precedence.
+Whitespace-equivalent ordinary tags consolidate to the earliest-created ID with
+all recipe and publication assignments moved to it. Account-owned set colors
+default to peach, seafoam, and powder blue respectively; Account Content Reset
+restores those defaults. Existing history is not rewritten, and new history
+snapshots include the tag type. The five development phases must ship as one
+coordinated cutover. See the
+[Effort 11 brief](slices/updates/effort-11-typed-classification-tags.md).
+
+For private recipe and publication displays, typed-tag groups appear in
+Cuisine, Food Type, Meal Type order, with unset groups omitted and ordinary
+tags following. Preserve the existing relative order within each group; this
+does not change assignment storage or portable exports.
 
 ## Recording New Decisions
 

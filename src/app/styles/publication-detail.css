@@ -278,8 +278,8 @@
   right: calc(100% + 4px);
 }
 
-.publication-transfer-hidden-trigger {
-  display: none !important;
+button.publication-transfer-hidden-trigger {
+  display: none;
 }
 
 .publication-transfer-export-source {
@@ -502,10 +502,6 @@
   padding-right: 2mm;
 }
 
-.recipe-explorer-list-signals:not(:has(.recipe-marker-indicators)) .recipe-score-indicator {
-  padding-right: 2mm;
-}
-
 .recipe-score-indicator {
   display: inline-flex;
   align-items: center;
@@ -514,6 +510,10 @@
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   line-height: 1;
+}
+
+.recipe-explorer-list-signals:not(:has(.recipe-marker-indicators)) .recipe-score-indicator {
+  padding-right: 2mm;
 }
 
 .publication-empty-link {
@@ -726,11 +726,11 @@
   font-weight: 400;
 }
 
-.recipes-main .publication-form .publication-field input,
+.publication-edit-dialog .publication-edit-name input,
 .publication-create-dialog .publication-form .publication-field input,
 .publication-edit-dialog .publication-form .publication-field input,
-.publication-edit-dialog .publication-edit-name input,
-.recipe-form .publication-picker-fieldset .publication-field input {
+.recipe-form .publication-picker-fieldset .publication-field input,
+.recipes-main .publication-form .publication-field input {
   width: 100%;
   min-width: 0;
   min-height: 36px;

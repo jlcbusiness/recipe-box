@@ -76,6 +76,17 @@ select lives_ok(
       '[]'::jsonb,
       array[]::uuid[],
       array[]::uuid[],
+      '[]'::jsonb,
+      (
+        select revision
+        from public.tag_catalog_revisions
+        where account_id = '51000000-0000-4000-8000-000000000001'
+      ),
+      (
+        select assignment_revision
+        from public.tag_catalog_revisions
+        where account_id = '51000000-0000-4000-8000-000000000001'
+      ),
       '[]'::jsonb
     )
   $$,

@@ -54,6 +54,138 @@
   margin-top: 12px;
 }
 
+.tagSets {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+
+.tagSet {
+  min-width: 0;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: var(--paper);
+  padding: 3px 8px;
+}
+
+.tagSetHeader {
+  display: flex;
+  min-height: 48px;
+  align-items: center;
+  gap: 10px;
+}
+
+.tagSetToggle {
+  display: inline-flex;
+  min-width: 0;
+  min-height: 44px;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 17px;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 4px;
+}
+
+.tagSetToggle:focus-visible,
+.existingToggle:focus-visible,
+.cancelButton:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.setChevronExpanded {
+  transform: rotate(90deg);
+}
+
+.setCount {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.tagSetBody {
+  display: grid;
+  gap: 10px;
+  padding: 2px 4px 8px;
+}
+
+.tagSetBody[hidden] {
+  display: none;
+}
+
+.setValueScrollRegion {
+  max-height: 340px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.setValueScrollRegion:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.setValueList {
+  margin: 0;
+  padding: 0 4px;
+  list-style: none;
+}
+
+.setAddForm {
+  display: grid;
+  min-height: 52px;
+  grid-template-columns: minmax(0, 1fr) 44px;
+  align-items: center;
+  border-bottom: 1px dashed var(--line);
+}
+
+.existingToggle {
+  width: fit-content;
+  min-height: 44px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--leaf);
+  font: inherit;
+  cursor: pointer;
+  padding: 6px 8px;
+}
+
+.existingToggle:hover:not(:disabled) {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.existingToggle:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.existingPanel {
+  display: grid;
+  gap: 12px;
+  border-top: 1px solid var(--line);
+  padding: 12px 4px 4px;
+}
+
+.cancelButton {
+  min-height: 44px;
+  justify-self: end;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+  padding: 7px 12px;
+}
+
 .toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -184,13 +316,27 @@
   justify-self: start;
   overflow-wrap: anywhere;
   border: 1px dashed transparent;
-  border-radius: 2px;
+  border-radius: 999px;
   background: transparent;
   color: var(--ink);
   font: inherit;
   text-align: left;
   cursor: pointer;
   padding: var(--tag-base-padding-block) var(--tag-base-padding-inline);
+}
+
+.tagSet[data-border-pattern="dot"] .valueButton {
+  border-style: dotted;
+}
+
+.tagSet[data-border-pattern="dashed"] .valueButton {
+  border-style: dashed;
+  border-width: 1px;
+}
+
+.tagSet[data-border-pattern="solid"] .valueButton {
+  border-style: solid;
+  border-width: 2px;
 }
 
 .valueButton:hover:not(:disabled) {
@@ -261,6 +407,10 @@
 .colorButton:disabled {
   cursor: not-allowed;
   opacity: 0.45;
+}
+
+.tagSet .colorButton {
+  flex: 0 0 44px;
 }
 
 .addRow {
@@ -607,5 +757,16 @@
 
   .rowActions {
     opacity: 1;
+  }
+
+  .setValueList .row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+    padding: 4px 0;
+  }
+
+  .setValueList .rowActions {
+    grid-column: 1;
+    justify-content: flex-end;
   }
 }

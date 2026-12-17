@@ -3,7 +3,12 @@ import { Plus } from 'lucide-react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getPublicationCover } from '../../../lib/media/data';
-import { getPublications, getTags, type PublicationOption } from '../../../lib/recipes/data';
+import {
+  getPublications,
+  getTagSetColors,
+  getTags,
+  type PublicationOption,
+} from '../../../lib/recipes/data';
 import { createClient } from '../../../lib/supabase/server';
 import { TagChips } from '../../tags/tag-controls';
 import { PublicationCover } from '../publication-cover';
@@ -44,8 +49,6 @@ export default async function PublicationPage({
     column_visibility?: string | string[];
     column_total_time_minutes?: string | string[];
     column_opinion?: string | string[];
-    column_meal_type?: string | string[];
-    column_food_type?: string | string[];
     column_publication_page?: string | string[];
     column_recipe_url?: string | string[];
     column_citation?: string | string[];
@@ -85,6 +88,7 @@ export default async function PublicationPage({
     { count: recipeCount, error: recipeCountError },
     { data: publicationTagAssignments, error: publicationTagError },
     tags,
+    tagSetColors,
   ] = await Promise.all([
     supabase
       .from('recipes')
@@ -93,6 +97,7 @@ export default async function PublicationPage({
       .is('trashed_at', null),
     supabase.from('publication_tags').select('tag_id').eq('publication_id', publication.id),
     getTags(supabase),
+    getTagSetColors(supabase),
   ]);
 
   if (recipeCountError || publicationTagError) {
@@ -147,6 +152,7 @@ export default async function PublicationPage({
               publication={publication}
               selectedTagIds={publicationTags.map((tag) => tag.id)}
               tags={tags}
+              tagSetColors={tagSetColors}
             />
           )}
           <Link
@@ -186,6 +192,7 @@ export default async function PublicationPage({
                 publication={publication}
                 selectedTagIds={publicationTags.map((tag) => tag.id)}
                 tags={tags}
+                tagSetColors={tagSetColors}
               />
             )}
             <Link

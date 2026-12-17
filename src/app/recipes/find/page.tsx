@@ -6,9 +6,14 @@ import {
   getExplorerColumns,
   getQueryAutoSelectColumns,
   hasPersistedExplorerUrlState,
+  normalizeRetiredRecipeExplorerParams,
   serializeExplorerState,
+  serializeExplorerUrlParams,
 } from '../../../lib/explorer-state';
-import { getExplorerState, getRecipeColumnSettings } from '../../../lib/explorer-state-data';
+import {
+  getExplorerStateWithRecovery,
+  getRecipeColumnSettings,
+} from '../../../lib/explorer-state-data';
 import { decodeAdvancedRules, QueryLogicError } from '../../../lib/query-logic';
 import {
   getIngredients,
@@ -31,6 +36,7 @@ import {
   mainIngredientTextFilters,
   parseRecipeSearchColumnFilters,
   parseRecipeSearchFilters,
+  parseRecipeSearchTagResult,
   type RecipeSearchColumnKey,
   type RecipeSearchFacetOption,
   type RecipeSearchFilter,
@@ -92,6 +98,7 @@ type FindRecipesSearchParams = Record<string, string | string[] | undefined> & {
   page?: string;
   tab?: string;
   view?: string;
+  classification_filters_reset?: string;
 };
 type FindRecipesPageProps = {
   searchParams: Promise<FindRecipesSearchParams>;
@@ -108,18 +115,30 @@ export const metadata = {
 export default async function FindRecipesPage({ searchParams }: FindRecipesPageProps) {
   const params = await searchParams;
   const supabase = await createClient();
-  const [rememberedState, recipeColumnSettings] = await Promise.all([
-    getExplorerState(supabase, 'recipes-find'),
+  const [rememberedStateResult, recipeColumnSettings] = await Promise.all([
+    getExplorerStateWithRecovery(supabase, 'recipes-find'),
     getRecipeColumnSettings(supabase),
   ]);
+  const { state: rememberedState, retiredFiltersReset } = rememberedStateResult;
+  const urlRecovery = normalizeRetiredRecipeExplorerParams('recipes-find', params);
+  if (urlRecovery.reset) {
+    redirect(
+      serializeExplorerUrlParams('/recipes/find', {
+        ...urlRecovery.params,
+        classification_filters_reset: '1',
+      }),
+    );
+  }
   const recipeColumns = getExplorerColumns(
     'recipes-find',
     recipeColumnSettings.order,
     recipeColumnSettings.hiddenColumns,
   );
-  if (!hasPersistedExplorerUrlState('recipes-find', params)) {
+  const hasRecoveryNotice = firstValue(params.classification_filters_reset) === '1';
+  if (!hasPersistedExplorerUrlState('recipes-find', params) && !hasRecoveryNotice) {
     if (rememberedState) {
-      redirect(serializeExplorerState('/recipes/find', rememberedState, true));
+      const location = serializeExplorerState('/recipes/find', rememberedState, true);
+      redirect(retiredFiltersReset ? `${location}&classification_filters_reset=1` : location);
     }
   }
   const displayPreferences =
@@ -149,7 +168,8 @@ export default async function FindRecipesPage({ searchParams }: FindRecipesPageP
     Array.isArray(filter.value) &&
     filter.value.length === 1 &&
     filter.value[0] === 'will_not_try';
-  const parsedColumnFilters = parseRecipeSearchColumnFilters(params);
+  const tagResultMode = parseRecipeSearchTagResult(params.column_tags_result);
+  const parsedColumnFilters = parseRecipeSearchColumnFilters(params, tagResultMode);
   const requestedPage = Math.max(1, Math.min(20_001, Number.parseInt(params.page ?? '1', 10) || 1));
   const [picklists, ingredients, publications, tags, activeRecipes] = await Promise.all([
     getRecipePicklists(supabase),
@@ -287,8 +307,6 @@ export default async function FindRecipesPage({ searchParams }: FindRecipesPageP
   let stateFacets: Awaited<ReturnType<typeof getRecipeSearchFacetValues>> = [];
   let totalTimeFacets: Awaited<ReturnType<typeof getRecipeSearchFacetValues>> = [];
   let opinionFacets: Awaited<ReturnType<typeof getRecipeSearchFacetValues>> = [];
-  let mealTypeFacets: Awaited<ReturnType<typeof getRecipeSearchFacetValues>> = [];
-  let foodTypeFacets: Awaited<ReturnType<typeof getRecipeSearchFacetValues>> = [];
   let pageFacets: Awaited<ReturnType<typeof getRecipeSearchFacetValues>> = [];
   let urlFacets: Awaited<ReturnType<typeof getRecipeSearchFacetValues>> = [];
   let citationFacets: Awaited<ReturnType<typeof getRecipeSearchFacetValues>> = [];
@@ -334,8 +352,6 @@ export default async function FindRecipesPage({ searchParams }: FindRecipesPageP
       stateFacets,
       totalTimeFacets,
       opinionFacets,
-      mealTypeFacets,
-      foodTypeFacets,
       pageFacets,
       urlFacets,
       citationFacets,
@@ -385,18 +401,6 @@ export default async function FindRecipesPage({ searchParams }: FindRecipesPageP
       getRecipeSearchFacetValues(
         supabase,
         query,
-        [...textFilters, ...filters, ...columnFilters.filter(({ field }) => field !== 'meal_type')],
-        'meal_type',
-      ),
-      getRecipeSearchFacetValues(
-        supabase,
-        query,
-        [...textFilters, ...filters, ...columnFilters.filter(({ field }) => field !== 'food_type')],
-        'food_type',
-      ),
-      getRecipeSearchFacetValues(
-        supabase,
-        query,
         [
           ...textFilters,
           ...filters,
@@ -441,7 +445,7 @@ export default async function FindRecipesPage({ searchParams }: FindRecipesPageP
             results.map(({ recipe_id }) => recipe_id),
           )
         : Promise.resolve(new Map()),
-      view === 'list'
+      view === 'list' || (view === 'details' && recipeColumns.some(({ key }) => key === 'tags'))
         ? getRecipeTagChipsByRecipe(
             supabase,
             results.map(({ recipe_id }) => recipe_id),
@@ -461,19 +465,17 @@ export default async function FindRecipesPage({ searchParams }: FindRecipesPageP
   }
 
   const filterOptions = {
-    food_type: picklists
-      .filter(({ category }) => category === 'food_type')
-      .map(({ id, display_value }) => ({ value: id, label: display_value })),
     visibility: [
       { value: 'private', label: 'Private' },
       { value: 'linkable', label: 'Linkable' },
     ],
-    meal_type: picklists
-      .filter(({ category }) => category === 'meal_type')
-      .map(({ id, display_value }) => ({ value: id, label: display_value })),
-    cuisine: picklists
-      .filter(({ category }) => category === 'cuisine')
-      .map(({ id, display_value }) => ({ value: id, label: display_value })),
+    tag_type: [
+      { value: 'food_type', label: 'Food Type' },
+      { value: 'meal_type', label: 'Meal Type' },
+      { value: 'cuisine', label: 'Cuisine' },
+      { value: 'ordinary', label: 'Ordinary' },
+      { value: 'none', label: 'None' },
+    ],
     equipment: picklists
       .filter(({ category }) => category === 'equipment')
       .map(({ id, display_value }) => ({ value: id, label: display_value })),
@@ -507,13 +509,13 @@ export default async function FindRecipesPage({ searchParams }: FindRecipesPageP
     made_count: [],
     last_made_at: [],
     opinion: opinionFacets,
-    meal_type: mealTypeFacets,
-    food_type: foodTypeFacets,
   };
   const isFilterColumn = (key: string): key is RecipeSearchColumnKey => key in columnFilterOptions;
+  const tagTypeByName = Object.fromEntries(tags.map(({ name, tag_type }) => [name, tag_type]));
   const mobileColumnFilterFields = recipeColumns.map(({ key, label }) => ({
     field: key as RecipeColumnFilterKey,
     label,
+    tagTypeByName,
     comparisonKind: getRecipeSearchComparisonColumn(key)?.kind,
     comparisonFilter: filters.find(
       (filter) => filter.field === getRecipeSearchComparisonColumn(key)?.filterField,
@@ -542,6 +544,8 @@ export default async function FindRecipesPage({ searchParams }: FindRecipesPageP
         fieldLabel={label}
         mainIngredientsOnly={mainIngredientsOnly}
         options={columnFilterOptions[field] ?? []}
+        tagTypeByName={tagTypeByName}
+        tagResultMode={tagResultMode}
         querySubmitted={querySubmitted}
         selectedValues={columnSelections[field]}
         sort={sortKey}
@@ -565,6 +569,7 @@ export default async function FindRecipesPage({ searchParams }: FindRecipesPageP
     column_filters: Object.fromEntries(
       Object.entries(columnSelections).filter(([, selections]) => selections !== undefined),
     ),
+    ...(tagResultMode === 'all' ? { tag_result: tagResultMode } : {}),
     filters,
     sort: sortKey,
     direction: sortDirection,
@@ -574,12 +579,24 @@ export default async function FindRecipesPage({ searchParams }: FindRecipesPageP
   return (
     <RecipeSearchModeProvider initialMode={searchMode}>
       <main className="recipes-main find-recipes" aria-labelledby="page-title">
-        {explorerState && <ExplorerStatePersistence context="recipes-find" state={explorerState} />}
+        {explorerState && (
+          <ExplorerStatePersistence
+            context="recipes-find"
+            persistOnMount={retiredFiltersReset}
+            state={explorerState}
+          />
+        )}
         <div className="recipe-page-heading">
           <div>
             <h1 id="page-title">Search</h1>
           </div>
         </div>
+        {(hasRecoveryNotice || retiredFiltersReset) && (
+          <p className="recipe-status-message" role="status">
+            Food Type, Meal Type, and Cuisine are now tags. Their saved filters were reset; use Tags
+            or Tag Type to filter recipes.
+          </p>
+        )}
 
         <search aria-label="Search recipes" className="find-recipes-form">
           <form action="/recipes/find" method="get">
@@ -622,6 +639,9 @@ export default async function FindRecipesPage({ searchParams }: FindRecipesPageP
             <input name="sort" type="hidden" value={sortKey} />
             <input name="direction" type="hidden" value={sortDirection} />
             <input name="view" type="hidden" value={view} />
+            {tagResultMode === 'all' && (
+              <input name="column_tags_result" type="hidden" value="all" />
+            )}
             {searchMode !== 'query' &&
               searchQuickFilters.map((filter) => (
                 <input
@@ -662,6 +682,7 @@ export default async function FindRecipesPage({ searchParams }: FindRecipesPageP
               path="/recipes/find"
               query={query}
               querySubmitted={querySubmitted}
+              tagResultMode={tagResultMode}
               sort={sortKey}
               view={view}
               viewOptions={[
@@ -681,6 +702,7 @@ export default async function FindRecipesPage({ searchParams }: FindRecipesPageP
                 filters={filters}
                 mainIngredientsOnly={mainIngredientsOnly}
                 query={query}
+                tagResultMode={tagResultMode}
                 sort={sortKey}
                 view={view}
               />
@@ -717,6 +739,7 @@ export default async function FindRecipesPage({ searchParams }: FindRecipesPageP
                 direction={sortDirection}
                 fields={mobileColumnFilterFields}
                 mainIngredientsOnly={mainIngredientsOnly}
+                tagResultMode={tagResultMode}
                 querySubmitted={querySubmitted}
                 sort={sortKey}
                 view={view}
@@ -808,6 +831,7 @@ export default async function FindRecipesPage({ searchParams }: FindRecipesPageP
                   {results.map((recipe) => {
                     const details = recipeColumnValues.get(recipe.recipe_id);
                     const opinionColor = getOpinionColor(details?.opinion_color_key);
+                    const recipeTags = recipeTagChips.get(recipe.recipe_id) ?? [];
                     return (
                       <tr key={recipe.recipe_id}>
                         {recipeColumns.map(({ key, label }) => {
@@ -955,6 +979,12 @@ export default async function FindRecipesPage({ searchParams }: FindRecipesPageP
                                 >
                                   {value}
                                 </span>
+                              ) : key === 'tags' ? (
+                                recipeTags.length > 0 ? (
+                                  <TagChips tags={recipeTags} />
+                                ) : (
+                                  '—'
+                                )
                               ) : key === 'recipe_url' && value ? (
                                 <a href={value}>{value}</a>
                               ) : (
@@ -1018,6 +1048,7 @@ export default async function FindRecipesPage({ searchParams }: FindRecipesPageP
               path="/recipes/find"
               query={query}
               querySubmitted={querySubmitted}
+              tagResultMode={tagResultMode}
               sort={sortKey}
               view={view}
             />

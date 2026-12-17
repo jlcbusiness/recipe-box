@@ -11,7 +11,8 @@ import type {
 import { STANDARD_NUTRIENT_KEYS } from './nutrition-rules';
 import type { OpinionColorKey } from './opinion-colors';
 import type { RecipeScore } from './recipe-rules';
-import type { TagColorKey } from './tag-colors';
+import { isTagColorKey, type TagColorKey } from './tag-colors';
+import { isTagSetType, type TagSetType, type TagType } from './tag-types';
 
 export type RecipeState = 'want_to_try' | 'when_needed' | 'tried' | 'will_not_try';
 
@@ -29,9 +30,6 @@ export type PublicationOption = {
 };
 
 export type PicklistCategory =
-  | 'food_type'
-  | 'meal_type'
-  | 'cuisine'
   | 'equipment'
   | 'verdict'
   | 'enthusiasm'
@@ -63,7 +61,11 @@ export type TagOption = {
   id: string;
   name: string;
   color_key: TagColorKey;
+  tag_type: TagType;
+  sort_order: number;
 };
+
+export type TagSetColorMap = Record<TagSetType, TagColorKey>;
 
 const tagNameCollator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 
@@ -170,7 +172,6 @@ export type RecipeRecord = {
   publication_page: string | null;
   recipe_url: string | null;
   publication: PublicationOption | null;
-  food_type_id: string | null;
   state: RecipeState;
   verdict_id: string | null;
   enthusiasm_id: string | null;
@@ -192,8 +193,6 @@ export type RecipeRecord = {
   version: number;
   created_at: string;
   updated_at: string;
-  meal_type_ids: string[];
-  cuisine_ids: string[];
   equipment_ids: string[];
   tags: TagOption[];
   ingredient_sets: RecipeIngredientSet[];
@@ -395,13 +394,38 @@ export async function getIngredients(supabase: RecipeSupabaseClient): Promise<In
 }
 
 export async function getTags(supabase: RecipeSupabaseClient): Promise<TagOption[]> {
-  const { data, error } = await supabase.from('tags').select('id, name, color_key');
+  const { data, error } = await supabase
+    .from('tags')
+    .select('id, name, color_key, tag_type, sort_order');
 
   if (error) {
     throw new Error('Unable to load tags.');
   }
 
   return sortTagOptions((data ?? []) as TagOption[]);
+}
+
+export async function getTagSetColors(supabase: RecipeSupabaseClient): Promise<TagSetColorMap> {
+  const { data, error } = await supabase.from('tag_set_preferences').select('tag_type, color_key');
+
+  if (error) {
+    throw new Error('Unable to load tag set colors.');
+  }
+
+  const colors: Partial<TagSetColorMap> = {};
+  for (const preference of data ?? []) {
+    if (isTagSetType(preference.tag_type) && isTagColorKey(preference.color_key)) {
+      colors[preference.tag_type] = preference.color_key;
+    }
+  }
+  const foodType = colors.food_type;
+  const mealType = colors.meal_type;
+  const cuisine = colors.cuisine;
+  if (!foodType || !mealType || !cuisine) {
+    throw new Error('Unable to load tag set colors.');
+  }
+
+  return { food_type: foodType, meal_type: mealType, cuisine };
 }
 
 export async function getRecipeLinkOptions(
@@ -427,7 +451,7 @@ export async function getRecipe(
   const { data, error } = await supabase
     .from('recipes')
     .select(
-      'id, public_id, is_private, name, author_override, publication_id, publication_page, recipe_url, food_type_id, state, verdict_id, enthusiasm_id, score, is_starred, is_hearted, made_count, last_made_at, occasion_details, reason, serves, makes_quantity, makes_thing, total_time_minutes, prep_ahead_markdown, notes_markdown, nutrition_overrides, version, created_at, updated_at',
+      'id, public_id, is_private, name, author_override, publication_id, publication_page, recipe_url, state, verdict_id, enthusiasm_id, score, is_starred, is_hearted, made_count, last_made_at, occasion_details, reason, serves, makes_quantity, makes_thing, total_time_minutes, prep_ahead_markdown, notes_markdown, nutrition_overrides, version, created_at, updated_at',
     )
     .eq('id', recipeId)
     .is('trashed_at', null)
@@ -469,7 +493,10 @@ export async function getRecipe(
 
   const assignedTagIds = (tagAssignments ?? []).map((assignment) => assignment.tag_id);
   const { data: assignedTags, error: assignedTagsError } = assignedTagIds.length
-    ? await supabase.from('tags').select('id, name, color_key').in('id', assignedTagIds)
+    ? await supabase
+        .from('tags')
+        .select('id, name, color_key, tag_type, sort_order')
+        .in('id', assignedTagIds)
     : { data: [], error: null };
   if (assignedTagsError) {
     throw new Error('Unable to load this recipe.');
@@ -688,8 +715,6 @@ export async function getRecipe(
     ...data,
     nutrition_overrides: (data.nutrition_overrides ?? {}) as NutrientValues,
     publication,
-    meal_type_ids: idsFor('meal_type'),
-    cuisine_ids: idsFor('cuisine'),
     equipment_ids: idsFor('equipment'),
     time_entries: timeEntries,
     tags: sortTagOptions((assignedTags ?? []) as TagOption[]),
@@ -761,7 +786,7 @@ export async function getRecipeTagChipsByRecipe(
 
   const { data: tagRows, error: tagsError } = await supabase
     .from('tags')
-    .select('id, name, color_key')
+    .select('id, name, color_key, tag_type, sort_order')
     .in('id', tagIds);
 
   if (tagsError) {
@@ -801,7 +826,7 @@ export async function getRecipeExplorerColumnValues(
     supabase
       .from('recipes')
       .select(
-        'id, publication_id, publication_page, recipe_url, state, is_private, food_type_id, verdict_id, enthusiasm_id, score, is_starred, is_hearted, made_count, last_made_at, occasion_details, reason, serves, makes_quantity, makes_thing, total_time_minutes, created_at, updated_at',
+        'id, publication_id, publication_page, recipe_url, state, is_private, verdict_id, enthusiasm_id, score, is_starred, is_hearted, made_count, last_made_at, occasion_details, reason, serves, makes_quantity, makes_thing, total_time_minutes, created_at, updated_at',
       )
       .in('id', recipeIds),
     supabase
@@ -889,11 +914,7 @@ export async function getRecipeExplorerColumnValues(
     ...new Set([
       ...(assignmentsResult.data ?? []).map(({ picklist_value_id }) => picklist_value_id),
       ...recipes
-        .flatMap(({ food_type_id, verdict_id, enthusiasm_id }) => [
-          food_type_id,
-          verdict_id,
-          enthusiasm_id,
-        ])
+        .flatMap(({ verdict_id, enthusiasm_id }) => [verdict_id, enthusiasm_id])
         .filter((id): id is string => id !== null),
     ]),
   ];
@@ -991,11 +1012,6 @@ export async function getRecipeExplorerColumnValues(
             ? `${recipe.makes_quantity} ${recipe.makes_thing}`
             : null,
         equipment: sortedDisplayValues(assignments?.get('equipment')),
-        food_type: recipe.food_type_id
-          ? (picklistById.get(recipe.food_type_id)?.display_value ?? null)
-          : null,
-        meal_type: sortedDisplayValues(assignments?.get('meal_type')),
-        cuisine: sortedDisplayValues(assignments?.get('cuisine')),
         tags: sortedDisplayValues(recipeTagsByRecipe.get(recipe.id)?.map(({ name }) => name)),
         main_ingredients: ingredientsByRecipe.get(recipe.id)?.join(', ') ?? null,
         total_time_minutes: optionalValue(recipe.total_time_minutes),

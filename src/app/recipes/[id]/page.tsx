@@ -1,6 +1,7 @@
 import { Pencil } from 'lucide-react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import type { CSSProperties } from 'react';
 import type { MediaAssetDisplay } from '../../../lib/media/data';
 import { getRecipePhotos } from '../../../lib/media/data';
 import { formatRecipeByline, resolveRecipeAuthor } from '../../../lib/recipes/author-rules';
@@ -162,7 +163,15 @@ function renderInstructionMarkdown(
               className={`recipe-instruction-duration${emphasisColors.duration ? '' : ' is-unemphasized'}`}
               key={key}
             >
-              <span style={{ color: emphasisColors.duration ?? 'inherit' }}>{token.value}</span>
+              <span
+                style={
+                  {
+                    '--instruction-emphasis-color': emphasisColors.duration ?? 'inherit',
+                  } as CSSProperties
+                }
+              >
+                {token.value}
+              </span>
             </span>
           );
         case 'temperature':
@@ -172,7 +181,15 @@ function renderInstructionMarkdown(
               className={`recipe-instruction-temperature${emphasisColors.temperature ? '' : ' is-unemphasized'}`}
               key={key}
             >
-              <span style={{ color: emphasisColors.temperature ?? 'inherit' }}>{token.value}</span>
+              <span
+                style={
+                  {
+                    '--instruction-emphasis-color': emphasisColors.temperature ?? 'inherit',
+                  } as CSSProperties
+                }
+              >
+                {token.value}
+              </span>
             </span>
           );
         case 'link': {

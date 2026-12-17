@@ -24,6 +24,8 @@ import {
 } from '../recipes/nutrition-rules';
 import { isOpinionColorCategory, isOpinionColorKey } from '../recipes/opinion-colors';
 import { isRecipeScore } from '../recipes/recipe-rules';
+import { isTagColorKey } from '../recipes/tag-colors';
+import { isTagType, type TagSetType, type TagType, tagSetOptions } from '../recipes/tag-types';
 import { normalizeImportName } from './normalize-import-name.mjs';
 
 export { normalizeImportName } from './normalize-import-name.mjs';
@@ -52,6 +54,12 @@ const legacyTimeFields = [
   ['rest_time_minutes', 'Rest'],
 ] as const;
 const postgresIntegerMax = 2_147_483_647;
+const classificationTagPriority: Record<TagType, number> = {
+  ordinary: 0,
+  cuisine: 1,
+  meal_type: 2,
+  food_type: 3,
+};
 const preferenceFields = new Set([
   'volume_system',
   'weight_system',
@@ -407,6 +415,133 @@ function validateRecipeTimeEntries(records: PortableData['records']) {
   }
 }
 
+function normalizeLegacyClassificationTags(records: ExportRecord, schemaVersion: number) {
+  const tags = records.tags as ExportRecord[];
+  const tagIdsByName = new Map<string, ExportRecord>();
+  const picklistValues = records.recipe_picklist_values as ExportRecord[];
+  const picklistValuesById = new Map(
+    picklistValues
+      .filter((value) => typeof value.id === 'string')
+      .map((value) => [String(value.id), value]),
+  );
+  let nextSortOrder = tags.reduce((max, tag) => Math.max(max, Number(tag.sort_order) || 0), -1) + 1;
+
+  for (const tag of tags) {
+    if (typeof tag.id !== 'string' || typeof tag.name !== 'string' || !tag.name.trim()) {
+      throw new Error('The bundle contains an invalid tag.');
+    }
+    if (schemaVersion < 20) tag.tag_type = 'ordinary';
+    if (typeof tag.tag_type !== 'string' || !isTagType(tag.tag_type)) {
+      throw new Error('The bundle contains an invalid tag type.');
+    }
+    const key = normalizeImportName(tag.name);
+    if (tagIdsByName.has(key)) {
+      throw new Error('The bundle contains ambiguous normalized tag names.');
+    }
+    tagIdsByName.set(key, tag);
+  }
+
+  const resolveTag = (
+    picklistValue: ExportRecord,
+    tagType: TagSetType,
+    recipe: ExportRecord,
+  ): string => {
+    const labelValue = picklistValue.display_value ?? picklistValue.value;
+    if (typeof labelValue !== 'string' || !labelValue.trim()) {
+      throw new Error('The bundle contains a blank classification value.');
+    }
+    const label = labelValue.trim();
+    const key = normalizeImportName(label);
+    let tag = tagIdsByName.get(key);
+    if (!tag) {
+      tag = {
+        id: randomUUID(),
+        name: label,
+        created_at: picklistValue.created_at ?? recipe.created_at ?? new Date().toISOString(),
+        sort_order: nextSortOrder++,
+        color_key: null,
+        tag_type: 'ordinary',
+      };
+      tags.push(tag);
+      tagIdsByName.set(key, tag);
+    }
+    const currentType = String(tag.tag_type) as TagType;
+    if (classificationTagPriority[tagType] > classificationTagPriority[currentType]) {
+      tag.tag_type = tagType;
+    }
+    return String(tag.id);
+  };
+
+  if (schemaVersion < 20) {
+    const recipeTags = records.recipe_tags as ExportRecord[];
+    const legacyAssignments: ExportRecord[] = [];
+    for (const recipe of records.recipes as ExportRecord[]) {
+      if (typeof recipe.food_type_id !== 'string') continue;
+      const value = picklistValuesById.get(recipe.food_type_id);
+      if (value?.category !== 'food_type') {
+        throw new Error('The bundle contains an unresolved Food Type value.');
+      }
+      legacyAssignments.push({
+        recipe_id: recipe.id,
+        tag_id: resolveTag(value, 'food_type', recipe),
+      });
+    }
+    for (const assignment of records.recipe_picklist_assignments as ExportRecord[]) {
+      const category = assignment.category;
+      if (category !== 'food_type' && category !== 'meal_type' && category !== 'cuisine') {
+        continue;
+      }
+      const value = picklistValuesById.get(String(assignment.picklist_value_id));
+      const recipe = (records.recipes as ExportRecord[]).find(
+        (item) => item.id === assignment.recipe_id,
+      );
+      if (!value || value.category !== category || !recipe) {
+        throw new Error('The bundle contains an unresolved classification assignment.');
+      }
+      legacyAssignments.push({
+        recipe_id: assignment.recipe_id,
+        tag_id: resolveTag(value, category, recipe),
+      });
+    }
+    for (const recipe of records.recipes as ExportRecord[]) {
+      delete recipe.food_type_id;
+    }
+    records.recipe_picklist_assignments = (
+      records.recipe_picklist_assignments as ExportRecord[]
+    ).filter(
+      (assignment) =>
+        assignment.category !== 'food_type' &&
+        assignment.category !== 'meal_type' &&
+        assignment.category !== 'cuisine',
+    );
+    records.recipe_picklist_values = picklistValues.filter(
+      (value) =>
+        value.category !== 'food_type' &&
+        value.category !== 'meal_type' &&
+        value.category !== 'cuisine',
+    );
+    recipeTags.push(...legacyAssignments);
+  } else if (
+    (records.recipes as ExportRecord[]).some((recipe) => Object.hasOwn(recipe, 'food_type_id')) ||
+    picklistValues.some((value) =>
+      ['food_type', 'meal_type', 'cuisine'].includes(String(value.category)),
+    ) ||
+    (records.recipe_picklist_assignments as ExportRecord[]).some((assignment) =>
+      ['food_type', 'meal_type', 'cuisine'].includes(String(assignment.category)),
+    )
+  ) {
+    throw new Error('A version 20 bundle cannot contain legacy classification data.');
+  }
+
+  const seenAssignments = new Set<string>();
+  records.recipe_tags = (records.recipe_tags as ExportRecord[]).filter((assignment) => {
+    const key = `${String(assignment.recipe_id)}:${String(assignment.tag_id)}`;
+    if (seenAssignments.has(key)) return false;
+    seenAssignments.add(key);
+    return true;
+  });
+}
+
 function validateData(
   value: unknown,
   manifestScope: ExportScope,
@@ -471,6 +606,7 @@ function validateData(
   const inputTables = exportTableNames.filter(
     (table) =>
       !(schemaVersion === 1 && table === 'recipe_ingredient_sets') &&
+      !(schemaVersion < 20 && table === 'tag_set_preferences') &&
       !(schemaVersion < 11 && table === 'recipe_time_entries') &&
       !(
         schemaVersion < 9 &&
@@ -478,6 +614,7 @@ function validateData(
       ),
   );
   assertExactKeys(records, [...inputTables], 'The bundle records');
+  if (schemaVersion < 20) records.tag_set_preferences = [];
   for (const table of inputTables) {
     if (!Array.isArray(records[table])) {
       throw new Error(`The ${table} records must be an array.`);
@@ -486,6 +623,7 @@ function validateData(
       table === 'recipes'
         ? [
             ...portableRecordFields[table],
+            ...(schemaVersion < 20 ? ['food_type_id'] : []),
             ...(schemaVersion < 11 ? legacyTimeFields.map(([field]) => field) : []),
           ].filter(
             (field) =>
@@ -497,38 +635,44 @@ function validateData(
               !(schemaVersion < 16 && ['made_count', 'last_made_at'].includes(field)) &&
               !(schemaVersion < 17 && ['author_override', 'effective_author'].includes(field)),
           )
-        : table === 'recipe_ingredients'
-          ? portableRecordFields[table].filter(
-              (field) =>
-                !(
-                  schemaVersion < 3 &&
-                  ['portion_one_ratio', 'size_value', 'size_unit'].includes(field)
-                ) &&
-                !(
-                  schemaVersion < 9 &&
-                  ['nutrition_serving_size_override', 'nutrition_overrides'].includes(field)
-                ) &&
-                !(schemaVersion < 14 && field === 'alternate_note') &&
-                !(schemaVersion < 19 && ['linked_recipe_id', 'linked_recipe_name'].includes(field)),
-            )
-          : table === 'recipe_ingredient_measurements'
+        : table === 'tags' && schemaVersion < 20
+          ? portableRecordFields[table].filter((field) => field !== 'tag_type')
+          : table === 'recipe_ingredients'
             ? portableRecordFields[table].filter(
-                (field) => schemaVersion >= 13 || field !== 'amount_is_a',
+                (field) =>
+                  !(
+                    schemaVersion < 3 &&
+                    ['portion_one_ratio', 'size_value', 'size_unit'].includes(field)
+                  ) &&
+                  !(
+                    schemaVersion < 9 &&
+                    ['nutrition_serving_size_override', 'nutrition_overrides'].includes(field)
+                  ) &&
+                  !(schemaVersion < 14 && field === 'alternate_note') &&
+                  !(
+                    schemaVersion < 19 && ['linked_recipe_id', 'linked_recipe_name'].includes(field)
+                  ),
               )
-            : table === 'recipe_step_mentions' && schemaVersion < 3
-              ? portableRecordFields[table].filter((field) => field !== 'portion_ordinal')
-              : table === 'media_assets'
-                ? portableRecordFields[table].filter(
-                    (field) =>
-                      (schemaVersion >= 4 || field !== 'crop') &&
-                      (schemaVersion >= 7 ||
-                        !['source_full_path', 'source_thumbnail_path', 'source_byte_size'].includes(
-                          field,
-                        )),
-                  )
-                : table === 'recipe_picklist_values' && schemaVersion < 18
-                  ? portableRecordFields[table].filter((field) => field !== 'opinion_color_key')
-                  : portableRecordFields[table],
+            : table === 'recipe_ingredient_measurements'
+              ? portableRecordFields[table].filter(
+                  (field) => schemaVersion >= 13 || field !== 'amount_is_a',
+                )
+              : table === 'recipe_step_mentions' && schemaVersion < 3
+                ? portableRecordFields[table].filter((field) => field !== 'portion_ordinal')
+                : table === 'media_assets'
+                  ? portableRecordFields[table].filter(
+                      (field) =>
+                        (schemaVersion >= 4 || field !== 'crop') &&
+                        (schemaVersion >= 7 ||
+                          ![
+                            'source_full_path',
+                            'source_thumbnail_path',
+                            'source_byte_size',
+                          ].includes(field)),
+                    )
+                  : table === 'recipe_picklist_values' && schemaVersion < 18
+                    ? portableRecordFields[table].filter((field) => field !== 'opinion_color_key')
+                    : portableRecordFields[table],
     );
     for (const [index, item] of (records[table] as unknown[]).entries()) {
       const record = asRecord(item, `The ${table} record at index ${index}`);
@@ -896,6 +1040,28 @@ function validateData(
     }
   }
 
+  normalizeLegacyClassificationTags(records, schemaVersion);
+  const setPreferences = records.tag_set_preferences as ExportRecord[];
+  const setTypes = new Set<string>();
+  for (const preference of setPreferences) {
+    if (
+      typeof preference.tag_type !== 'string' ||
+      !tagSetOptions.some((option) => option.type === preference.tag_type) ||
+      typeof preference.color_key !== 'string' ||
+      !isTagColorKey(preference.color_key) ||
+      setTypes.has(preference.tag_type)
+    ) {
+      throw new Error('The bundle contains invalid tag set preferences.');
+    }
+    setTypes.add(preference.tag_type);
+  }
+  if (
+    (scope.type !== 'database' && setPreferences.length > 0) ||
+    (schemaVersion >= 20 && scope.type === 'database' && setTypes.size !== tagSetOptions.length)
+  ) {
+    throw new Error('The bundle must include all tag set colors only for a full database.');
+  }
+
   if (scope.type === 'database') {
     validateDatabaseReferences(records as unknown as PortableData['records']);
   } else {
@@ -1043,7 +1209,6 @@ function validateDatabaseReferences(records: PortableData['records']) {
   };
 
   for (const recipe of records.recipes) {
-    optionalReference('recipe_picklist_values', recipe.food_type_id, 'food type');
     optionalReference('recipe_picklist_values', recipe.verdict_id, 'verdict');
     optionalReference('recipe_picklist_values', recipe.enthusiasm_id, 'enthusiasm');
     optionalReference('publications', recipe.publication_id, 'publication');

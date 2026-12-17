@@ -30,6 +30,25 @@ function emptyRecords() {
   return Object.fromEntries(exportTableNames.map((table) => [table, []]));
 }
 
+function withTagRevisions(
+  rpc: (
+    name: string,
+    args: Record<string, unknown>,
+  ) => Promise<{ data: Record<string, unknown> | null; error?: unknown }>,
+) {
+  return vi.fn(async (name: string, args: Record<string, unknown>) => {
+    const result = await rpc(name, args);
+    if (name !== 'read_export_snapshot' || !result.data) return result;
+    return {
+      ...result,
+      data: {
+        ...result.data,
+        tag_revisions: result.data.tag_revisions ?? { catalog: 4, assignments: 9 },
+      },
+    };
+  });
+}
+
 describe('import preview route', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -84,7 +103,7 @@ describe('import preview route', () => {
       },
       error: null,
     });
-    createAdminClient.mockReturnValue({ rpc });
+    createAdminClient.mockReturnValue({ rpc: withTagRevisions(rpc) });
 
     const response = await POST(
       new Request('http://localhost/api/imports/preview', {
@@ -122,8 +141,123 @@ describe('import preview route', () => {
     expect(body.counts.recipes).toBe(1);
     expect(body.preferences).toEqual(['volume_system']);
     expect(body.privacy).toEqual({ privateRecipes: 1, publicRecipes: 0 });
+    expect(body.tagRevisions).toEqual({ catalog: 4, assignments: 9 });
+    expect(body.tagReviewReady).toBe(false);
     expect(readStoredImportBundle).toHaveBeenCalledWith(expect.anything(), accountId, importPath);
     expect(rpc).toHaveBeenCalledWith('read_export_snapshot', { p_account_id: accountId });
+  });
+
+  it('recalculates account-wide tag type changes from the selected import records', async () => {
+    const tagId = '12121212-1212-4121-8121-121212121212';
+    readStoredImportBundle.mockResolvedValueOnce({
+      data: {
+        scope: { type: 'database' },
+        account_preferences: {},
+        records: {
+          ...emptyRecords(),
+          recipes: [{ id: importedRecipeId, publication_id: null, name: 'Lemon cake' }],
+          tags: [
+            {
+              id: '13131313-1313-4131-8131-131313131313',
+              name: 'Breakfast',
+              tag_type: 'food_type',
+            },
+          ],
+          recipe_tags: [
+            { recipe_id: importedRecipeId, tag_id: '13131313-1313-4131-8131-131313131313' },
+          ],
+        },
+      },
+      images: new Map(),
+    });
+    const rpc = vi.fn().mockResolvedValue({
+      data: {
+        records: {
+          ...emptyRecords(),
+          tags: [{ id: tagId, name: 'Breakfast', tag_type: 'ordinary' }],
+          recipe_tags: [{ recipe_id: '14141414-1414-4141-8141-141414141414', tag_id: tagId }],
+          publication_tags: [{ publication_id: importedPublicationId, tag_id: tagId }],
+        },
+      },
+      error: null,
+    });
+    createAdminClient.mockReturnValue({ rpc: withTagRevisions(rpc) });
+
+    const response = await POST(
+      new Request('http://localhost/api/imports/preview', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ path: importPath, choices: {} }),
+      }),
+    );
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body.tagReviewReady).toBe(true);
+    expect(body.tagTypeChanges).toEqual([
+      {
+        tagId,
+        tagName: 'Breakfast',
+        previousType: 'ordinary',
+        nextType: 'food_type',
+        recipeAssignmentCount: 1,
+        publicationAssignmentCount: 1,
+      },
+    ]);
+  });
+
+  it('excludes tag changes from recipe records the user chooses to keep', async () => {
+    const tagId = '15151515-1515-4151-8151-151515151515';
+    const existingRecipe = '16161616-1616-4161-8161-161616161616';
+    readStoredImportBundle.mockResolvedValueOnce({
+      data: {
+        scope: { type: 'recipe', id: importedRecipeId },
+        account_preferences: {},
+        records: {
+          ...emptyRecords(),
+          recipes: [{ id: importedRecipeId, publication_id: null, name: 'Lemon cake' }],
+          tags: [
+            {
+              id: '17171717-1717-4171-8171-171717171717',
+              name: 'Breakfast',
+              tag_type: 'food_type',
+            },
+          ],
+          recipe_tags: [
+            { recipe_id: importedRecipeId, tag_id: '17171717-1717-4171-8171-171717171717' },
+          ],
+        },
+      },
+      images: new Map(),
+    });
+    const rpc = vi.fn().mockResolvedValue({
+      data: {
+        records: {
+          ...emptyRecords(),
+          recipes: [{ id: existingRecipe, publication_id: null, name: 'Lemon cake', version: 3 }],
+          tags: [{ id: tagId, name: 'Breakfast', tag_type: 'ordinary' }],
+          recipe_tags: [{ recipe_id: existingRecipe, tag_id: tagId }],
+        },
+      },
+      error: null,
+    });
+    createAdminClient.mockReturnValue({ rpc: withTagRevisions(rpc) });
+
+    const response = await POST(
+      new Request('http://localhost/api/imports/preview', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          path: importPath,
+          choices: { [`recipe:${importedRecipeId}`]: { action: 'keep', targetId: existingRecipe } },
+        }),
+      }),
+    );
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body.tagReviewReady).toBe(true);
+    expect(body.tagTypeChanges).toEqual([]);
   });
 
   it('does not treat trashed publications or recipes as active import matches', async () => {
@@ -152,7 +286,7 @@ describe('import preview route', () => {
       },
       error: null,
     });
-    createAdminClient.mockReturnValue({ rpc });
+    createAdminClient.mockReturnValue({ rpc: withTagRevisions(rpc) });
 
     const response = await POST(
       new Request('http://localhost/api/imports/preview', {
@@ -204,7 +338,7 @@ describe('import preview route', () => {
       },
       error: null,
     });
-    createAdminClient.mockReturnValue({ rpc });
+    createAdminClient.mockReturnValue({ rpc: withTagRevisions(rpc) });
 
     const response = await POST(
       new Request('http://localhost/api/imports/preview', {
@@ -269,7 +403,7 @@ describe('import preview route', () => {
       },
       error: null,
     });
-    createAdminClient.mockReturnValue({ rpc });
+    createAdminClient.mockReturnValue({ rpc: withTagRevisions(rpc) });
 
     const response = await POST(
       new Request('http://localhost/api/imports/preview', {
@@ -334,7 +468,7 @@ describe('import preview route', () => {
       data: { records: { recipes: [], publications: [] } },
       error: null,
     });
-    createAdminClient.mockReturnValue({ rpc });
+    createAdminClient.mockReturnValue({ rpc: withTagRevisions(rpc) });
 
     const response = await POST(
       new Request('http://localhost/api/imports/preview', {
@@ -375,13 +509,17 @@ describe('import preview route', () => {
       images: new Map(),
     });
     const rpc = vi.fn().mockResolvedValue({ data: { records: {} }, error: null });
-    createAdminClient.mockReturnValue({ rpc });
+    createAdminClient.mockReturnValue({ rpc: withTagRevisions(rpc) });
 
     const response = await POST(
       new Request('http://localhost/api/imports/preview', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ path: importPath, expectedScope: 'publication' }),
+        body: JSON.stringify({
+          path: importPath,
+          expectedScope: 'publication',
+          omitSourcePublication: true,
+        }),
       }),
     );
     const body = await response.json();
@@ -395,6 +533,10 @@ describe('import preview route', () => {
       candidateCount: 0,
     });
     expect(body.incomingRecipes).toEqual([{ id: importedRecipeId, name: 'Lemon cake' }]);
+    expect(body.tagReviewReady).toBe(false);
+    expect(body.tagReviewMessage).toBe(
+      'Choose a destination publication to calculate tag changes.',
+    );
   });
 
   it('requires verified authentication before reading a bundle or account snapshot', async () => {

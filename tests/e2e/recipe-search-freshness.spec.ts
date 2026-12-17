@@ -23,7 +23,15 @@ async function searchRecipe(
 ) {
   const response = await request.post(`${config.apiUrl}/rest/v1/rpc/search_recipes`, {
     headers: ownerHeaders(config, user),
-    data: { p_query: query, p_limit: 50, p_offset: 0 },
+    data: {
+      p_query: query,
+      p_limit: 50,
+      p_offset: 0,
+      p_filters: [],
+      p_sort_key: null,
+      p_sort_direction: 'asc',
+      p_publication_id: null,
+    },
   });
   expect(response.ok(), await response.text()).toBeTruthy();
   return (await response.json()) as { recipe_id: string; recipe_name: string }[];
@@ -302,6 +310,42 @@ test('recipe search documents refresh after searchable source changes @e2e', asy
     expect(renameTag.ok(), await renameTag.text()).toBeTruthy();
     await expect(searchRecipe(request, config, user, 'Zqtagold')).resolves.toHaveLength(0);
     await expect(searchRecipe(request, config, user, 'Zqtagnew')).resolves.toHaveLength(1);
+
+    const stopwordTagRevision = await getCatalogRevision(request, config, user, 'tag');
+    const renameStopwordTag = await request.post(
+      `${config.apiUrl}/rest/v1/rpc/manage_tag_catalog`,
+      {
+        headers: ownerHeaders(config, user),
+        data: {
+          p_action: 'rename',
+          p_expected_revision: stopwordTagRevision,
+          p_tag_id: tagId,
+          p_name: 'At',
+          p_replacement_id: null,
+        },
+      },
+    );
+    expect(renameStopwordTag.ok(), await renameStopwordTag.text()).toBeTruthy();
+    await expect(searchRecipe(request, config, user, 'Zqtagnew')).resolves.toHaveLength(0);
+    await expect(searchRecipe(request, config, user, 'at')).resolves.toHaveLength(1);
+    await expect(searchRecipe(request, config, user, 'AT')).resolves.toHaveLength(1);
+
+    const tagFacetsResponse = await request.post(
+      `${config.apiUrl}/rest/v1/rpc/recipe_search_column_facet_values`,
+      {
+        headers: ownerHeaders(config, user),
+        data: {
+          p_query: 'at',
+          p_filters: [],
+          p_column_keys: ['tags'],
+          p_publication_id: null,
+        },
+      },
+    );
+    expect(tagFacetsResponse.ok(), await tagFacetsResponse.text()).toBeTruthy();
+    expect(await tagFacetsResponse.json()).toEqual([
+      { column_key: 'tags', facet_value: 'At', recipe_count: 1 },
+    ]);
 
     const trashRecipe = await request.post(`${config.apiUrl}/rest/v1/rpc/trash_recipe`, {
       headers: ownerHeaders(config, user),

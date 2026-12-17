@@ -175,13 +175,6 @@
   border-bottom: 1px solid currentColor;
 }
 
-.recipe-public-title-actions .recipe-action-feedback-region {
-  grid-column: 1 / -1;
-  grid-row: 4;
-  width: max-content;
-  max-width: min(36ch, calc(100vw - 32px));
-}
-
 .recipe-public-main.no-instruction-photos .recipe-instruction-photo {
   display: none;
 }
@@ -637,15 +630,27 @@
 }
 
 @media screen {
-  .private-content .recipes-main .recipe-notes-nutrition,
-  .private-content .recipes-main > .recipe-detail-section,
   .recipe-public-main .recipe-public-overview,
   .recipe-public-main .recipe-reading-layout,
   .recipe-public-main .recipe-notes-nutrition,
-  .recipe-public-main > .recipe-detail-section {
+  .recipe-public-main > .recipe-detail-section,
+  .private-content .recipes-main .recipe-notes-nutrition,
+  .private-content .recipes-main > .recipe-detail-section {
     width: 100%;
     margin-inline: 0;
   }
+}
+
+.recipe-action-feedback-region {
+  display: grid;
+  gap: 4px;
+}
+
+.recipe-public-title-actions .recipe-action-feedback-region {
+  grid-column: 1 / -1;
+  grid-row: 4;
+  width: max-content;
+  max-width: min(36ch, calc(100vw - 32px));
 }
 
 .recipe-notes-nutrition > .recipe-detail-section {

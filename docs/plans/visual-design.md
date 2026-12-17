@@ -159,8 +159,8 @@ horizontal overflow on narrow screens.
   the paired Makes controls under one heading.
   Tried recipes show Verdict in the editor. Rating is changed only from its
   private detail toolbar control, immediately after Heart and before Share.
-  The following row holds Food Type, Meal Type, and Cuisine. Equipment follows
-  Makes on the State row.
+  Classification values are selected as typed tags in the Tags group rather
+  than in separate metadata fields. Equipment follows Makes on the State row.
 - **Time is deliberate:** Time entries use compact minute-expression inputs and
   the ingredient/preparation suggestion pattern for Time Type. Focus opens the
   full managed list; typing narrows suggestions, and an explicit Add suggestion
@@ -187,12 +187,20 @@ horizontal overflow on narrow screens.
 
 State, Verdict, and Enthusiasm controls use custom anchored dropdowns with the
 same trigger height as multi-picklists. Menus open below and align to their own
-trigger on desktop and mobile. Food Type uses an editable single-select
-combobox. Meal Type, Cuisine, and Equipment use the recipe-specific
-`MultiPicklist` module and a narrow
-trigger whose width is reserved for the longest option including its checkmark,
-so selecting or clearing an option cannot resize it. Standard triggers and
-menus fit the longest entry plus 1mm, then add only required indicator and
+trigger on desktop and mobile. The Tags group uses one shared tag-selection
+control for ordinary tags and the Food Type, Meal Type, and Cuisine sets.
+Set-specific Add buttons use their set's faded fill and dashed border and open
+an anchored, searchable, scrollable list. The overlay stays within the
+viewport and nearest dialog; it opens on the side with more room and scrolls
+its options when needed. Selected tags are hidden from that record's set
+options until removed, and cannot be assigned a second time through another
+picker. Selecting an existing tag stages the assignment until Save; adding a
+new catalog value is explicit and takes effect immediately. Escape or closing
+the picker discards only the search query, not staged assignments.
+Equipment uses the recipe-specific `MultiPicklist` module and a narrow trigger
+whose width is reserved for the longest option including its checkmark, so
+selecting or clearing an option cannot resize it. Standard triggers and menus
+fit the longest entry plus 1mm, then add only required indicator and
 border/padding space. Shared menu portals stay within the nearest dialog or
 `main` landmark, falling back to `body` only when neither exists. The popup
 lists options vertically in configured order.
@@ -206,13 +214,12 @@ semantics and options expose their pressed state.
 Settings palettes for Verdict and Enthusiasm swatches stay within the visible
 viewport: open above the row when there is not enough room below, and constrain
 and scroll internally when neither side can fit the full palette.
-Food Type filters its suggestions as a person types and offers one explicit
-Add suggestion when the query has no normalized exact match. Meal Type, Cuisine,
-and Equipment keep a labeled search input and toggle buttons, with an explicit
-Add button for unmatched text. Typing remains draft-only; Escape and menu close
-discard the query. Confirmed Add creates or reuses a normalized, account-owned
-value and selects it in the recipe draft, while recipe saving remains a
-separate explicit action.
+The tag picker filters its available options as a person types. A set value
+must be added through its set control; a same-name tag in another category
+cannot be silently reassigned, and the picker explains the conflict. Creating
+a catalog value and assigning a tag are separate actions: the new catalog
+value persists immediately, while recipe or publication assignments remain
+draft-only until Save.
 Single- and multi-picklist labels share the same 13px bold typography. Trigger
 text stays regular-weight whether selected or not, so neither control type
 looks heavier by default.
@@ -286,9 +293,21 @@ adjacent recipe fields.
 
 ### Recipe list, detail, and headings
 
-On desktop, the recipe list shows Name, Food Type, State, and an Opinion column
-for the active Enthusiasm, Verdict, or Reason; Rating and active custom marker
-stamps are available through the existing list-column preferences. The Star
+Recipe explorer columns are configurable. Food Type, Meal Type, and Cuisine
+are assigned tags, not separate metadata columns; they can be shown through
+the Tags column. Mobile follows the existing responsive explorer behavior.
+Private recipe and publication Details tables render the Tags column as chips,
+not comma-separated text. Simple List rows also show assigned tag chips. In
+every visible assigned-tag list, typed tags appear in Cuisine, Food Type, Meal
+Type order, omitting unset types, followed by ordinary tags; preserve the
+existing relative order within each type. All tag chips are pill-shaped;
+ordinary chips are borderless, while typed tags retain their set colors and
+dashed, dotted, or solid border patterns.
+Food Type is dashed, Meal Type is dotted, and Cuisine is solid. Typed-tag chip
+borders are 2px wide so the set distinctions remain visible against the pastel
+fills. Public views omit those private tags. Rating and active custom marker
+stamps are available through the
+existing list-column preferences. The Star
 and Heart columns are visible by default in each recipe-list explorer, but
 owners can independently hide or show them; saved visibility choices override
 the default for that account and explorer context. Active stamps align at the
@@ -361,17 +380,17 @@ Place breadcrumbs above and tags below the title. Stack the actions below the
 title/byline when they do not fit, and place **Last made** below all toolbar
 controls in that stacked layout. Keep the existing narrow-screen action layout.
 Recipe detail uses a distinct view order and omits Verdict, Enthusiasm, Reason,
-Occasion Details, Food Type, Meal Type, and Cuisine, except that a **Will not
-try** recipe shows State and Reason together. Keep all other fields in their
+and Occasion Details, except that a **Will not try** recipe shows State and
+Reason together. Food Type, Meal Type, and Cuisine are tags, shown with other
+private tags rather than as metadata fields. Keep all other fields in their
 existing order. Its Tried-only Rating toolbar control replaces
 the standalone on-screen value; eligible private print retains the numeric
 Rating. With **Include private-only details** enabled, private Print and
 standalone HTML retain State and its applicable response (Enthusiasm, Verdict,
-or Reason), plus Occasion Details when present, but omit Food Type, Meal Type,
-and Cuisine; preserve the existing preference gating. Offline detail snapshots
-match private detail, including the **Will not try** exception. Public detail
-and print remain unchanged and
-continue to omit all eight fields through their allow-listed payload.
+or Reason), plus Occasion Details when present; preserve the existing
+preference gating. Offline detail snapshots match private detail, including
+the **Will not try** exception. Public detail, print, and standalone HTML
+continue to omit private tags through their allow-listed payloads.
 This reduced-metadata detail composition is an interim posture; DLC 49 will
 shift the private detail experience by adding the Made control, count, and
 last-made information.
@@ -811,15 +830,29 @@ reader unchanged.
 Tags use a separate full-width, unframed Settings section after Ingredient
 catalog. It is collapsed by default, uses the same left-side disclosure chevron
 as Ingredient catalog and Recipe picklists, and lists trimmed, case-preserving
-names alphabetically. The list shows up to eight tags before scrolling. Reuse the
-Ingredient catalog's search, add, and spacing treatment: place the search icon
-at the field's trailing edge and keep its clear `x` outside the field. When a
-search has no match, offer an italicized `add {tag}` action that creates the
-trimmed query by click or Enter; Escape cancels that pending add. Do not add a
-separate `+ Add tag` action. Inline rename sits with the list. Merge and Delete
-use the established accessible row panes; color editing uses the same pane
-pattern with a 4-by-4 grid of 16 translucent pastel swatches. Recoloring in
-Settings updates the tag everywhere. There is no manual ordering or hierarchy.
+names alphabetically. Food Type, Meal Type, and Cuisine appear above ordinary
+tags as collapsed-by-default groups. Each expanded group has a set-colored
+border that defines its contents; its rounded pills share the set color and use
+dashed, dotted, and solid borders respectively. Keep the border pattern as a
+non-color cue. Set values have explicit order controls and a named,
+keyboard-scrollable value region. On narrow screens, place set-value actions on
+a second row rather than squeezing the pill and controls together. The ordinary
+tag list remains alphabetical and shows up to eight tags before scrolling.
+
+Reuse the Ingredient catalog's search, add, and spacing treatment for ordinary
+tags: place the search icon at the field's trailing edge and keep its clear `x`
+outside the field. When a search has no match, offer an italicized `add {tag}`
+action that creates the trimmed query by click or Enter; Escape cancels that
+pending add. Do not add a separate `+ Add tag` action. Inline rename sits with
+the list. Merge and Delete use the established accessible row panes. Ordinary
+tag color editing uses the same pane pattern with a 4-by-4 grid of 16
+translucent pastel swatches. A typed set has one editable shared color; changing
+it updates every tag in that set, and individual recoloring is unavailable.
+Adding an existing ordinary tag to a set requires confirmation that names its
+current recipe and publication assignment counts. Removing a tag from a set
+keeps its identity and assignments as an ordinary tag; deleting follows the
+existing replacement rules. Cross-set merges are blocked. Ordinary tags retain
+their individual colors, and there is no hierarchy beyond the three fixed sets.
 
 Recipe and publication create/edit forms expose a labeled searchable
 multi-select. Suggestions rank prefix matches before substring matches, with
@@ -1100,8 +1133,9 @@ widths without horizontal overflow.
 
 ### Current implementation
 
-The Recipe Tin list is a compact table with Name, Food Type, State, and Opinion
-columns; mobile hides Food Type and State. Recipe details show metadata, the
+The Recipe Tin list is a compact table with configurable columns. Food Type,
+Meal Type, and Cuisine are assigned tags, not separate metadata columns; they
+can be shown through the Tags column. Recipe details show metadata, the
 ordered ingredient list, and notes. The desktop ingredient editor uses a
 keyboard-operable table with a trailing blank row, compact cell editors, and a
 separate control rail. Its visible order is Ingredient, Specifics, Amount,
@@ -1248,12 +1282,11 @@ Preparation no longer controls whether an ingredient is divided. Selecting
 in the Preparation field. Both Divide and Size controls remain usable without
 page-level horizontal overflow. In recipe readers and print, display the
 preparation before its formatted Size value.
-Food Type uses editable-combobox suggestions; Equipment, Meal Type, and Cuisine
-use a labeled search input, filtered options, and an explicit Add button for
-unmatched text. Food Type remains single-select; the other menus retain
-toggle-button multi-selection. Keep each menu within the viewport and prevent
-horizontal page overflow; confirmed values update the selected draft without
-saving the recipe.
+Classification values use the unified Tags group and typed-set controls
+described above; they are no longer separate recipe fields. Equipment remains
+an editable multi-picklist. Keep each menu within the viewport and prevent
+horizontal page overflow; confirmed tag assignments update the selected draft
+without saving the recipe.
 
 ### Planned direction
 
@@ -1907,6 +1940,9 @@ Heart, Will not try on mobile. Keep each control's accessible name and pressed
 state unchanged. Keep the Will not try filter's pot unfilled in both states;
 set its X to ink while off and retain tomato while on. Other uses of the shared
 icon stay unchanged.
+In publication recipe explorers, place the staged Tag Type control after the
+marker filters. On mobile, keep the marker-filter group left-aligned; the Tag
+Type control follows it rather than shifting the existing controls right.
 Add an optional, immediate **Will not try** toggle to the same Search-mode
 filter group in Find and publication recipe explorers. It starts on and
 includes that State; turning it off excludes only that State. Give it the
@@ -1942,6 +1978,16 @@ same action in the mobile column-filter row and do not duplicate it in the
 toolbar. Keep Find's **Clear all filters** global behavior unchanged.
 Tags facets list individual assigned tag names, not combinations; selecting a
 tag matches recipes assigned that tag even when they have additional tags.
+In the staged Tags column filter, place **All Tags Types** and **Result**
+selectors side by side at equal widths on one row within the existing pane.
+Scope narrows the checklist; **Any** matches any selected tag and remains the
+default, while **All** requires every selected tag. Blank matches untagged
+recipes in Any and is exclusive in All; when switching Any to All with Blank
+and tags selected, use a labeled, described choice dialog with Keep selected
+tags, Keep Blank, and Cancel actions. Keep the dialog keyboard-operable with
+focus entry and return, and expose disabled Blank/tag choices semantically.
+Changes remain staged until Apply, and the controls and dialog must fit
+desktop and mobile viewports without clipping or page overflow.
 Keep Details column gutters compact: use a 0.75mm table gutter and 3px
 horizontal header insets. Default recipe column widths fit the label and sort
 indicator plus compact insets, while explicit saved widths remain unchanged.

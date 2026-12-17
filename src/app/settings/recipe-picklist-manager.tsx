@@ -25,9 +25,6 @@ import { useReorderDrag } from '../recipes/use-reorder-drag';
 import styles from './recipe-picklist-manager.module.css';
 
 const categories: { id: PicklistCategory; label: string }[] = [
-  { id: 'food_type', label: 'Food Type' },
-  { id: 'meal_type', label: 'Meal Type' },
-  { id: 'cuisine', label: 'Cuisine' },
   { id: 'equipment', label: 'Equipment' },
   { id: 'verdict', label: 'Verdict' },
   { id: 'enthusiasm', label: 'Enthusiasm' },
@@ -61,7 +58,7 @@ export function RecipePicklistManager({
   referenceCounts: Record<string, ReferenceCount>;
 }) {
   const router = useRouter();
-  const [category, setCategory] = useState<PicklistCategory>('food_type');
+  const [category, setCategory] = useState<PicklistCategory>('equipment');
   const [isExpanded, setIsExpanded] = useState(false);
   const [values, setValues] = useState(initialValues);
   const [revisions, setRevisions] = useState(initialRevisions);
@@ -1106,7 +1103,7 @@ export function RecipePicklistManager({
                 <span>
                   {category === 'preparation'
                     ? 'Clear Preparation from recipes'
-                    : category === 'meal_type' || category === 'cuisine' || category === 'equipment'
+                    : category === 'equipment'
                       ? 'Remove this optional tag from recipes'
                       : 'Clear optional recipe references'}
                 </span>

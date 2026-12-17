@@ -22,6 +22,7 @@ import type {
   RecipeReference,
   RecipeState,
   TagOption,
+  TagSetColorMap,
 } from '../../lib/recipes/data';
 import {
   getPortionDisplayAmounts,
@@ -64,7 +65,6 @@ import {
   roundNutrientValues,
 } from '../../lib/recipes/nutrition-rules';
 import { getOpinionColor } from '../../lib/recipes/opinion-colors';
-import { normalizePicklistMatchText } from '../../lib/recipes/picklist-rules';
 import {
   clearConditionalValuesForStateChange,
   parseMakesInput,
@@ -101,12 +101,13 @@ type RecipeFormProps = {
   publications: PublicationOption[];
   recipeOptions: IngredientOption[];
   tags: TagOption[];
+  tagSetColors: TagSetColorMap;
   publicUsername: string | null;
   initialSaveNotice?: boolean;
   recipe?: RecipeRecord;
 };
 
-type RecipeSinglePicklistCategory = 'food_type' | 'state' | 'verdict' | 'enthusiasm';
+type RecipeSinglePicklistCategory = 'state' | 'verdict' | 'enthusiasm';
 type RecipePicklistKey = RecipeMultiSelectCategory | RecipeSinglePicklistCategory;
 type SinglePicklistOption = {
   value: string;
@@ -197,83 +198,6 @@ function SinglePicklist({
   );
 }
 
-function FoodTypePicklist({
-  value,
-  options,
-  onOpenChange,
-  onChange,
-  onAddOption,
-}: {
-  value: string;
-  options: SinglePicklistOption[];
-  onOpenChange: (isOpen: boolean) => void;
-  onChange: (value: string) => void;
-  onAddOption: (value: string) => Promise<{ valueId?: string; error?: string }>;
-}) {
-  const [addError, setAddError] = useState('');
-  const selectedOption = options.find((option) => option.value === value);
-
-  async function selectSuggestion(rawValue: string) {
-    setAddError('');
-    const existingOption = options.find(
-      (option) => normalizePicklistMatchText(option.label) === normalizePicklistMatchText(rawValue),
-    );
-    if (existingOption) {
-      onChange(existingOption.value);
-      onOpenChange(false);
-      return;
-    }
-
-    const result = await onAddOption(rawValue);
-    if (result.error || !result.valueId) {
-      setAddError(result.error ?? 'Food Type could not be added. Try again.');
-      return;
-    }
-    onChange(result.valueId);
-    onOpenChange(false);
-  }
-
-  return (
-    <div
-      className="recipe-field recipe-single-picklist"
-      onFocusCapture={() => onOpenChange(true)}
-      onBlurCapture={(event) => {
-        const nextTarget = event.relatedTarget;
-        if (!nextTarget || !event.currentTarget.contains(nextTarget as Node)) {
-          onOpenChange(false);
-        }
-      }}
-    >
-      <span>Food Type</span>
-      <SuggestionCellEditor
-        label="Food Type"
-        options={options.map((option) => option.label)}
-        value={selectedOption?.label ?? ''}
-        onCommit={() => {}}
-        onSelectSuggestion={(suggestion) => {
-          void selectSuggestion(suggestion);
-        }}
-        onCancel={() => onOpenChange(false)}
-        onDraftChange={() => {
-          if (addError) {
-            setAddError('');
-          }
-        }}
-        resetOnCancel
-        syncValue
-        focusOnMount={false}
-        allowTabToSelectAdd={false}
-      />
-      {addError && (
-        <p className="recipe-form-error" role="alert">
-          {addError}
-        </p>
-      )}
-      <input name="food_type_id" type="hidden" value={value} />
-    </div>
-  );
-}
-
 const RECIPE_NAME_TRAILING_SPACE_PX = 4;
 
 function RecipeNameField({ initialName }: { initialName: string }) {
@@ -340,6 +264,7 @@ export function RecipeForm({
   publicUsername,
   recipeOptions,
   tags,
+  tagSetColors,
   initialSaveNotice = false,
   recipe,
 }: RecipeFormProps) {
@@ -528,7 +453,6 @@ export function RecipeForm({
   const ingredientSetRemovalDialogRef = useRef<HTMLDialogElement>(null);
   const [availablePicklists, setAvailablePicklists] = useState(picklists);
   const [state, setState] = useState<RecipeState>(recipe?.state ?? 'want_to_try');
-  const [foodTypeId, setFoodTypeId] = useState(recipe?.food_type_id ?? '');
   const [serves, setServes] = useState(formatOptionalInteger(recipe?.serves));
   const [makesQuantity, setMakesQuantity] = useState(formatOptionalDecimal(recipe?.makes_quantity));
   const [makesThing, setMakesThing] = useState(recipe?.makes_thing ?? '');
@@ -1417,6 +1341,7 @@ export function RecipeForm({
           initialUrl={recipe?.recipe_url ?? null}
           publications={publications}
           tags={tags}
+          tagSetColors={tagSetColors}
           onSelectionChange={handlePublicationChange}
         />
         {!authorIsInPublicationPicker && authorControl}
@@ -1559,39 +1484,11 @@ export function RecipeForm({
             onAddOption={(value) => addPicklistOption('equipment', value)}
           />
         </div>
-        <div className="recipe-form-fields recipe-classification-fields">
-          <FoodTypePicklist
-            value={foodTypeId}
-            options={valuesFor('food_type').map((value) => ({
-              value: value.id,
-              label: value.display_value,
-            }))}
-            onOpenChange={(isOpen) => setOpenPicklist(isOpen ? 'food_type' : null)}
-            onChange={setFoodTypeId}
-            onAddOption={(value) => addPicklistOption('food_type', value)}
-          />
-          <MultiPicklist
-            category="meal_type"
-            label="Meal Type"
-            values={valuesFor('meal_type')}
-            selectedIds={recipe?.meal_type_ids ?? []}
-            isOpen={openPicklist === 'meal_type'}
-            onToggle={() => togglePicklist('meal_type')}
-            onClose={() => setOpenPicklist(null)}
-            onAddOption={(value) => addPicklistOption('meal_type', value)}
-          />
-          <MultiPicklist
-            category="cuisine"
-            label="Cuisine"
-            values={valuesFor('cuisine')}
-            selectedIds={recipe?.cuisine_ids ?? []}
-            isOpen={openPicklist === 'cuisine'}
-            onToggle={() => togglePicklist('cuisine')}
-            onClose={() => setOpenPicklist(null)}
-            onAddOption={(value) => addPicklistOption('cuisine', value)}
-          />
-        </div>
-        <TagMultiSelect tags={tags} selectedIds={recipe?.tags.map((tag) => tag.id)} />
+        <TagMultiSelect
+          tags={tags}
+          tagSetColors={tagSetColors}
+          selectedIds={recipe?.tags.map((tag) => tag.id)}
+        />
       </fieldset>
       <fieldset className="recipe-ingredient-section">
         <legend>Ingredients</legend>

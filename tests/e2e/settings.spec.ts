@@ -1125,8 +1125,8 @@ test('Settings manages the ingredient catalog with accessible inline controls @e
         exact: true,
       }),
     ).toBeVisible();
-    await category.selectOption('food_type');
-    const picklist = page.getByRole('list', { name: 'Food Type' });
+    await category.selectOption('informal_unit');
+    const picklist = page.getByRole('list', { name: 'Informal Unit' });
     await expectListScrollWindow(picklist, 424);
     await picklistToggle.click();
     await expect(picklistToggle).toHaveAttribute('aria-expanded', 'false');

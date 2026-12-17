@@ -9,8 +9,11 @@ import {
   hasPersistedExplorerUrlState,
   isExplorerStateContext,
   normalizeRecipeColumnOrder,
+  normalizeRetiredRecipeExplorerParams,
+  normalizeRetiredRecipeExplorerState,
   serializeExplorerState,
 } from '../../src/lib/explorer-state';
+import { encodeAdvancedRules } from '../../src/lib/query-logic';
 
 describe('explorer state contract', () => {
   it('preserves the current column order while ignoring persisted legacy time columns', () => {
@@ -116,7 +119,6 @@ describe('explorer state contract', () => {
         'serves',
         'makes',
         'equipment',
-        'cuisine',
         'tags',
         'main_ingredients',
         'calories',
@@ -275,6 +277,49 @@ describe('explorer state contract', () => {
         view: 'details',
       }),
     ).toBeNull();
+  });
+
+  it('persists the tag result mode only for recipe explorer contexts', () => {
+    const state = createExplorerState('recipes-find', {
+      column_filters: { tags: ['Aardvark', 'Blueberry'] },
+      direction: 'asc',
+      filters: [],
+      sort: 'name',
+      tag_result: 'all',
+      view: 'details',
+    });
+
+    if (!state) throw new Error('Expected recipe explorer state to be valid');
+    expect(state.tag_result).toBe('all');
+    expect(serializeExplorerState('/recipes/find', state)).toContain('column_tags_result=all');
+    expect(hasPersistedExplorerUrlState('recipes-find', { column_tags_result: 'all' })).toBe(true);
+
+    expect(
+      createExplorerState('recipes-find', {
+        direction: 'asc',
+        filters: [],
+        sort: 'name',
+        tag_result: 'invalid',
+        view: 'details',
+      }),
+    ).toBeNull();
+    expect(
+      createExplorerState('publications', {
+        direction: 'asc',
+        filters: [],
+        sort: 'name',
+        tag_result: 'all',
+        view: 'list',
+      }),
+    ).toBeNull();
+    expect(
+      createExplorerState('recipes-find', {
+        direction: 'asc',
+        filters: [],
+        sort: 'name',
+        view: 'details',
+      })?.tag_result,
+    ).toBeUndefined();
   });
 
   it('persists visibility filters and column selections', () => {
@@ -474,6 +519,120 @@ describe('explorer state contract', () => {
     ).toBe(true);
     expect(hasPersistedExplorerUrlState('recipes-find', { sort: 'not-a-sort' })).toBe(false);
     expect(hasPersistedExplorerUrlState('recipes-find', { type: 'magazine' })).toBe(false);
+  });
+
+  it('removes retired classification state while retaining supported filters and preferences', () => {
+    const advancedFilter = encodeAdvancedRules('1 AND 2', [
+      {
+        id: '00000000-0000-4000-8000-000000000001',
+        field: 'name',
+        operator: 'contains',
+        value: 'lentil',
+      },
+      {
+        id: '00000000-0000-4000-8000-000000000002',
+        field: 'cuisine',
+        operator: 'is',
+        value: ['French'],
+      },
+    ]);
+    const result = normalizeRetiredRecipeExplorerState('recipes-find', {
+      schema_version: 2,
+      display_preferences: {
+        visible_columns: ['food_type', 'state', 'tags'],
+        column_widths: { food_type: 130, state: 100, tags: 200 },
+      },
+      column_filters: {
+        food_type: ['Legacy'],
+        cuisine: ['French'],
+        state: ['tried'],
+      },
+      filters: [
+        { field: 'meal_type', operator: 'contains_any', value: ['Dinner'] },
+        { field: 'state', operator: 'in', value: ['tried'] },
+        advancedFilter,
+      ],
+      sort: 'cuisine',
+      direction: 'desc',
+      view: 'details',
+    });
+
+    expect(result.reset).toBe(true);
+    expect(result.state).toMatchObject({
+      schema_version: 2,
+      display_preferences: {
+        visible_columns: ['state', 'tags'],
+        column_widths: { state: 100, tags: 200 },
+      },
+      column_filters: { state: ['tried'] },
+      filters: [{ field: 'state', operator: 'in', value: ['tried'] }],
+      sort: 'name',
+      direction: 'desc',
+      view: 'details',
+    });
+  });
+
+  it('removes retired filters and sort parameters from old URLs and resets pagination', () => {
+    const supportedFilter = JSON.stringify({
+      field: 'state',
+      operator: 'in',
+      value: ['tried'],
+    });
+    const advancedFilter = encodeAdvancedRules('1 AND 2', [
+      {
+        id: '00000000-0000-4000-8000-000000000001',
+        field: 'name',
+        operator: 'contains',
+        value: 'lentil',
+      },
+      {
+        id: '00000000-0000-4000-8000-000000000002',
+        field: 'food_type',
+        operator: 'in',
+        value: ['Soup'],
+      },
+    ]);
+    const result = normalizeRetiredRecipeExplorerParams('recipes-find', {
+      q: 'lentil',
+      tab: 'query',
+      page: '3',
+      filter: [
+        JSON.stringify({ field: 'food_type', operator: 'in', value: ['Soup'] }),
+        supportedFilter,
+        JSON.stringify(advancedFilter),
+      ],
+      column_cuisine: ['French'],
+      column_tags: ['Saffron'],
+      sort: 'meal_type',
+      direction: 'desc',
+      view: 'details',
+    });
+
+    expect(result.reset).toBe(true);
+    expect(result.params).toEqual({
+      q: 'lentil',
+      tab: 'query',
+      filter: [supportedFilter],
+      column_tags: ['Saffron'],
+      direction: 'desc',
+      view: 'details',
+    });
+  });
+
+  it('does not classify ordinary publication explorer state as retired recipe state', () => {
+    const value = {
+      filters: [{ field: 'name', operator: 'contains', value: 'cookbook' }],
+      sort: 'name',
+    };
+
+    expect(normalizeRetiredRecipeExplorerState('publications', value)).toEqual({
+      state: value,
+      reset: false,
+    });
+    expect(normalizeRetiredRecipeExplorerParams('publications', { sort: 'name' })).toEqual({
+      params: { sort: 'name' },
+      reset: false,
+    });
   });
 });
 

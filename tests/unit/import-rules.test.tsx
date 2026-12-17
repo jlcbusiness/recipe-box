@@ -38,7 +38,27 @@ function createMemoryArchiveSource(archive: Buffer): ImportArchiveSource {
 function createBundleEntries(options: {
   scope?: ExportScope;
   manifestScope?: ExportScope;
-  schemaVersion?: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18;
+  schemaVersion?:
+    | 1
+    | 2
+    | 3
+    | 4
+    | 5
+    | 6
+    | 7
+    | 8
+    | 9
+    | 10
+    | 11
+    | 12
+    | 13
+    | 14
+    | 15
+    | 16
+    | 17
+    | 18
+    | 19
+    | 20;
   recipe?: Record<string, unknown>;
   publication?: Record<string, unknown>;
   accountPreferences?: Record<string, unknown>;
@@ -55,18 +75,24 @@ function createBundleEntries(options: {
             table !== 'recipe_ingredient_sets' &&
             table !== 'ingredient_nutrition_profiles' &&
             table !== 'ingredient_measure_equivalents' &&
-            table !== 'recipe_time_entries',
+            table !== 'recipe_time_entries' &&
+            table !== 'tag_set_preferences',
         )
       : schemaVersion < 9
         ? exportTableNames.filter(
             (table) =>
               table !== 'ingredient_nutrition_profiles' &&
               table !== 'ingredient_measure_equivalents' &&
-              table !== 'recipe_time_entries',
+              table !== 'recipe_time_entries' &&
+              table !== 'tag_set_preferences',
           )
         : schemaVersion < 11
-          ? exportTableNames.filter((table) => table !== 'recipe_time_entries')
-          : exportTableNames;
+          ? exportTableNames.filter(
+              (table) => table !== 'recipe_time_entries' && table !== 'tag_set_preferences',
+            )
+          : schemaVersion < 20
+            ? exportTableNames.filter((table) => table !== 'tag_set_preferences')
+            : exportTableNames;
   const data = {
     format: 'recipe-box-data',
     schema_version: schemaVersion,
@@ -323,7 +349,8 @@ describe('import bundle validation', () => {
       },
     });
     const current = validateImportBundleFiles(currentEntries);
-    expect(current.data.schema_version).toBe(18);
+    expect(current.manifest.schema_version).toBe(18);
+    expect(current.data.schema_version).toBe(20);
     expect(current.data.records.recipe_picklist_values[0].opinion_color_key).toBe('rose');
 
     const legacy = validateImportBundleFiles(
@@ -541,6 +568,69 @@ describe('import bundle validation', () => {
     await expect(readImportArchive(createMemoryArchiveSource(archive))).rejects.toThrow(
       /unsupported file entry/i,
     );
+  });
+
+  it('normalizes v19 classification columns and assignments into typed tags once', () => {
+    const foodTypeId = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+    const mealTypeId = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+    const cuisineId = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
+    const tagId = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
+    const bundle = validateImportBundleFiles(
+      createBundleEntries({
+        schemaVersion: 19,
+        recipe: { id: recipeId, name: 'Sauce', food_type_id: foodTypeId },
+        records: {
+          recipe_picklist_values: [
+            { id: foodTypeId, category: 'food_type', value: 'Sauce', sort_order: 0 },
+            { id: mealTypeId, category: 'meal_type', value: 'sauce', sort_order: 0 },
+            { id: cuisineId, category: 'cuisine', value: 'SAUCE', sort_order: 0 },
+          ],
+          recipe_picklist_assignments: [
+            { recipe_id: recipeId, category: 'meal_type', picklist_value_id: mealTypeId },
+            { recipe_id: recipeId, category: 'cuisine', picklist_value_id: cuisineId },
+          ],
+          tags: [{ id: tagId, name: 'Sauce', sort_order: 2 }],
+          recipe_tags: [{ recipe_id: recipeId, tag_id: tagId }],
+        },
+      }),
+    );
+
+    expect(bundle.manifest.schema_version).toBe(19);
+    expect(bundle.data.schema_version).toBe(20);
+    expect(bundle.data.records.recipes[0]).not.toHaveProperty('food_type_id');
+    expect(bundle.data.records.recipe_picklist_values).toEqual([]);
+    expect(bundle.data.records.recipe_picklist_assignments).toEqual([]);
+    expect(bundle.data.records.tags).toEqual([
+      expect.objectContaining({ id: tagId, name: 'Sauce', tag_type: 'food_type' }),
+    ]);
+    expect(bundle.data.records.recipe_tags).toEqual([{ recipe_id: recipeId, tag_id: tagId }]);
+  });
+
+  it('accepts v20 typed-tag metadata and full-database set colors', () => {
+    const tagId = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+    const bundle = validateImportBundleFiles(
+      createBundleEntries({
+        schemaVersion: 20,
+        records: {
+          tags: [{ id: tagId, name: 'Snack', tag_type: 'food_type', sort_order: 0 }],
+          tag_set_preferences: [
+            { tag_type: 'food_type', color_key: 'peach' },
+            { tag_type: 'meal_type', color_key: 'seafoam' },
+            { tag_type: 'cuisine', color_key: 'powder_blue' },
+          ],
+        },
+      }),
+    );
+
+    expect(bundle.data.schema_version).toBe(20);
+    expect(bundle.data.records.tags).toEqual([
+      expect.objectContaining({ id: tagId, name: 'Snack', tag_type: 'food_type' }),
+    ]);
+    expect(bundle.data.records.tag_set_preferences).toEqual([
+      { tag_type: 'food_type', color_key: 'peach' },
+      { tag_type: 'meal_type', color_key: 'seafoam' },
+      { tag_type: 'cuisine', color_key: 'powder_blue' },
+    ]);
   });
 
   it('reads streamed ZIP archives when compressed data contains the descriptor signature', async () => {
@@ -1023,7 +1113,7 @@ describe('import bundle validation', () => {
       recipe: {
         id: recipeId,
         name: 'Lemon cake',
-        food_type_id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+        publication_id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
       },
     });
 
@@ -1321,7 +1411,8 @@ describe('import bundle validation', () => {
 
     const bundle = validateImportBundleFiles(entries);
     const recipe = bundle.data.records.recipes[0];
-    expect(bundle.data.schema_version).toBe(18);
+    expect(bundle.manifest.schema_version).toBe(10);
+    expect(bundle.data.schema_version).toBe(20);
     expect(recipe).not.toHaveProperty('prep_time_minutes');
     expect(recipe.total_time_minutes).toBe(40);
     expect(recipe.prep_ahead_markdown).toBe('');

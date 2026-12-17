@@ -114,7 +114,10 @@ function collectSemanticIssues(value) {
     }
 
     const state = recipe.state ?? 'want_to_try';
-    nonBlank(recipe.food_type, `${base}.food_type`, 'Food Type');
+    const isVersion1 = value.schema_version === 1;
+    if (isVersion1) {
+      nonBlank(recipe.food_type, `${base}.food_type`, 'Food Type');
+    }
     nonBlank(recipe.verdict, `${base}.verdict`, 'Verdict');
     nonBlank(recipe.enthusiasm, `${base}.enthusiasm`, 'Enthusiasm');
     nonBlank(recipe.makes_thing, `${base}.makes_thing`, 'Makes thing');
@@ -170,9 +173,23 @@ function collectSemanticIssues(value) {
       });
     }
 
-    for (const field of ['meal_types', 'cuisines', 'equipment', 'tags']) {
+    for (const field of [
+      ...(isVersion1 ? ['meal_types', 'cuisines'] : []),
+      'equipment',
+      ...(isVersion1 ? ['tags'] : []),
+    ]) {
       if (Array.isArray(recipe[field])) {
         uniqueLabels(recipe[field], `${base}.${field}`, field.replaceAll('_', ' '));
+      }
+    }
+    if (!isVersion1 && Array.isArray(recipe.tags)) {
+      for (const [tagIndex, tag] of recipe.tags.entries()) {
+        const label = typeof tag === 'string' ? tag : tag?.name;
+        nonBlank(
+          label,
+          `${base}.tags[${tagIndex}]${typeof tag === 'string' ? '' : '.name'}`,
+          'Tag name',
+        );
       }
     }
 

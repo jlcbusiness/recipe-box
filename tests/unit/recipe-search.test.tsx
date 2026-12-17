@@ -9,6 +9,7 @@ import {
   getRecipeSearchSortOptions,
   parseRecipeSearchColumnFilters,
   parseRecipeSearchFilters,
+  parseRecipeSearchTagResult,
   searchRecipes,
 } from '../../src/lib/recipes/search';
 
@@ -70,7 +71,6 @@ describe('recipe search URL contract', () => {
         column_name: '__all__',
         column_state: '__none__',
         column_visibility: ['private'],
-        column_meal_type: ['meal-a', 'meal-b'],
         column_total_time_minutes: ['__blank__', '20'],
       }),
     ).toEqual({
@@ -78,15 +78,39 @@ describe('recipe search URL contract', () => {
         { field: 'state', operator: 'in', value: [] },
         { field: 'visibility', operator: 'in', value: ['private'] },
         { field: 'total_time_minutes', operator: 'in', value: ['__blank__', 20] },
-        { field: 'meal_type', operator: 'contains_any', value: ['meal-a', 'meal-b'] },
       ],
       selections: {
         state: [],
         visibility: ['private'],
-        meal_type: ['meal-a', 'meal-b'],
         total_time_minutes: ['__blank__', '20'],
       },
     });
+  });
+
+  it('defaults the tag result mode to Any and maps All selections to membership conjunctions', () => {
+    expect(parseRecipeSearchTagResult(undefined)).toBe('any');
+    expect(parseRecipeSearchTagResult('unknown')).toBe('any');
+    expect(parseRecipeSearchTagResult('all')).toBe('all');
+
+    expect(
+      parseRecipeSearchColumnFilters({
+        column_tags: ['Aardvark', 'Blueberry'],
+      }).filters,
+    ).toEqual([{ field: 'column_tags', operator: 'in', value: ['Aardvark', 'Blueberry'] }]);
+    expect(
+      parseRecipeSearchColumnFilters(
+        { column_tags: ['Aardvark', 'Blueberry'] },
+        parseRecipeSearchTagResult('all'),
+      ).filters,
+    ).toEqual([
+      { field: 'column_tags', operator: 'contains_all', value: ['Aardvark', 'Blueberry'] },
+    ]);
+    expect(
+      parseRecipeSearchColumnFilters(
+        { column_tags: ['__blank__'] },
+        parseRecipeSearchTagResult('all'),
+      ).filters,
+    ).toEqual([{ field: 'column_tags', operator: 'contains_all', value: ['__blank__'] }]);
   });
 
   it('keeps Page, URL, and Citation column selections independent', () => {

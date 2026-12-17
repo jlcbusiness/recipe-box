@@ -235,7 +235,7 @@ function relativeLuminance(color: string) {
     .match(/\d+(?:\.\d+)?/g)
     ?.slice(0, 3)
     .map(Number);
-  if (!channels || channels.length !== 3) throw new Error(`Unexpected computed color: ${color}`);
+  if (channels?.length !== 3) throw new Error(`Unexpected computed color: ${color}`);
   const linear = channels.map((channel) => {
     const value = channel / 255;
     return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;

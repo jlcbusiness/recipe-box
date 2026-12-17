@@ -554,26 +554,42 @@
   fill: transparent;
 }
 
-.recipe-marker-toggle.is-active[data-marker="star"] svg,
-.recipe-marker-stamp-star svg,
+.recipe-marker-stamp-star svg {
+  fill: #e0b43d;
+}
+
+.recipe-marker-stamp-heart svg {
+  fill: #e27a72;
+}
+
 .recipe-marker-indicators svg[data-marker="star"] {
   fill: #e0b43d;
 }
 
-.recipe-marker-toggle.is-active[data-marker="heart"] svg,
-.recipe-marker-stamp-heart svg,
 .recipe-marker-indicators svg[data-marker="heart"] {
   fill: #e27a72;
 }
 
-.recipe-marker-toggle:hover:not(.is-hover-suppressed):not(.is-active)[data-marker="star"] svg,
-.recipe-marker-toggle:focus-visible:not(.is-active)[data-marker="star"] svg {
-  fill: #f2e3bf;
+.recipe-list-sort-header svg {
+  flex: 0 0 auto;
 }
 
-.recipe-marker-toggle:hover:not(.is-hover-suppressed):not(.is-active)[data-marker="heart"] svg,
-.recipe-marker-toggle:focus-visible:not(.is-active)[data-marker="heart"] svg {
-  fill: #f3d0cc;
+.recipe-marker-filter-toggle[aria-pressed="true"] svg,
+.recipe-marker-filter-toggle:hover svg,
+.recipe-marker-filter-toggle:focus-visible svg {
+  fill: var(--marker-filter-fill);
+}
+
+.recipe-marker-filter-toggle[data-marker="will-not-try"] svg {
+  fill: none;
+}
+
+.recipe-marker-toggle.is-active[data-marker="star"] svg {
+  fill: #e0b43d;
+}
+
+.recipe-marker-toggle.is-active[data-marker="heart"] svg {
+  fill: #e27a72;
 }
 
 .recipe-marker-toggle:focus-visible {
@@ -678,13 +694,13 @@
   cursor: pointer;
 }
 
-.recipe-marker-filters form:first-of-type .recipe-marker-filter-toggle {
-  border-radius: 3px 0 0 3px;
-}
-
 .recipe-marker-filters form + form .recipe-marker-filter-toggle {
   border-left-width: 0;
   border-radius: 0;
+}
+
+.recipe-marker-filters form:first-of-type .recipe-marker-filter-toggle {
+  border-radius: 3px 0 0 3px;
 }
 
 .recipe-marker-filter-toggle[data-marker="starred"] {
@@ -717,16 +733,6 @@
   border-radius: 0 3px 3px 0;
 }
 
-.recipe-marker-filter-toggle[aria-pressed="true"] svg,
-.recipe-marker-filter-toggle:hover svg,
-.recipe-marker-filter-toggle:focus-visible svg {
-  fill: var(--marker-filter-fill);
-}
-
-.recipe-marker-filter-toggle[data-marker="will-not-try"] svg {
-  fill: none;
-}
-
 .recipe-marker-filter-toggle[data-marker="will-not-try"][aria-pressed="false"]
   .recipe-made-unavailable-x {
   fill: var(--ink);
@@ -735,6 +741,22 @@
 .recipe-marker-filter-toggle:focus-visible {
   outline: 2px solid currentColor;
   outline-offset: 2px;
+}
+
+.recipe-marker-toggle:focus-visible:not(.is-active)[data-marker="star"] svg {
+  fill: #f2e3bf;
+}
+
+.recipe-marker-toggle:focus-visible:not(.is-active)[data-marker="heart"] svg {
+  fill: #f3d0cc;
+}
+
+.recipe-marker-toggle:hover:not(.is-hover-suppressed):not(.is-active)[data-marker="star"] svg {
+  fill: #f2e3bf;
+}
+
+.recipe-marker-toggle:hover:not(.is-hover-suppressed):not(.is-active)[data-marker="heart"] svg {
+  fill: #f3d0cc;
 }
 
 @media (max-width: 720px) {
@@ -914,8 +936,8 @@
     fill: transparent;
   }
 
-  .recipe-marker-toggle[aria-pressed="true"] svg,
-  .recipe-marker-indicators svg {
+  .recipe-marker-indicators svg,
+  .recipe-marker-toggle[aria-pressed="true"] svg {
     fill: Highlight;
   }
 }
@@ -1184,6 +1206,26 @@
   text-align: left;
 }
 
+.recipe-list {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.recipe-list-sticky-header {
+  position: fixed;
+  z-index: 20;
+  top: 0;
+  overflow: hidden;
+  background-color: var(--paper);
+}
+
+.recipe-list-sticky-header .recipe-list,
+.recipe-list-sticky-header .recipe-list tr,
+.recipe-list-sticky-header .recipe-list th {
+  background-color: var(--paper);
+}
+
 .recipes-main table.recipe-trash-list th,
 .recipes-main table.recipe-trash-list td {
   padding: 12px 14px;
@@ -1332,29 +1374,9 @@
   border-top: 1px solid var(--line);
 }
 
-.recipe-list-sticky-header {
-  position: fixed;
-  z-index: 20;
-  top: 0;
-  overflow: hidden;
-  background-color: var(--paper);
-}
-
-.recipe-list-sticky-header .recipe-list,
-.recipe-list-sticky-header .recipe-list tr,
-.recipe-list-sticky-header .recipe-list th {
-  background-color: var(--paper);
-}
-
 .recipe-list-scroll:focus-visible {
   outline: 2px solid var(--gold);
   outline-offset: 2px;
-}
-
-.recipe-list {
-  width: 100%;
-  border-collapse: collapse;
-  text-align: left;
 }
 
 .recipe-list-column-heading {
@@ -1388,10 +1410,6 @@
 .recipe-list-column-heading .recipe-column-filter-trigger:focus-visible {
   outline: 2px solid var(--gold);
   outline-offset: 1px;
-}
-
-.recipe-list-sort-header svg {
-  flex: 0 0 auto;
 }
 
 .recipe-list-sort-header-label {

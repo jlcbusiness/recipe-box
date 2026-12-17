@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import {
@@ -51,6 +52,54 @@ async function addTag(
   const tag = catalog.find((entry) => entry.name === name);
   expect(tag).toBeDefined();
   if (!tag) throw new Error(`Tag ${name} was not created.`);
+  return tag;
+}
+
+type TagSetType = 'food_type' | 'meal_type' | 'cuisine';
+
+async function addTagToSet(
+  request: import('@playwright/test').APIRequestContext,
+  config: Awaited<ReturnType<typeof getLocalSupabaseConfig>>,
+  user: TestUser,
+  tagType: TagSetType,
+  name: string,
+) {
+  const headers = ownerHeaders(config, user);
+  const revisionsResponse = await request.get(
+    `${config.apiUrl}/rest/v1/tag_catalog_revisions?select=revision`,
+    { headers },
+  );
+  expect(revisionsResponse.ok(), await revisionsResponse.text()).toBeTruthy();
+  const [{ revision }] = (await revisionsResponse.json()) as { revision: number }[];
+  const response = await request.post(`${config.apiUrl}/rest/v1/rpc/manage_tag_set_value`, {
+    headers,
+    data: {
+      p_action: 'add',
+      p_expected_revision: revision,
+      p_tag_type: tagType,
+      p_tag_id: null,
+      p_name: name,
+      p_ordered_ids: null,
+      p_expected_recipe_count: null,
+      p_expected_publication_count: null,
+    },
+  });
+  expect(response.ok(), await response.text()).toBeTruthy();
+  const result = (await response.json()) as { tag_id: string };
+  const catalogResponse = await request.get(
+    `${config.apiUrl}/rest/v1/tags?select=id,name,color_key,tag_type,sort_order&id=eq.${result.tag_id}`,
+    { headers },
+  );
+  expect(catalogResponse.ok(), await catalogResponse.text()).toBeTruthy();
+  const [tag] = (await catalogResponse.json()) as {
+    id: string;
+    name: string;
+    color_key: string;
+    tag_type: TagSetType;
+    sort_order: number;
+  }[];
+  expect(tag).toBeDefined();
+  if (!tag) throw new Error(`Tag ${name} was not added to ${tagType}.`);
   return tag;
 }
 
@@ -162,7 +211,7 @@ test('Settings exposes an accessible Tags catalog section @e2e @a11y', async ({
 
     await addTag.fill('a');
     await addTag.press('Enter');
-    const tagRows = section.locator('[data-tag-row]');
+    const tagRows = section.locator('ul[aria-label="Tags"] [data-tag-row]');
     await expect(tagRows).toHaveCount(2);
     await expect(section.locator('ul[aria-label="Tags"]')).toHaveCSS('padding-left', '4px');
     await expect(section.locator('ul[aria-label="Tags"]')).toHaveCSS('padding-right', '4px');
@@ -464,18 +513,16 @@ test('recipes can assign, edit, and remove private tags @e2e @a11y', async ({ pa
     expect(longerInputWidth).toBeLessThan(300);
     await tagInput.fill('a');
     const optionLabels = await tags.getByRole('option').allTextContents();
-    expect(optionLabels.map((label) => label.trim())).toEqual([
-      'apricot',
-      'Banana',
-      'Replacement',
-      'Create tag “a”',
-    ]);
+    const labels = optionLabels.map((label) => label.trim());
+    expect(labels.slice(0, 3)).toEqual(['American', 'Appetizer', 'apricot']);
+    expect(labels).toContain('Bread');
+    expect(labels.at(-1)).toBe('Create tag “a”');
     await tagInput.press('ArrowDown');
-    await expect(tags.getByRole('option', { name: 'Banana' })).toHaveAttribute(
+    await expect(tags.getByRole('option', { name: 'Appetizer' })).toHaveAttribute(
       'aria-selected',
       'true',
     );
-    await tagInput.press('ArrowUp');
+    await tagInput.press('ArrowDown');
     await expect(tags.getByRole('option', { name: 'apricot' })).toHaveAttribute(
       'aria-selected',
       'true',
@@ -487,8 +534,8 @@ test('recipes can assign, edit, and remove private tags @e2e @a11y', async ({ pa
     await expect(tags.getByRole('button', { name: 'Remove Weeknight' })).toBeVisible();
     await expect(selectedTagList).toHaveCSS('display', 'flex');
     await expect(selectedTagList).toHaveCSS('flex-wrap', 'wrap');
-    await expect(selectedTagList.getByRole('listitem')).toHaveCount(3);
-    await expect(selectedTagList.getByRole('listitem').last().getByRole('combobox')).toBeVisible();
+    await expect(selectedTagList.locator('li[data-tag-type]')).toHaveCount(2);
+    await expect(tagInput).toBeVisible();
     const formAccessibility = await new AxeBuilder({ page }).analyze();
     expect(formAccessibility.violations).toEqual([]);
     await page.getByLabel('Name').fill('Tagged supper');
@@ -596,10 +643,344 @@ test('recipes can assign, edit, and remove private tags @e2e @a11y', async ({ pa
   }
 });
 
-test('private recipe Lists show tags on desktop and keep them private @e2e @a11y', async ({
+test('recipe editors use typed tag sets and keep tag assignments staged until Save @e2e @a11y', async ({
   page,
   request,
 }) => {
+  const user = await createTestUser(request);
+  const config = await getLocalSupabaseConfig();
+
+  try {
+    const suffix = user.id.slice(0, 8);
+    const foodOne = await addTagToSet(request, config, user, 'food_type', `Set food one ${suffix}`);
+    const foodTwo = await addTagToSet(request, config, user, 'food_type', `Set food two ${suffix}`);
+    const meal = await addTagToSet(request, config, user, 'meal_type', `Set meal ${suffix}`);
+    const cuisine = await addTagToSet(request, config, user, 'cuisine', `Set cuisine ${suffix}`);
+    const collision = await addTag(request, config, user, `Ordinary collision ${suffix}`);
+    const ordinary = await addTag(request, config, user, `Ordinary tag ${suffix}`);
+    const recipeResponse = await saveRecipeWithTags(
+      request,
+      config,
+      user,
+      null,
+      null,
+      `Typed tag draft ${suffix}`,
+      [],
+    );
+    expect(recipeResponse.ok(), await recipeResponse.text()).toBeTruthy();
+    const [recipe] = (await recipeResponse.json()) as { id: string }[];
+    if (!recipe) throw new Error('Expected the recipe draft fixture.');
+
+    await signIn(page, user.email, user.password);
+    await page.goto(`/recipes/${recipe.id}/edit`);
+    const tags = page.getByRole('group', { name: 'Tags' });
+    const foodButton = tags.getByRole('button', { name: 'Add Food Type' });
+    const mealButton = tags.getByRole('button', { name: 'Add Meal Type' });
+    const cuisineButton = tags.getByRole('button', { name: 'Add Cuisine' });
+    await expect(foodButton).toBeVisible();
+    await expect(mealButton).toBeVisible();
+    await expect(cuisineButton).toBeVisible();
+    await expect(page.getByRole('combobox', { name: 'Food Type', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Meal Type: Select' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Cuisine: Select' })).toHaveCount(0);
+    await expect(
+      page.locator(
+        'input[name="food_type_id"], input[name="meal_type_ids"], input[name="cuisine_ids"]',
+      ),
+    ).toHaveCount(0);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await foodButton.click();
+    const foodSearch = page.getByRole('combobox', { name: 'Search Food Type' });
+    const foodOptions = page.getByRole('listbox', { name: 'Food Type options' });
+    await expect(
+      foodOptions.getByRole('option', { name: foodOne.name, exact: true }),
+    ).toBeVisible();
+    await expect(
+      foodOptions.getByRole('option', { name: foodTwo.name, exact: true }),
+    ).toBeVisible();
+    await expect(foodOptions).toHaveCSS('overflow-y', 'auto');
+    const foodOptionGeometry = await foodOptions.evaluate((element) => ({
+      clientHeight: element.clientHeight,
+      scrollHeight: element.scrollHeight,
+    }));
+    expect(foodOptionGeometry.scrollHeight).toBeGreaterThan(foodOptionGeometry.clientHeight);
+    const picker = foodOptions.locator('xpath=..');
+    const [pickerBounds, viewportBounds] = await Promise.all([
+      picker.boundingBox(),
+      page.evaluate(() => {
+        const viewport = window.visualViewport;
+        const top = viewport?.offsetTop ?? 0;
+        return {
+          top,
+          bottom: top + (viewport?.height ?? window.innerHeight),
+        };
+      }),
+    ]);
+    expect(pickerBounds).not.toBeNull();
+    if (pickerBounds) {
+      expect(pickerBounds.x).toBeGreaterThanOrEqual(12);
+      expect(pickerBounds.x + pickerBounds.width).toBeLessThanOrEqual(378);
+      expect(pickerBounds.y).toBeGreaterThanOrEqual(viewportBounds.top);
+      expect(pickerBounds.y + pickerBounds.height).toBeLessThanOrEqual(viewportBounds.bottom);
+    }
+    await expect(picker).toBeInViewport({ ratio: 1 });
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    ).toBe(true);
+
+    await foodOptions.getByRole('option', { name: foodOne.name, exact: true }).click();
+    await foodButton.click();
+    await foodSearch.fill(foodOne.name);
+    await expect(foodOptions.getByRole('option', { name: foodOne.name, exact: true })).toHaveCount(
+      0,
+    );
+    await foodSearch.fill(foodTwo.name);
+    await expect(
+      foodOptions.getByRole('option', { name: foodTwo.name, exact: true }),
+    ).toBeVisible();
+    await foodSearch.fill(collision.name);
+    await expect(foodOptions.getByRole('option', { name: /Add .* to Food Type/ })).toHaveCount(0);
+    await expect(
+      page.getByRole('status').filter({ hasText: /already belongs to an ordinary tag/i }),
+    ).toContainText(/already belongs to an ordinary tag/i);
+    await foodSearch.fill('');
+    await foodOptions.getByRole('option', { name: foodTwo.name, exact: true }).click();
+    await tags.getByRole('button', { name: `Remove ${foodOne.name}` }).click();
+    await foodButton.click();
+    await expect(
+      foodOptions.getByRole('option', { name: foodOne.name, exact: true }),
+    ).toBeVisible();
+    await foodOptions.getByRole('option', { name: foodOne.name, exact: true }).click();
+
+    const genericTagInput = tags.getByRole('combobox', { name: 'Add or find a tag' });
+    await genericTagInput.fill(foodOne.name);
+    await expect(tags.getByRole('option', { name: foodOne.name, exact: true })).toHaveCount(0);
+    await expect(tags.getByRole('status')).toContainText(/already selected/i);
+    await genericTagInput.fill('');
+
+    await foodButton.click();
+    await foodSearch.fill(`Fresh food ${suffix}`);
+    await page
+      .getByRole('option', { name: new RegExp(`Add .*Fresh food ${suffix}.* to Food Type`) })
+      .click();
+    const freshFoodName = `Fresh food ${suffix}`;
+    await expect(tags.getByRole('button', { name: `Remove ${freshFoodName}` })).toBeVisible();
+    const freshFoodResponse = await request.get(
+      `${config.apiUrl}/rest/v1/tags?select=id,name,tag_type&name=eq.${encodeURIComponent(freshFoodName)}`,
+      { headers: ownerHeaders(config, user) },
+    );
+    expect(freshFoodResponse.ok(), await freshFoodResponse.text()).toBeTruthy();
+    const [freshFood] = (await freshFoodResponse.json()) as {
+      id: string;
+      name: string;
+      tag_type: string;
+    }[];
+    expect(freshFood).toMatchObject({ name: freshFoodName, tag_type: 'food_type' });
+
+    await page.getByRole('link', { name: 'Back to view' }).click();
+    await expect(page.getByRole('list', { name: 'Tags' })).toHaveCount(0);
+    const canceledAssignments = await request.get(
+      `${config.apiUrl}/rest/v1/recipe_tags?select=tag_id&recipe_id=eq.${recipe.id}`,
+      { headers: ownerHeaders(config, user) },
+    );
+    expect(await canceledAssignments.json()).toEqual([]);
+
+    await page.getByRole('link', { name: 'Edit', exact: true }).click();
+    const recipeTags = page.getByRole('group', { name: 'Tags' });
+    for (const [label, tag] of [
+      ['Food Type', freshFood],
+      ['Food Type', foodOne],
+      ['Food Type', foodTwo],
+      ['Meal Type', meal],
+      ['Cuisine', cuisine],
+    ] as const) {
+      const addButton = recipeTags.getByRole('button', { name: `Add ${label}` });
+      await addButton.click();
+      const search = page.getByRole('combobox', { name: `Search ${label}` });
+      const listbox = page.getByRole('listbox', { name: `${label} options` });
+      await search.fill(tag.name);
+      await listbox.getByRole('option', { name: tag.name, exact: true }).click();
+    }
+    const ordinaryTagInput = recipeTags.getByRole('combobox', { name: 'Add or find a tag' });
+    await ordinaryTagInput.fill(ordinary.name);
+    await recipeTags.getByRole('option', { name: ordinary.name, exact: true }).click();
+    await expect(
+      recipeTags.getByRole('list', { name: 'Tags' }).locator('li[data-tag-type]'),
+    ).toHaveText([
+      cuisine.name,
+      freshFood.name,
+      foodOne.name,
+      foodTwo.name,
+      meal.name,
+      ordinary.name,
+    ]);
+    const formAccessibility = await new AxeBuilder({ page }).analyze();
+    expect(formAccessibility.violations).toEqual([]);
+    await page.getByRole('button', { name: 'Save recipe' }).click();
+    await expect(page.getByRole('heading', { name: `Typed tag draft ${suffix}` })).toBeVisible();
+    const detailTags = page.getByRole('list', { name: 'Tags' });
+    await expect(detailTags.locator('li[data-tag-type]')).toHaveText([
+      cuisine.name,
+      freshFood.name,
+      foodOne.name,
+      foodTwo.name,
+      meal.name,
+      ordinary.name,
+    ]);
+    await expect(detailTags.locator('li[data-tag-type="food_type"]')).toHaveCount(3);
+    await expect(detailTags.locator('li[data-tag-type="meal_type"]')).toHaveCount(1);
+    await expect(detailTags.locator('li[data-tag-type="cuisine"]')).toHaveCount(1);
+    await expect(detailTags.locator('li[data-tag-type="food_type"]').first()).toHaveCSS(
+      'border-width',
+      '2px',
+    );
+    await expect(detailTags.locator('li[data-tag-type="meal_type"]').first()).toHaveCSS(
+      'border-width',
+      '2px',
+    );
+    await expect(detailTags.locator('li[data-tag-type="cuisine"]').first()).toHaveCSS(
+      'border-width',
+      '2px',
+    );
+    await expect(detailTags.locator('li[data-tag-type="food_type"]').first()).toHaveAttribute(
+      'data-border-pattern',
+      'dashed',
+    );
+    await expect(detailTags.locator('li[data-tag-type="food_type"]').first()).toHaveCSS(
+      'border-style',
+      'dashed',
+    );
+    await expect(detailTags.locator('li[data-tag-type="meal_type"]').first()).toHaveAttribute(
+      'data-border-pattern',
+      'dot',
+    );
+    await expect(detailTags.locator('li[data-tag-type="meal_type"]').first()).toHaveCSS(
+      'border-style',
+      'dotted',
+    );
+    await expect(detailTags.locator('li[data-tag-type="cuisine"]').first()).toHaveAttribute(
+      'data-border-pattern',
+      'solid',
+    );
+    await expect(detailTags.locator('li[data-tag-type="cuisine"]').first()).toHaveCSS(
+      'border-style',
+      'solid',
+    );
+    await expect(detailTags.locator('li[data-tag-type="cuisine"]').first()).toHaveCSS(
+      'border-width',
+      '2px',
+    );
+  } finally {
+    await deleteTestUser(request, user);
+  }
+});
+
+test('publication editors can pick typed tags by set or generic search @e2e @a11y', async ({
+  page,
+  request,
+}) => {
+  const user = await createTestUser(request);
+  const config = await getLocalSupabaseConfig();
+
+  try {
+    const suffix = user.id.slice(0, 8);
+    const food = await addTagToSet(
+      request,
+      config,
+      user,
+      'food_type',
+      `Publication food ${suffix}`,
+    );
+    const meal = await addTagToSet(
+      request,
+      config,
+      user,
+      'meal_type',
+      `Publication meal ${suffix}`,
+    );
+    const replacementMeal = await addTagToSet(
+      request,
+      config,
+      user,
+      'meal_type',
+      `Replacement meal ${suffix}`,
+    );
+    await signIn(page, user.email, user.password);
+    await page.goto('/publications/new');
+    await page.getByRole('radio', { name: 'Book' }).check();
+    await page.getByLabel('Name', { exact: true }).fill(`Typed publication ${suffix}`);
+    const tags = page.getByRole('group', { name: 'Tags' });
+    const mealButton = tags.getByRole('button', { name: 'Add Meal Type' });
+    await mealButton.click();
+    const mealOptions = page.getByRole('listbox', { name: 'Meal Type options' });
+    await page.getByRole('combobox', { name: 'Search Meal Type' }).fill(meal.name);
+    await mealOptions.getByRole('option', { name: meal.name, exact: true }).click();
+
+    const genericTagInput = tags.getByRole('combobox', { name: 'Add or find a tag' });
+    await genericTagInput.fill(food.name);
+    await tags.getByRole('option', { name: food.name, exact: true }).click();
+    await tags.getByRole('button', { name: 'Add Food Type' }).click();
+    const foodOptions = page.getByRole('listbox', { name: 'Food Type options' });
+    await page.getByRole('combobox', { name: 'Search Food Type' }).fill(food.name);
+    await expect(foodOptions.getByRole('option', { name: food.name, exact: true })).toHaveCount(0);
+    await expect(tags.getByRole('button', { name: `Remove ${food.name}` })).toBeVisible();
+    await page.getByRole('combobox', { name: 'Search Food Type' }).press('Escape');
+    await expect(tags.getByRole('list', { name: 'Tags' }).locator('li[data-tag-type]')).toHaveText([
+      food.name,
+      meal.name,
+    ]);
+    const formAccessibility = await new AxeBuilder({ page }).analyze();
+    expect(formAccessibility.violations).toEqual([]);
+
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.getByRole('heading', { name: `Typed publication ${suffix}` })).toBeVisible();
+    const detailTags = page.getByRole('list', { name: 'Tags', exact: true });
+    await expect(detailTags.locator('li[data-tag-type]')).toHaveText([food.name, meal.name]);
+    await expect(detailTags.locator('li[data-tag-type="food_type"]')).toHaveCount(1);
+    await expect(detailTags.locator('li[data-tag-type="meal_type"]')).toHaveCount(1);
+
+    await page.getByRole('button', { name: 'Edit publication' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Edit publication' });
+    const editTags = dialog.getByRole('group', { name: 'Tags' });
+    await editTags.getByRole('button', { name: `Remove ${meal.name}` }).click();
+    await editTags.getByRole('button', { name: 'Add Meal Type' }).click();
+    const editMealOptions = page.getByRole('listbox', { name: 'Meal Type options' });
+    const editPicker = editMealOptions.locator('xpath=..');
+    const [editPickerBounds, dialogBounds] = await Promise.all([
+      editPicker.boundingBox(),
+      dialog.evaluate((element) => {
+        const bounds = element.getBoundingClientRect();
+        return {
+          left: bounds.left + element.clientLeft,
+          right: bounds.left + element.clientLeft + element.clientWidth,
+          top: bounds.top + element.clientTop,
+          bottom: bounds.top + element.clientTop + element.clientHeight,
+        };
+      }),
+    ]);
+    expect(editPickerBounds).not.toBeNull();
+    if (editPickerBounds) {
+      expect(editPickerBounds.x).toBeGreaterThanOrEqual(dialogBounds.left);
+      expect(editPickerBounds.x + editPickerBounds.width).toBeLessThanOrEqual(dialogBounds.right);
+      expect(editPickerBounds.y).toBeGreaterThanOrEqual(dialogBounds.top);
+      expect(editPickerBounds.y + editPickerBounds.height).toBeLessThanOrEqual(dialogBounds.bottom);
+    }
+    await page.getByRole('combobox', { name: 'Search Meal Type' }).fill(replacementMeal.name);
+    await editMealOptions.getByRole('option', { name: replacementMeal.name, exact: true }).click();
+    await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await expect(detailTags.locator('li[data-tag-type="meal_type"]')).toHaveCount(1);
+    await expect(detailTags).toContainText(replacementMeal.name);
+    await expect(detailTags).not.toContainText(meal.name);
+  } finally {
+    await deleteTestUser(request, user);
+  }
+});
+
+test('private recipe Lists show tags on desktop and keep them private @e2e @a11y', async ({
+  page,
+  request,
+}, testInfo) => {
   const user = await createTestUser(request);
   const config = await getLocalSupabaseConfig();
 
@@ -612,6 +993,12 @@ test('private recipe Lists show tags on desktop and keep them private @e2e @a11y
     for (const tagName of tagNames) {
       tags.push(await addTag(request, config, user, tagName));
     }
+    const typedTag = await addTagToSet(request, config, user, 'food_type', 'Typed List tag');
+    tags.push(typedTag);
+    const expectedTagNames = [
+      typedTag.name,
+      ...[...tagNames].sort((left, right) => left.localeCompare(right)),
+    ];
 
     const publicationResponse = await request.post(
       `${config.apiUrl}/rest/v1/rpc/create_publication`,
@@ -697,7 +1084,15 @@ test('private recipe Lists show tags on desktop and keep them private @e2e @a11y
       );
       const tagList = taggedRow.getByRole('list', { name: 'Tags' });
       await expect(tagList).toBeVisible();
-      await expect(tagList.locator('li')).toHaveText(tagNames);
+      await expect(tagList.locator('li')).toHaveText(expectedTagNames);
+      const typedChip = tagList.locator('li[data-tag-type="food_type"]');
+      await expect(typedChip).toHaveText(typedTag.name);
+      await expect(typedChip).toHaveAttribute('data-border-pattern', 'dashed');
+      await expect(typedChip).toHaveCSS('border-style', 'dashed');
+      await expect(typedChip).toHaveCSS('border-radius', '999px');
+      const ordinaryChip = tagList.locator('li[data-tag-type="ordinary"]');
+      await expect(ordinaryChip.first()).toHaveCSS('border-radius', '999px');
+      await expect(ordinaryChip.first()).toHaveCSS('border-width', '0px');
       await expect(untaggedRow.getByRole('list', { name: 'Tags' })).toHaveCount(0);
       const signals = taggedRow.locator('.recipe-explorer-list-signals');
       await expect(signals).toBeVisible();
@@ -795,10 +1190,22 @@ test('private recipe Lists show tags on desktop and keep them private @e2e @a11y
     await page.goto(`/r/${recipe.public_id}`);
     await expect(page.getByRole('heading', { name: taggedName })).toBeVisible();
     const publicText = (await page.locator('body').textContent()) ?? '';
-    for (const tagName of tagNames) expect(publicText).not.toContain(tagName);
-
+    for (const tagName of expectedTagNames) expect(publicText).not.toContain(tagName);
     const accessibility = await new AxeBuilder({ page }).analyze();
     expect(accessibility.violations).toEqual([]);
+
+    if (testInfo.project.name !== 'Fold 6') {
+      await page.goto(`/recipes/${taggedRecipe.id}`);
+      await expect(page.getByRole('heading', { name: taggedName })).toBeVisible();
+      const printDownloadPromise = page.waitForEvent('download');
+      await page.getByRole('button', { name: 'Print & Download' }).click();
+      await page.getByRole('menuitem', { name: 'Download HTML' }).click();
+      const printDownload = await printDownloadPromise;
+      const printPath = await printDownload.path();
+      if (!printPath) throw new Error('Expected the private recipe HTML download to have a path.');
+      const printHtml = await readFile(printPath, 'utf8');
+      for (const tagName of expectedTagNames) expect(printHtml).not.toContain(tagName);
+    }
   } finally {
     await deleteTestUser(request, user);
   }
@@ -879,7 +1286,14 @@ test('tag catalog is owner-scoped and rejects direct writes @e2e', async ({ requ
   try {
     const ownerCatalogResponse = await request.get(catalogUrl, { headers: ownerHeaders });
     expect(ownerCatalogResponse.ok(), await ownerCatalogResponse.text()).toBeTruthy();
-    expect(await ownerCatalogResponse.json()).toEqual([]);
+    const ownerCatalog = (await ownerCatalogResponse.json()) as {
+      id: string;
+      account_id: string;
+      name: string;
+    }[];
+    expect(ownerCatalog.length).toBeGreaterThan(0);
+    expect(ownerCatalog.every((tag) => tag.account_id === owner.id)).toBe(true);
+    expect(ownerCatalog.some((tag) => tag.name === 'wEeKnIgHt')).toBe(false);
     const ownerRevisionResponse = await request.get(revisionsUrl, { headers: ownerHeaders });
     expect(ownerRevisionResponse.ok(), await ownerRevisionResponse.text()).toBeTruthy();
     expect(await ownerRevisionResponse.json()).toEqual([{ revision: 1 }]);
@@ -940,32 +1354,52 @@ test('tag catalog is owner-scoped and rejects direct writes @e2e', async ({ requ
     expect(longTag.ok()).toBe(false);
 
     const ownerCatalogAfterAdd = await request.get(catalogUrl, { headers: ownerHeaders });
-    expect(await ownerCatalogAfterAdd.json()).toEqual([
-      { id: expect.any(String), account_id: owner.id, name: 'wEeKnIgHt' },
-    ]);
+    const ownerTagsAfterAdd = (await ownerCatalogAfterAdd.json()) as {
+      id: string;
+      account_id: string;
+      name: string;
+    }[];
+    expect(ownerTagsAfterAdd).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: expect.any(String),
+          account_id: owner.id,
+          name: 'wEeKnIgHt',
+        }),
+      ]),
+    );
+    expect(ownerTagsAfterAdd.every((tag) => tag.account_id === owner.id)).toBe(true);
     const ownerHistoryResponse = await request.get(
       `${config.apiUrl}/rest/v1/tag_catalog_history?select=actor_user_id,event_type,before_data,after_data&order=created_at.asc`,
       { headers: ownerHeaders },
     );
     expect(ownerHistoryResponse.ok(), await ownerHistoryResponse.text()).toBeTruthy();
-    expect(await ownerHistoryResponse.json()).toEqual([
-      {
-        actor_user_id: owner.id,
-        event_type: 'tag.added',
-        before_data: [],
-        after_data: [
-          expect.objectContaining({
-            id: expect.any(String),
-            name: 'wEeKnIgHt',
-            color_key: expect.any(String),
-          }),
-        ],
-      },
-    ]);
+    const ownerHistory = (await ownerHistoryResponse.json()) as {
+      actor_user_id: string;
+      event_type: string;
+      after_data: { name: string }[];
+    }[];
+    expect(
+      ownerHistory.some(
+        (event) =>
+          event.actor_user_id === owner.id &&
+          event.event_type === 'tag.added' &&
+          event.after_data.some((tag) => tag.name === 'wEeKnIgHt'),
+      ),
+    ).toBe(true);
 
     const otherCatalogResponse = await request.get(catalogUrl, { headers: otherHeaders });
     expect(otherCatalogResponse.ok(), await otherCatalogResponse.text()).toBeTruthy();
-    expect(await otherCatalogResponse.json()).toEqual([]);
+    const otherCatalog = (await otherCatalogResponse.json()) as {
+      id: string;
+      account_id: string;
+      name: string;
+    }[];
+    expect(otherCatalog.length).toBeGreaterThan(0);
+    expect(otherCatalog.every((tag) => tag.account_id === other.id)).toBe(true);
+    expect(
+      otherCatalog.some((tag) => ownerTagsAfterAdd.some((ownerTag) => ownerTag.id === tag.id)),
+    ).toBe(false);
     const otherRevisionResponse = await request.get(revisionsUrl, { headers: otherHeaders });
     expect(await otherRevisionResponse.json()).toEqual([{ revision: 1 }]);
   } finally {
@@ -1412,21 +1846,58 @@ test('tag merge and deletion preserve assignments without duplicates @e2e', asyn
       replacement_id: string | null;
       affected_recipe_ids: string[];
       affected_publication_ids: string[];
-      before_data: { id: string; name: string; color_key: string }[];
-      after_data: { id: string; name: string; color_key: string }[];
+      before_data: {
+        id: string;
+        name: string;
+        color_key: string;
+        tag_type: string;
+        sort_order: number;
+      }[];
+      after_data: {
+        id: string;
+        name: string;
+        color_key: string;
+        tag_type: string;
+        sort_order: number;
+      }[];
     }[];
-    expect(catalogHistory.find((event) => event.event_type === 'tag.merged')).toMatchObject({
+    const mergedEvent = catalogHistory.find((event) => event.event_type === 'tag.merged');
+    expect(mergedEvent).toMatchObject({
       actor_user_id: owner.id,
       tag_id: absorbed.id,
       replacement_id: survivor.id,
       affected_recipe_ids: [recipe.id],
       affected_publication_ids: [publicationId],
-      before_data: [
-        { id: survivor.id, name: 'Primary' },
-        { id: absorbed.id, name: 'Secondary' },
-      ],
-      after_data: [{ id: survivor.id, name: 'Primary' }],
     });
+    expect(mergedEvent?.before_data).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: survivor.id,
+          name: 'Primary',
+          color_key: survivor.color_key,
+          tag_type: 'ordinary',
+          sort_order: expect.any(Number),
+        }),
+        expect.objectContaining({
+          id: absorbed.id,
+          name: 'Secondary',
+          color_key: absorbed.color_key,
+          tag_type: 'ordinary',
+          sort_order: expect.any(Number),
+        }),
+      ]),
+    );
+    expect(mergedEvent?.after_data).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: survivor.id,
+          name: 'Primary',
+          color_key: survivor.color_key,
+          tag_type: 'ordinary',
+          sort_order: expect.any(Number),
+        }),
+      ]),
+    );
     const deletedSurvivorEvent = catalogHistory.find(
       (event) => event.event_type === 'tag.deleted' && event.tag_id === survivor.id,
     );
@@ -1436,13 +1907,35 @@ test('tag merge and deletion preserve assignments without duplicates @e2e', asyn
       affected_recipe_ids: [recipe.id],
       affected_publication_ids: [publicationId],
     });
-    expect(deletedSurvivorEvent?.before_data).toEqual([
-      { id: survivor.id, name: 'Primary', color_key: survivor.color_key },
-      { id: replacement.id, name: 'Replacement', color_key: replacement.color_key },
-    ]);
-    expect(deletedSurvivorEvent?.after_data).toEqual([
-      { id: replacement.id, name: 'Replacement', color_key: replacement.color_key },
-    ]);
+    expect(deletedSurvivorEvent?.before_data).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: survivor.id,
+          name: 'Primary',
+          color_key: survivor.color_key,
+          tag_type: 'ordinary',
+          sort_order: expect.any(Number),
+        }),
+        expect.objectContaining({
+          id: replacement.id,
+          name: 'Replacement',
+          color_key: replacement.color_key,
+          tag_type: 'ordinary',
+          sort_order: expect.any(Number),
+        }),
+      ]),
+    );
+    expect(deletedSurvivorEvent?.after_data).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: replacement.id,
+          name: 'Replacement',
+          color_key: replacement.color_key,
+          tag_type: 'ordinary',
+          sort_order: expect.any(Number),
+        }),
+      ]),
+    );
 
     const unusedTag = await addTag(request, config, owner, 'Unused');
     const deleteUnused = await request.post(`${config.apiUrl}/rest/v1/rpc/manage_tag_catalog`, {
@@ -1457,6 +1950,267 @@ test('tag merge and deletion preserve assignments without duplicates @e2e', asyn
     });
     expect(deleteUnused.ok(), await deleteUnused.text()).toBeTruthy();
     expect(await deleteUnused.json()).toBe(8);
+  } finally {
+    await deleteTestUser(request, owner);
+  }
+});
+
+test('Settings manages typed tag sets, ordering, colors, and assignments @e2e @a11y', async ({
+  page,
+  request,
+}, testInfo) => {
+  const owner = await createTestUser(request);
+  const config = await getLocalSupabaseConfig();
+  const headers = ownerHeaders(config, owner);
+  const candidate = await addTag(request, config, owner, 'Set conversion candidate');
+  const alternateCandidate = await addTag(request, config, owner, 'Set alternate candidate');
+
+  try {
+    const recipeResponse = await saveRecipeWithTags(
+      request,
+      config,
+      owner,
+      null,
+      null,
+      'Typed set assignment fixture',
+      [candidate.id],
+    );
+    expect(recipeResponse.ok(), await recipeResponse.text()).toBeTruthy();
+    const [recipe] = (await recipeResponse.json()) as { id: string; version: number }[];
+
+    await signIn(page, owner.email, owner.password);
+    await page.getByRole('link', { name: 'Settings' }).click();
+    await page.getByRole('tab', { name: 'Recipe data' }).click();
+    await page.waitForLoadState('networkidle');
+
+    const tagsSection = page.getByRole('region', { name: 'Tags' });
+    await tagsSection.getByRole('button', { name: 'Edit tags' }).click();
+    const foodSet = tagsSection.getByRole('region', { name: 'Food Type tag set' });
+    const foodToggle = foodSet.getByRole('button', { name: 'Food Type', exact: true });
+    await expect(foodToggle).toHaveAttribute('aria-expanded', 'false');
+    await foodToggle.click();
+    await expect(foodToggle).toHaveAttribute('aria-expanded', 'true');
+    await expect(foodSet).toHaveAttribute('data-border-pattern', 'dashed');
+    await expect(foodSet).toHaveCSS('border-top-color', 'rgb(216, 187, 135)');
+    const foodValues = foodSet.getByRole('region', { name: 'Food Type values' });
+    await foodValues.focus();
+    await expect(foodValues).toBeFocused();
+    await page.keyboard.press('End');
+    await expect.poll(() => foodValues.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+    await page.keyboard.press('Home');
+    await expect.poll(() => foodValues.evaluate((element) => element.scrollTop)).toBe(0);
+
+    await foodSet.getByRole('button', { name: 'Add existing tag to Food Type' }).click();
+    await foodSet
+      .getByRole('combobox', { name: 'Ordinary tag to add to Food Type' })
+      .selectOption(candidate.id);
+    await expect(foodSet).toContainText('1 recipe');
+    await expect(foodSet).toContainText('0 publications');
+    await foodSet.getByRole('button', { name: 'Confirm adding existing tag' }).click();
+    await expect(tagsSection.getByRole('status')).toContainText(
+      'Set conversion candidate added to Food Type.',
+    );
+
+    const readTag = async (id: string) => {
+      const response = await request.get(
+        `${config.apiUrl}/rest/v1/tags?select=id,name,tag_type,sort_order,color_key&id=eq.${id}`,
+        { headers },
+      );
+      expect(response.ok(), await response.text()).toBeTruthy();
+      const [tag] = (await response.json()) as {
+        id: string;
+        name: string;
+        tag_type: string;
+        sort_order: number;
+        color_key: string;
+      }[];
+      expect(tag).toBeDefined();
+      return tag;
+    };
+
+    expect(await readTag(candidate.id)).toMatchObject({
+      id: candidate.id,
+      tag_type: 'food_type',
+    });
+    const preservedAssignment = await request.get(
+      `${config.apiUrl}/rest/v1/recipe_tags?select=tag_id&recipe_id=eq.${recipe.id}`,
+      { headers },
+    );
+    expect(await preservedAssignment.json()).toEqual([{ tag_id: candidate.id }]);
+    await foodSet.getByRole('button', { name: 'Add existing tag to Food Type' }).click();
+    const availableFoodTags = foodSet.getByRole('combobox', {
+      name: 'Ordinary tag to add to Food Type',
+    });
+    await expect(availableFoodTags.locator(`option[value="${candidate.id}"]`)).toHaveCount(0);
+    await expect(availableFoodTags.locator(`option[value="${alternateCandidate.id}"]`)).toHaveCount(
+      1,
+    );
+    await foodSet.getByRole('button', { name: 'Cancel', exact: true }).click();
+
+    const addSetValue = async (set: import('@playwright/test').Locator, name: string) => {
+      const input = set.getByRole('textbox', { name: 'Add Food Type' });
+      await input.fill(name);
+      await set.getByRole('button', { name: `Add ${name}` }).click();
+      await expect(tagsSection.getByRole('status')).toContainText(`${name} added to Food Type.`);
+      const response = await request.get(
+        `${config.apiUrl}/rest/v1/tags?select=id,name,tag_type,sort_order,color_key&name=eq.${encodeURIComponent(name)}`,
+        { headers },
+      );
+      expect(response.ok(), await response.text()).toBeTruthy();
+      const [tag] = (await response.json()) as {
+        id: string;
+        name: string;
+        tag_type: string;
+        sort_order: number;
+        color_key: string;
+      }[];
+      expect(tag).toMatchObject({ name, tag_type: 'food_type' });
+      return tag;
+    };
+
+    const valueA = await addSetValue(foodSet, 'SetValueA');
+    const valueB = await addSetValue(foodSet, 'SetValueB');
+    await expect(foodSet.getByRole('button', { name: 'Edit SetValueA' })).toHaveCSS(
+      'border-top-style',
+      'dashed',
+    );
+    await foodSet.getByRole('button', { name: 'Move SetValueB up' }).click();
+    await expect
+      .poll(async () => {
+        const [first, second] = await Promise.all([readTag(valueA.id), readTag(valueB.id)]);
+        return second.sort_order < first.sort_order;
+      })
+      .toBe(true);
+
+    await foodSet.getByRole('button', { name: 'Change Food Type color' }).click();
+    await foodSet
+      .getByRole('group', { name: 'Color for Food Type' })
+      .getByRole('button', { name: 'Set Food Type color to Mint' })
+      .click();
+    await expect(tagsSection.getByRole('status')).toContainText('Tag set color updated.');
+    for (const tagId of [candidate.id, valueA.id, valueB.id]) {
+      await expect.poll(async () => (await readTag(tagId)).color_key).toBe('mint');
+    }
+
+    const mealSet = tagsSection.getByRole('region', { name: 'Meal Type tag set' });
+    await expect(mealSet).toHaveAttribute('data-border-pattern', 'dot');
+    await mealSet.getByRole('button', { name: 'Meal Type', exact: true }).click();
+    const duplicateInput = mealSet.getByRole('textbox', { name: 'Add Meal Type' });
+    await duplicateInput.fill('SetValueA');
+    await mealSet.getByRole('button', { name: 'Add SetValueA' }).click();
+    await expect(tagsSection.getByRole('alert')).toContainText(
+      /already belongs to another tag set/i,
+    );
+    await duplicateInput.fill('MealOnly');
+    await mealSet.getByRole('button', { name: 'Add MealOnly' }).click();
+    await expect(tagsSection.getByRole('status')).toContainText('MealOnly added to Meal Type.');
+    const mealTagResponse = await request.get(
+      `${config.apiUrl}/rest/v1/tags?select=id,name,tag_type&name=eq.MealOnly`,
+      { headers },
+    );
+    const [mealTag] = (await mealTagResponse.json()) as {
+      id: string;
+      name: string;
+      tag_type: string;
+    }[];
+    expect(mealTag).toMatchObject({ name: 'MealOnly', tag_type: 'meal_type' });
+    await expect(mealSet.getByRole('button', { name: 'Edit MealOnly' })).toHaveCSS(
+      'border-top-width',
+      '1px',
+    );
+    await expect(mealSet.getByRole('button', { name: 'Edit MealOnly' })).toHaveCSS(
+      'border-top-style',
+      'dotted',
+    );
+    const cuisineSet = tagsSection.getByRole('region', { name: 'Cuisine tag set' });
+    await cuisineSet.getByRole('button', { name: 'Cuisine', exact: true }).click();
+    await expect(cuisineSet).toHaveAttribute('data-border-pattern', 'solid');
+    const cuisineValue = cuisineSet
+      .getByRole('region', { name: 'Cuisine values' })
+      .locator('[data-tag-row]')
+      .first();
+    await expect(cuisineValue.getByRole('button', { name: /^Edit / })).toHaveCSS(
+      'border-top-style',
+      'solid',
+    );
+    await expect(cuisineValue.getByRole('button', { name: /^Edit / })).toHaveCSS(
+      'border-top-width',
+      '2px',
+    );
+
+    await foodSet
+      .getByRole('button', { name: 'Remove Set conversion candidate from Food Type' })
+      .click();
+    const removePane = tagsSection.getByRole('region', {
+      name: 'Remove Set conversion candidate from Food Type',
+    });
+    await expect(removePane).toContainText(/assignments will stay on this tag/i);
+    await removePane.getByRole('button', { name: 'Confirm removal from set' }).click();
+    await expect(tagsSection.getByRole('status')).toContainText('Tag removed from set.');
+    expect(await readTag(candidate.id)).toMatchObject({
+      id: candidate.id,
+      tag_type: 'ordinary',
+      color_key: 'mint',
+    });
+    const retainedAssignment = await request.get(
+      `${config.apiUrl}/rest/v1/recipe_tags?select=tag_id&recipe_id=eq.${recipe.id}`,
+      { headers },
+    );
+    expect(await retainedAssignment.json()).toEqual([{ tag_id: candidate.id }]);
+    await foodSet.getByRole('button', { name: 'Add existing tag to Food Type' }).click();
+    const availableFoodTagsAfterRemoval = foodSet.getByRole('combobox', {
+      name: 'Ordinary tag to add to Food Type',
+    });
+    await expect(
+      availableFoodTagsAfterRemoval.locator(`option[value="${candidate.id}"]`),
+    ).toHaveCount(1);
+    await expect(
+      availableFoodTagsAfterRemoval.locator(`option[value="${alternateCandidate.id}"]`),
+    ).toHaveCount(1);
+    await foodSet.getByRole('button', { name: 'Cancel', exact: true }).click();
+
+    const revisionResponse = await request.get(
+      `${config.apiUrl}/rest/v1/tag_catalog_revisions?select=revision`,
+      { headers },
+    );
+    const [{ revision }] = (await revisionResponse.json()) as { revision: number }[];
+    const crossSetMerge = await request.post(`${config.apiUrl}/rest/v1/rpc/manage_tag_catalog`, {
+      headers,
+      data: {
+        p_action: 'merge',
+        p_expected_revision: revision,
+        p_tag_id: valueA.id,
+        p_name: null,
+        p_replacement_id: mealTag.id,
+      },
+    });
+    expect(crossSetMerge.ok()).toBe(false);
+    expect(await crossSetMerge.text()).toMatch(/different sets/i);
+
+    const desktopValue = foodSet.getByRole('button', { name: 'Edit SetValueA' });
+    const desktopValueBounds = await desktopValue.boundingBox();
+    expect(desktopValueBounds?.height).toBeLessThan(60);
+    await page.screenshot({
+      path: testInfo.outputPath('typed-tag-sets-desktop.png'),
+      fullPage: true,
+    });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
+      .toBe(true);
+    const mobileValue = foodSet.getByRole('button', { name: 'Edit SetValueA' });
+    await expect(mobileValue).toBeVisible();
+    const mobileValueBounds = await mobileValue.boundingBox();
+    expect(mobileValueBounds?.height).toBeLessThan(60);
+    const accessibility = await new AxeBuilder({ page }).analyze();
+    expect(accessibility.violations).toEqual([]);
+    await foodValues.evaluate((element) => {
+      element.scrollTop = 0;
+    });
+    await foodToggle.scrollIntoViewIfNeeded();
+    await page.screenshot({
+      path: testInfo.outputPath('typed-tag-sets-mobile-viewport.png'),
+    });
   } finally {
     await deleteTestUser(request, owner);
   }

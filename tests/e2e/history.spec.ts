@@ -34,6 +34,58 @@ async function getPicklistId(
   return result.id;
 }
 
+async function getTagId(
+  request: import('@playwright/test').APIRequestContext,
+  config: LocalSupabaseConfig,
+  user: TestUser,
+  tagType: string,
+  name: string,
+) {
+  const url = new URL(`${config.apiUrl}/rest/v1/tags`);
+  url.searchParams.set('select', 'id');
+  url.searchParams.set('tag_type', `eq.${tagType}`);
+  url.searchParams.set('name', `eq.${name}`);
+  const response = await request.get(url.toString(), { headers: ownerHeaders(config, user) });
+  expect(response.ok()).toBeTruthy();
+  const [result] = (await response.json()) as { id: string }[];
+  expect(result).toBeDefined();
+  return result.id;
+}
+
+async function addOrdinaryTag(
+  request: import('@playwright/test').APIRequestContext,
+  config: LocalSupabaseConfig,
+  user: TestUser,
+  name: string,
+) {
+  const headers = ownerHeaders(config, user);
+  const revisionsResponse = await request.get(
+    `${config.apiUrl}/rest/v1/tag_catalog_revisions?select=revision`,
+    { headers },
+  );
+  expect(revisionsResponse.ok()).toBeTruthy();
+  const [{ revision }] = (await revisionsResponse.json()) as { revision: number }[];
+  const response = await request.post(`${config.apiUrl}/rest/v1/rpc/manage_tag_catalog`, {
+    headers,
+    data: {
+      p_action: 'add',
+      p_expected_revision: revision,
+      p_tag_id: null,
+      p_name: name,
+      p_replacement_id: null,
+    },
+  });
+  expect(response.ok(), await response.text()).toBeTruthy();
+  const tagsResponse = await request.get(
+    `${config.apiUrl}/rest/v1/tags?select=id,name&name=eq.${encodeURIComponent(name)}`,
+    { headers },
+  );
+  expect(tagsResponse.ok()).toBeTruthy();
+  const [tag] = (await tagsResponse.json()) as { id: string; name: string }[];
+  expect(tag).toBeDefined();
+  return tag.id;
+}
+
 async function saveRecipe(
   request: import('@playwright/test').APIRequestContext,
   config: LocalSupabaseConfig,
@@ -109,14 +161,13 @@ test('active recipe owners can review readable, private change history @e2e @a11
   const config = await getLocalSupabaseConfig();
 
   try {
-    const roastId = await getPicklistId(request, config, owner, 'food_type', 'Roast');
-    const casseroleId = await getPicklistId(request, config, owner, 'food_type', 'Casserole');
-    const dinnerId = await getPicklistId(request, config, owner, 'meal_type', 'Dinner');
-    const lunchId = await getPicklistId(request, config, owner, 'meal_type', 'Lunch');
+    const roastId = await getTagId(request, config, owner, 'food_type', 'Roast');
+    const casseroleId = await getTagId(request, config, owner, 'food_type', 'Casserole');
+    const dinnerId = await getTagId(request, config, owner, 'meal_type', 'Dinner');
+    const lunchId = await getTagId(request, config, owner, 'meal_type', 'Lunch');
     const prepTimeTypeId = await getPicklistId(request, config, owner, 'time_type', 'Prep');
     const created = await saveRecipe(request, config, owner, {
-      p_food_type_id: roastId,
-      p_meal_type_ids: [dinnerId],
+      p_tag_ids: [roastId, dinnerId],
       p_time_entries: [{ time_type_id: prepTimeTypeId, minutes: 20, position: 0 }],
       p_prep_ahead_markdown: 'Soak potatoes overnight.',
     });
@@ -124,8 +175,7 @@ test('active recipe owners can review readable, private change history @e2e @a11
       p_recipe_id: created.id,
       p_expected_version: created.version,
       p_name: 'Crispy herb roast potatoes',
-      p_food_type_id: casseroleId,
-      p_meal_type_ids: [lunchId],
+      p_tag_ids: [casseroleId, lunchId],
       p_time_entries: [{ time_type_id: prepTimeTypeId, minutes: 35, position: 0 }],
       p_prep_ahead_markdown: 'Drain and dry before roasting.',
     });
@@ -148,14 +198,18 @@ test('active recipe owners can review readable, private change history @e2e @a11
     expect(ownHistory[0].after_data.name).toBe('Crispy herb roast potatoes');
     expect(ownHistory[0].before_data.prep_ahead_markdown).toBe('Soak potatoes overnight.');
     expect(ownHistory[0].after_data.prep_ahead_markdown).toBe('Drain and dry before roasting.');
-    expect(ownHistory[0].before_data.picklists).toMatchObject({
-      food_type: 'Roast',
-      meal_type: ['Dinner'],
-    });
-    expect(ownHistory[0].after_data.picklists).toMatchObject({
-      food_type: 'Casserole',
-      meal_type: ['Lunch'],
-    });
+    expect(ownHistory[0].before_data.tags).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ name: 'Roast', tag_type: 'food_type' }),
+        expect.objectContaining({ name: 'Dinner', tag_type: 'meal_type' }),
+      ]),
+    );
+    expect(ownHistory[0].after_data.tags).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ name: 'Casserole', tag_type: 'food_type' }),
+        expect.objectContaining({ name: 'Lunch', tag_type: 'meal_type' }),
+      ]),
+    );
 
     const otherHistoryResponse = await request.get(historyUrl.toString(), {
       headers: ownerHeaders(config, other),
@@ -193,12 +247,9 @@ test('active recipe owners can review readable, private change history @e2e @a11
     await expect(events.nth(0)).toContainText('Drain and dry before roasting.');
     await expect(events.nth(0)).toContainText('20 min');
     await expect(events.nth(0)).toContainText('35 min');
-    await expect(events.nth(0)).toContainText(
-      'Food type: Roast; Publication: Recipe Tin; Meal type: Dinner',
-    );
-    await expect(events.nth(0)).toContainText(
-      'Food type: Casserole; Publication: Recipe Tin; Meal type: Lunch',
-    );
+    await expect(events.nth(0)).toContainText('Tags');
+    await expect(events.nth(0)).toContainText('Before: Dinner, Roast');
+    await expect(events.nth(0)).toContainText('After: Casserole, Lunch');
     await expect(events.nth(1)).toContainText('Recipe created');
     const breadcrumb = page.getByRole('navigation', { name: 'Breadcrumb' });
     await expect(breadcrumb.getByRole('link')).toHaveText([
@@ -371,49 +422,39 @@ test('multi-recipe catalog rewrites retain each recipe before snapshot @e2e', as
   const config = await getLocalSupabaseConfig();
 
   try {
-    const breakfastId = await getPicklistId(request, config, owner, 'meal_type', 'Breakfast');
-    const dinnerId = await getPicklistId(request, config, owner, 'meal_type', 'Dinner');
-    const lunchId = await getPicklistId(request, config, owner, 'meal_type', 'Lunch');
-    const revisionUrl = new URL(`${config.apiUrl}/rest/v1/recipe_picklist_revisions`);
+    const sourceTagId = await addOrdinaryTag(request, config, owner, 'History Merge Source');
+    const targetTagId = await addOrdinaryTag(request, config, owner, 'History Merge Target');
+    const sourceRecipe = await saveRecipe(request, config, owner, {
+      p_name: 'First tag history recipe',
+      p_tag_ids: [sourceTagId],
+    });
+    const secondSourceRecipe = await saveRecipe(request, config, owner, {
+      p_name: 'Second tag history recipe',
+      p_tag_ids: [sourceTagId],
+    });
+    const revisionUrl = new URL(`${config.apiUrl}/rest/v1/tag_catalog_revisions`);
     revisionUrl.searchParams.set('select', 'revision');
-    revisionUrl.searchParams.set('category', 'eq.meal_type');
     const revisionResponse = await request.get(revisionUrl.toString(), {
       headers: ownerHeaders(config, owner),
     });
     expect(revisionResponse.ok()).toBeTruthy();
     const [{ revision }] = (await revisionResponse.json()) as { revision: number }[];
 
-    const breakfastRecipe = await saveRecipe(request, config, owner, {
-      p_name: 'Breakfast history recipe',
-      p_meal_type_ids: [breakfastId],
-    });
-    const dinnerRecipe = await saveRecipe(request, config, owner, {
-      p_name: 'Dinner history recipe',
-      p_meal_type_ids: [dinnerId],
-    });
-    const mergeResponse = await request.post(
-      `${config.apiUrl}/rest/v1/rpc/manage_recipe_picklist`,
-      {
-        headers: ownerHeaders(config, owner),
-        data: {
-          p_action: 'merge',
-          p_category: 'meal_type',
-          p_expected_revision: revision,
-          p_value_id: null,
-          p_value: null,
-          p_ordered_ids: [],
-          p_source_ids: [breakfastId, dinnerId],
-          p_target_id: lunchId,
-          p_replacement_id: null,
-          p_clear_optional: false,
-        },
+    const mergeResponse = await request.post(`${config.apiUrl}/rest/v1/rpc/manage_tag_catalog`, {
+      headers: ownerHeaders(config, owner),
+      data: {
+        p_action: 'merge',
+        p_expected_revision: revision,
+        p_tag_id: sourceTagId,
+        p_name: null,
+        p_replacement_id: targetTagId,
       },
-    );
+    });
     expect(mergeResponse.ok(), await mergeResponse.text()).toBeTruthy();
 
     const historyUrl = new URL(`${config.apiUrl}/rest/v1/recipe_history`);
     historyUrl.searchParams.set('select', 'record_id,before_data,after_data');
-    historyUrl.searchParams.set('record_id', `in.(${breakfastRecipe.id},${dinnerRecipe.id})`);
+    historyUrl.searchParams.set('record_id', `in.(${sourceRecipe.id},${secondSourceRecipe.id})`);
     historyUrl.searchParams.set('event_type', 'eq.recipe.updated');
     const historyResponse = await request.get(historyUrl.toString(), {
       headers: ownerHeaders(config, owner),
@@ -421,18 +462,22 @@ test('multi-recipe catalog rewrites retain each recipe before snapshot @e2e', as
     expect(historyResponse.ok()).toBeTruthy();
     const histories = (await historyResponse.json()) as {
       record_id: string;
-      before_data: { picklists: { meal_type: string[] } };
-      after_data: { picklists: { meal_type: string[] } };
+      before_data: { tags: { name: string }[] };
+      after_data: { tags: { name: string }[] };
     }[];
     expect(histories).toHaveLength(2);
     const byRecord = new Map(histories.map((event) => [event.record_id, event]));
-    expect(byRecord.get(breakfastRecipe.id)?.before_data.picklists.meal_type).toEqual([
-      'Breakfast',
-    ]);
-    expect(byRecord.get(dinnerRecipe.id)?.before_data.picklists.meal_type).toEqual(['Dinner']);
-    expect(histories.every((event) => event.after_data.picklists.meal_type.includes('Lunch'))).toBe(
-      true,
+    expect(byRecord.get(sourceRecipe.id)?.before_data.tags.map((tag) => tag.name)).toContain(
+      'History Merge Source',
     );
+    expect(byRecord.get(secondSourceRecipe.id)?.before_data.tags.map((tag) => tag.name)).toContain(
+      'History Merge Source',
+    );
+    expect(
+      histories.every((event) =>
+        event.after_data.tags.some((tag) => tag.name === 'History Merge Target'),
+      ),
+    ).toBe(true);
   } finally {
     await deleteTestUser(request, owner);
   }

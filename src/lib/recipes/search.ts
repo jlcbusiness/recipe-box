@@ -1,4 +1,5 @@
 import 'server-only';
+import type { ExplorerTagResultMode } from '../explorer-state';
 import { QueryLogicError } from '../query-logic';
 import type { RecipeSupabaseClient } from './data';
 import type { StandardNutrientKey } from './nutrition-rules';
@@ -30,14 +31,12 @@ export type RecipeSearchFilterField =
   | 'main_ingredient_text'
   | 'state'
   | 'visibility'
-  | 'food_type'
   | 'verdict'
   | 'enthusiasm'
   | 'publication_id'
-  | 'meal_type'
-  | 'cuisine'
   | 'equipment'
   | 'tag'
+  | 'tag_type'
   | 'opinion'
   | 'publication_source'
   | 'score'
@@ -83,12 +82,12 @@ export type RecipeSearchColumnKey =
   | 'publication_source';
 export type RecipeSearchColumnFilterField = `column_${RecipeSearchColumnKey}`;
 export type RecipeSearchColumnSelections = Partial<Record<RecipeSearchColumnKey, string[]>>;
+export type RecipeSearchTagResultMode = ExplorerTagResultMode;
 export const recipeSearchGenericColumnKeys = [
   'occasion_details',
   'serves',
   'makes',
   'equipment',
-  'cuisine',
   'tags',
   'main_ingredients',
   ...STANDARD_NUTRIENT_KEYS,
@@ -109,8 +108,6 @@ export type RecipeSearchFacetField =
   | 'state'
   | 'total_time_minutes'
   | 'opinion'
-  | 'meal_type'
-  | 'food_type'
   | 'publication_page'
   | 'recipe_url'
   | 'citation'
@@ -128,9 +125,6 @@ export type RecipeSearchSortKey =
   | 'occasion_details'
   | 'serves'
   | 'equipment'
-  | 'food_type'
-  | 'meal_type'
-  | 'cuisine'
   | 'tags'
   | 'main_ingredients'
   | 'total_time_minutes'
@@ -194,6 +188,7 @@ export function parseRecipeSearchFilters(
 
 export function parseRecipeSearchColumnFilters(
   params: Record<string, string | string[] | undefined>,
+  tagResult: RecipeSearchTagResultMode = parseRecipeSearchTagResult(params.column_tags_result),
 ): { filters: RecipeSearchFilter[]; selections: RecipeSearchColumnSelections } {
   const definitions: {
     key: RecipeSearchColumnKey;
@@ -212,8 +207,6 @@ export function parseRecipeSearchColumnFilters(
       numeric: true,
     },
     { key: 'opinion', parameter: 'column_opinion', field: 'opinion' },
-    { key: 'meal_type', parameter: 'column_meal_type', field: 'meal_type' },
-    { key: 'food_type', parameter: 'column_food_type', field: 'food_type' },
     {
       key: 'publication_page',
       parameter: 'column_publication_page',
@@ -240,7 +233,7 @@ export function parseRecipeSearchColumnFilters(
     selections[definition.key] = selected;
     filters.push({
       field: definition.field,
-      operator: definition.key === 'meal_type' ? 'contains_any' : 'in',
+      operator: 'in',
       value: definition.numeric
         ? selected.map((value) => (value === '__blank__' ? value : Number(value)))
         : selected,
@@ -257,12 +250,19 @@ export function parseRecipeSearchColumnFilters(
     selections[key] = selected;
     filters.push({
       field: `column_${key}`,
-      operator: 'in',
+      operator: key === 'tags' && tagResult === 'all' ? 'contains_all' : 'in',
       value: selected,
     });
   }
 
   return { filters, selections };
+}
+
+export function parseRecipeSearchTagResult(
+  input: string | string[] | undefined,
+): RecipeSearchTagResultMode {
+  const value = Array.isArray(input) ? input[0] : input;
+  return value === 'all' ? 'all' : 'any';
 }
 
 export async function getRecipeSearchFacetValues(

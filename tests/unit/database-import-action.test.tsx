@@ -52,6 +52,10 @@ describe('database import action', () => {
       mediaCount: 0,
       preferences: ['volume_system'],
       privacy: { privateRecipes: 1, publicRecipes: 0 },
+      tagRevisions: { catalog: 4, assignments: 9 },
+      tagReviewReady: false,
+      tagReviewMessage: 'Choose the import actions to calculate tag changes.',
+      tagTypeChanges: [],
       conflicts: [
         {
           kind: 'publication',
@@ -85,6 +89,25 @@ describe('database import action', () => {
         new Response(JSON.stringify({ path: importPath, token: 'signed-token' }), { status: 201 }),
       )
       .mockResolvedValueOnce(new Response(JSON.stringify(preview), { status: 200 }))
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            ...preview,
+            tagReviewReady: true,
+            tagTypeChanges: [
+              {
+                tagId: '12121212-1212-4121-8121-121212121212',
+                tagName: 'Breakfast',
+                previousType: 'ordinary',
+                nextType: 'food_type',
+                recipeAssignmentCount: 2,
+                publicationAssignmentCount: 1,
+              },
+            ],
+          }),
+          { status: 200 },
+        ),
+      )
       .mockResolvedValueOnce(new Response(JSON.stringify({ imported: true }), { status: 200 }))
       .mockResolvedValueOnce(
         new Response(JSON.stringify({ cancelled: true, cleanupPending: false }), { status: 200 }),
@@ -115,12 +138,21 @@ describe('database import action', () => {
     fireEvent.click(within(dialog).getByLabelText('Replace existing entries'));
     expect((importButton as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(within(dialog).getByLabelText('Use settings from this archive'));
-    expect((importButton as HTMLButtonElement).disabled).toBe(false);
+    expect(await within(dialog).findByText('Breakfast')).toBeTruthy();
+    await waitFor(() => expect((importButton as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(importButton);
 
     await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
-    expect(fetchMock).toHaveBeenCalledTimes(4);
+    expect(fetchMock).toHaveBeenCalledTimes(5);
     expect(JSON.parse(String(fetchMock.mock.calls[2][1]?.body))).toMatchObject({
+      choices: {
+        'publication:cccccccc-cccc-4ccc-8ccc-cccccccccccc': {
+          action: 'replace',
+          targetId: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+        },
+      },
+    });
+    expect(JSON.parse(String(fetchMock.mock.calls[3][1]?.body))).toMatchObject({
       path: importPath,
       choices: {
         'publication:cccccccc-cccc-4ccc-8ccc-cccccccccccc': {
@@ -147,6 +179,8 @@ describe('database import action', () => {
         },
       ],
       accountPreferencesAction: 'archive',
+      tagRevisions: { catalog: 4, assignments: 9 },
+      tagTypeChanges: [expect.objectContaining({ tagName: 'Breakfast', recipeAssignmentCount: 2 })],
     });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(screen.getByRole('status').textContent).toBe('Import complete.');
@@ -175,6 +209,9 @@ describe('database import action', () => {
       mediaCount: 0,
       preferences: [],
       privacy: { privateRecipes: 1, publicRecipes: 0 },
+      tagRevisions: { catalog: 4, assignments: 9 },
+      tagReviewReady: false,
+      tagTypeChanges: [],
       conflicts: [
         {
           kind: 'recipe' as const,
@@ -192,6 +229,12 @@ describe('database import action', () => {
         new Response(JSON.stringify({ path: importPath, token: 'signed-token' }), { status: 201 }),
       )
       .mockResolvedValueOnce(new Response(JSON.stringify(preview), { status: 200 }))
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ ...preview, tagReviewReady: true }), { status: 200 }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ ...preview, tagReviewReady: true }), { status: 200 }),
+      )
       .mockResolvedValueOnce(
         new Response(
           JSON.stringify({ imported: true, destination: { type: 'recipe', id: recipeId } }),
@@ -215,11 +258,14 @@ describe('database import action', () => {
     expect(screen.getByText('recipe.zip')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Review recipe' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Cancel import' })).toBeNull();
-    fireEvent.click(
-      within(screen.getByRole('dialog')).getByRole('button', { name: 'Import recipe' }),
-    );
+    const importButton = within(screen.getByRole('dialog')).getByRole('button', {
+      name: 'Import recipe',
+    });
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(4));
+    await waitFor(() => expect((importButton as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(importButton);
     await waitFor(() => expect(push).toHaveBeenCalledWith(`/recipes/${recipeId}`));
-    expect(JSON.parse(String(fetchMock.mock.calls[2][1]?.body))).toMatchObject({
+    expect(JSON.parse(String(fetchMock.mock.calls[4][1]?.body))).toMatchObject({
       expectedScope: 'recipe',
       recipeDestinationPublicationIds: {
         [importedRecipeId]: otherPublicationId,
@@ -251,6 +297,9 @@ describe('database import action', () => {
       mediaCount: 0,
       preferences: [],
       privacy: { privateRecipes: 1, publicRecipes: 0 },
+      tagRevisions: { catalog: 4, assignments: 9 },
+      tagReviewReady: false,
+      tagTypeChanges: [],
       conflicts: [
         {
           kind: 'recipe' as const,
@@ -274,6 +323,9 @@ describe('database import action', () => {
         new Response(JSON.stringify({ path: importPath, token: 'signed-token' }), { status: 201 }),
       )
       .mockResolvedValueOnce(new Response(JSON.stringify(preview), { status: 200 }))
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ ...preview, tagReviewReady: true }), { status: 200 }),
+      )
       .mockResolvedValueOnce(
         new Response(
           JSON.stringify({ imported: true, destination: { type: 'recipe', id: recipeId } }),
@@ -311,12 +363,14 @@ describe('database import action', () => {
         .checked,
     ).toBe(true);
     expect(screen.queryByLabelText('Destination publication')).toBeNull();
-    fireEvent.click(
-      within(screen.getByRole('dialog')).getByRole('button', { name: 'Import recipe' }),
-    );
+    const importButton = within(screen.getByRole('dialog')).getByRole('button', {
+      name: 'Import recipe',
+    });
+    await waitFor(() => expect((importButton as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(importButton);
 
     await waitFor(() => expect(push).toHaveBeenCalledWith(`/recipes/${recipeId}`));
-    expect(JSON.parse(String(fetchMock.mock.calls[2][1]?.body))).toMatchObject({
+    expect(JSON.parse(String(fetchMock.mock.calls[3][1]?.body))).toMatchObject({
       recipeDestinationPublicationIds: {
         [importedRecipeId]: currentPublicationId,
       },
@@ -336,6 +390,9 @@ describe('database import action', () => {
       preferences: [],
       privacy: { privateRecipes: 0, publicRecipes: 0 },
       conflicts: [],
+      tagRevisions: { catalog: 4, assignments: 9 },
+      tagReviewReady: true,
+      tagTypeChanges: [],
     });
     const fetchMock = vi
       .fn()
@@ -389,6 +446,9 @@ describe('database import action', () => {
       mediaCount: 0,
       preferences: [],
       privacy: { privateRecipes: 1, publicRecipes: 0 },
+      tagRevisions: { catalog: 4, assignments: 9 },
+      tagReviewReady: false,
+      tagTypeChanges: [],
       conflicts: [
         {
           kind: 'recipe' as const,
@@ -406,6 +466,9 @@ describe('database import action', () => {
         new Response(JSON.stringify({ path: importPath, token: 'signed-token' }), { status: 201 }),
       )
       .mockResolvedValueOnce(new Response(JSON.stringify(preview), { status: 200 }));
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ ...preview, tagReviewReady: true }), { status: 200 }),
+    );
     vi.stubGlobal('fetch', fetchMock);
 
     render(<ImportAction compact scope={{ type: 'recipe' }} triggerLabel="Import recipe" />);
@@ -423,7 +486,7 @@ describe('database import action', () => {
     const importButton = within(dialog).getByRole('button', { name: 'Import recipe' });
     expect((importButton as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(within(choice).getByRole('radio', { name: 'Duplicate' }));
-    expect((importButton as HTMLButtonElement).disabled).toBe(false);
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect((importButton as HTMLButtonElement).disabled).toBe(false));
+    expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 });

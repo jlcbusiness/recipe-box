@@ -6,6 +6,11 @@
   outline-offset: 2px;
 }
 
+.recipe-attribution a {
+  text-decoration: none;
+  text-underline-offset: 2px;
+}
+
 .recipe-scaling-pane {
   position: fixed;
   z-index: 60;
@@ -333,16 +338,16 @@
   text-underline-offset: 3px;
 }
 
-.recipe-secondary-attribution {
-  margin: 4px 0 0;
-  color: var(--muted);
-  font-size: 13px;
-}
-
 section.recipe-detail-section .recipe-secondary-attribution a,
 section.recipe-detail-section .recipe-relationship-list a {
   color: var(--leaf);
   text-underline-offset: 3px;
+}
+
+.recipe-secondary-attribution {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 13px;
 }
 
 .recipe-relationship-list {
@@ -462,11 +467,6 @@ section.recipe-detail-section .recipe-relationship-list a {
 
 .recipe-attribution cite {
   font-style: italic;
-}
-
-.recipe-attribution a {
-  text-decoration: none;
-  text-underline-offset: 2px;
 }
 
 .recipe-attribution a:hover,

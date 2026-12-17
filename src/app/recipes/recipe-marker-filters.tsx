@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import type { FormEvent } from 'react';
+import type { ExplorerTagResultMode } from '../../lib/explorer-state';
 import type {
   RecipeSearchColumnSelections,
   RecipeSearchFilter,
@@ -32,6 +33,7 @@ export function RecipeMarkerFilters({
   filters,
   mainIngredientsOnly = false,
   query,
+  tagResultMode = 'any',
   sort,
   tab,
   view,
@@ -42,6 +44,7 @@ export function RecipeMarkerFilters({
   filters: RecipeSearchFilter[];
   mainIngredientsOnly?: boolean;
   query?: string;
+  tagResultMode?: ExplorerTagResultMode;
   sort: RecipeSearchSortKey;
   tab?: string;
   view: 'details' | 'grid' | 'list';
@@ -124,6 +127,7 @@ export function RecipeMarkerFilters({
           <input name="sort" type="hidden" value={sort} />
           <input name="direction" type="hidden" value={direction} />
           <input name="view" type="hidden" value={view} />
+          {tagResultMode === 'all' && <input name="column_tags_result" type="hidden" value="all" />}
           {Object.entries(columnSelections).flatMap(([key, values]) => {
             if (values === undefined) return [];
             const name = `column_${key}`;

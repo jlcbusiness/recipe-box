@@ -10,14 +10,7 @@ export type RecipePicklistActionState = {
   message?: string;
 };
 
-export type EditorPicklistCategory =
-  | 'food_type'
-  | 'meal_type'
-  | 'cuisine'
-  | 'equipment'
-  | 'informal_unit'
-  | 'time_type'
-  | 'preparation';
+export type EditorPicklistCategory = 'equipment' | 'informal_unit' | 'time_type' | 'preparation';
 
 export type RecipePicklistCreateResult = {
   value?: RecipePicklistValue;
@@ -26,9 +19,6 @@ export type RecipePicklistCreateResult = {
 };
 
 const categories = new Set([
-  'food_type',
-  'meal_type',
-  'cuisine',
   'equipment',
   'verdict',
   'enthusiasm',
@@ -38,9 +28,6 @@ const categories = new Set([
   'preparation',
 ]);
 const editorCategories = new Set<EditorPicklistCategory>([
-  'food_type',
-  'meal_type',
-  'cuisine',
   'equipment',
   'informal_unit',
   'time_type',

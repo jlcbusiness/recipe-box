@@ -237,6 +237,7 @@ async function activate(
   button: import('@playwright/test').Locator,
   isMobile: boolean,
 ) {
+  await expect(button).toBeEnabled();
   if (isMobile) {
     await button.tap();
   } else {

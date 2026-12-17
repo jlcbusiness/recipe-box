@@ -19,7 +19,7 @@ function relativeLuminance(hexColor: string) {
   const channels = hexColor
     .match(/[\da-f]{2}/gi)
     ?.map((channel) => Number.parseInt(channel, 16) / 255);
-  if (!channels || channels.length !== 3) throw new Error(`Invalid hex color: ${hexColor}`);
+  if (channels?.length !== 3) throw new Error(`Invalid hex color: ${hexColor}`);
   const linearChannels = channels.map((channel) =>
     channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4,
   );

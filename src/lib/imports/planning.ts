@@ -6,6 +6,7 @@ import {
   type PortableData,
 } from '../exports/rules';
 import { remapIngredientMentions } from '../recipes/instruction-rules';
+import { isTagType, type TagType } from '../recipes/tag-types';
 import { findImportMatches, normalizeImportName } from './rules';
 
 export type ImportChoice = {
@@ -20,6 +21,14 @@ export type ImportPlan = {
   reusedCatalogRecords: Array<{
     table: 'ingredients' | 'recipe_picklist_values' | 'tags';
     id: string;
+  }>;
+  tagTypeChanges: Array<{
+    tagId: string;
+    tagName: string;
+    previousType: TagType;
+    nextType: TagType;
+    recipeAssignmentCount: number;
+    publicationAssignmentCount: number;
   }>;
   reusedDensityIngredientIds: string[];
   idMappings: Record<ExportTableName, Map<string, string>>;
@@ -116,6 +125,98 @@ function mapCatalog(
     imported.push({ ...record, id });
   }
   return { imported, reused };
+}
+
+function mapTags(
+  incoming: ExportRecord[],
+  existing: ExportRecord[],
+  acceptedSourceIds: ReadonlySet<string>,
+  idMap: Map<string, string>,
+  createId: () => string,
+) {
+  const priority: Record<TagType, number> = {
+    ordinary: 0,
+    cuisine: 1,
+    meal_type: 2,
+    food_type: 3,
+  };
+  const imported: ExportRecord[] = [];
+  const reused: Array<{ table: 'ingredients' | 'recipe_picklist_values' | 'tags'; id: string }> =
+    [];
+  const reusedIds = new Set<string>();
+  const mappedByName = new Map<
+    string,
+    { id: string; tagType: TagType; record?: ExportRecord; existing?: ExportRecord }
+  >();
+  const changes = new Map<string, ImportPlan['tagTypeChanges'][number]>();
+
+  for (const record of incoming) {
+    const sourceId = String(record.id);
+    if (!acceptedSourceIds.has(sourceId)) continue;
+    const name = String(record.name ?? '');
+    const normalizedName = normalizeImportName(name);
+    if (!normalizedName) throw new Error('The import contains a blank tag name.');
+    if (
+      record.tag_type !== undefined &&
+      (typeof record.tag_type !== 'string' || !isTagType(record.tag_type))
+    ) {
+      throw new Error('The import contains an invalid tag type.');
+    }
+    const incomingType =
+      typeof record.tag_type === 'string' ? (record.tag_type as TagType) : 'ordinary';
+    let mapped = mappedByName.get(normalizedName);
+    if (!mapped) {
+      const candidates = existing.filter(
+        (item) => normalizeImportName(String(item.name ?? '')) === normalizedName,
+      );
+      if (candidates.length > 1) {
+        throw new Error('The destination tags contain ambiguous normalized names.');
+      }
+      const local = candidates[0];
+      if (local && typeof local.id === 'string') {
+        const localType = isTagType(String(local.tag_type))
+          ? (String(local.tag_type) as TagType)
+          : 'ordinary';
+        mapped = { id: local.id, tagType: localType, existing: local };
+      } else {
+        const created = { ...record, id: createId(), tag_type: incomingType };
+        imported.push(created);
+        mapped = {
+          id: String(created.id),
+          tagType: incomingType,
+          record: created,
+        };
+      }
+      mappedByName.set(normalizedName, mapped);
+    }
+
+    if (priority[incomingType] > priority[mapped.tagType]) {
+      mapped.tagType = incomingType;
+      if (mapped.record) {
+        mapped.record.tag_type = incomingType;
+      } else if (mapped.existing) {
+        const change = changes.get(mapped.id) ?? {
+          tagId: mapped.id,
+          tagName: String(mapped.existing.name ?? name),
+          previousType: isTagType(String(mapped.existing.tag_type))
+            ? (String(mapped.existing.tag_type) as TagType)
+            : 'ordinary',
+          nextType: incomingType,
+          recipeAssignmentCount: 0,
+          publicationAssignmentCount: 0,
+        };
+        change.nextType = incomingType;
+        changes.set(mapped.id, change);
+      }
+    }
+    idMap.set(sourceId, mapped.id);
+    if (mapped.existing && !reusedIds.has(mapped.id)) {
+      reusedIds.add(mapped.id);
+      reused.push({ table: 'tags', id: mapped.id });
+    }
+  }
+
+  return { imported, reused, mappedByName, changes };
 }
 
 export function planImport(
@@ -408,13 +509,43 @@ export function planImport(
     idMappings.ingredients,
     createId,
   );
-  const tags = mapCatalog(
-    'tags',
+  const assignedTagIds = new Set([
+    ...incoming.records.recipe_tags.map((record) => String(record.tag_id)),
+    ...incoming.records.publication_tags.map((record) => String(record.tag_id)),
+  ]);
+  const acceptedTagIds = new Set<string>();
+  for (const assignment of incoming.records.recipe_tags) {
+    const recipeId = String(assignment.recipe_id);
+    if (!keptRecipeIds.has(recipeId) && !omittedRecipeIds.has(recipeId)) {
+      acceptedTagIds.add(String(assignment.tag_id));
+    }
+  }
+  for (const assignment of incoming.records.publication_tags) {
+    if (!keptPublicationIds.has(String(assignment.publication_id))) {
+      acceptedTagIds.add(String(assignment.tag_id));
+    }
+  }
+  if (scope.type === 'database') {
+    for (const tag of incoming.records.tags) {
+      const sourceId = String(tag.id);
+      if (!assignedTagIds.has(sourceId)) acceptedTagIds.add(sourceId);
+    }
+  }
+  const tags = mapTags(
     incoming.records.tags,
     rowsFrom(existing, 'tags'),
+    acceptedTagIds,
     idMappings.tags,
     createId,
   );
+  for (const change of tags.changes.values()) {
+    change.recipeAssignmentCount = rowsFrom(existing, 'recipe_tags').filter(
+      (assignment) => assignment.tag_id === change.tagId,
+    ).length;
+    change.publicationAssignmentCount = rowsFrom(existing, 'publication_tags').filter(
+      (assignment) => assignment.tag_id === change.tagId,
+    ).length;
+  }
   const reusedCatalogRecords = [...ingredients.reused, ...picklists.reused, ...tags.reused];
   const reusedDensities = new Set(
     rowsFrom(existing, 'ingredient_densities')
@@ -495,6 +626,8 @@ export function planImport(
   records.ingredients = ingredients.imported;
   records.recipe_picklist_values = picklists.imported;
   records.tags = tags.imported;
+  records.tag_set_preferences =
+    scope.type === 'database' ? incoming.records.tag_set_preferences : [];
   records.recipe_time_entries = incoming.records.recipe_time_entries
     .filter(recipeOwned)
     .map((record) => {
@@ -835,6 +968,7 @@ export function planImport(
     replaceRecipeIds,
     replacePublicationIds,
     reusedCatalogRecords,
+    tagTypeChanges: [...tags.changes.values()],
     reusedDensityIngredientIds,
     idMappings,
   };

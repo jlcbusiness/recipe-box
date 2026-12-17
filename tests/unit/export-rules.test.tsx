@@ -271,7 +271,19 @@ function createSnapshot() {
           weight_unit_code: null,
         },
       ],
-      tags: [{ id: 'tag-cake', account_id: ownerId, name: 'Baking' }],
+      tags: [
+        {
+          id: 'tag-cake',
+          account_id: ownerId,
+          name: 'Baking',
+          tag_type: 'ordinary',
+        },
+      ],
+      tag_set_preferences: [
+        { account_id: ownerId, tag_type: 'food_type', color_key: 'peach' },
+        { account_id: ownerId, tag_type: 'meal_type', color_key: 'seafoam' },
+        { account_id: ownerId, tag_type: 'cuisine', color_key: 'powder_blue' },
+      ],
       recipe_tags: [{ recipe_id: firstRecipeId, tag_id: 'tag-cake' }],
       publication_tags: [{ publication_id: firstPublicationId, tag_id: 'tag-cake' }],
       explorer_state: [{ context_key: 'recipes-find', state: { view: 'list' } }],
@@ -323,10 +335,10 @@ function createSnapshot() {
 }
 
 describe('export rules', () => {
-  it('exports effective recipe authors with the recipe graph in schema version 19', () => {
+  it('exports effective recipe authors and typed tags in schema version 20', () => {
     const output = buildPortableData(createSnapshot(), { type: 'recipe', id: firstRecipeId });
 
-    expect(output.schema_version).toBe(19);
+    expect(output.schema_version).toBe(20);
     expect(output.records.recipe_ingredients[0]).toMatchObject({
       alternate_note: 'or half and half',
     });
@@ -347,6 +359,16 @@ describe('export rules', () => {
       last_made_at: '2026-03-08T09:59:59.000Z',
     });
     expect(output.records.recipes[0]).not.toHaveProperty('prep_time_minutes');
+    expect(output.records.recipes[0]).not.toHaveProperty('food_type_id');
+    expect(output.records.tags).toEqual([
+      expect.objectContaining({ id: 'tag-cake', name: 'Baking', tag_type: 'ordinary' }),
+    ]);
+    expect(output.records.tag_set_preferences).toEqual([]);
+    expect(
+      output.records.recipe_picklist_values.filter((record) =>
+        ['food_type', 'meal_type', 'cuisine'].includes(String(record.category)),
+      ),
+    ).toEqual([]);
     expect(output.records.recipe_time_entries).toEqual([
       {
         id: '14141414-1414-4141-8141-141414141414',
@@ -553,7 +575,7 @@ describe('export rules', () => {
     );
   });
 
-  it('exports Recipe unit preferences in schema v19', () => {
+  it('exports Recipe unit preferences and full-database tag set colors in schema v20', () => {
     const snapshot = createSnapshot();
     const output = buildPortableData(
       {
@@ -567,11 +589,16 @@ describe('export rules', () => {
       { type: 'database' },
     );
 
-    expect(output.schema_version).toBe(19);
+    expect(output.schema_version).toBe(20);
     expect(output.account_preferences).toMatchObject({
       volume_system: 'recipe',
       weight_system: 'recipe',
     });
+    expect(output.records.tag_set_preferences).toEqual([
+      { tag_type: 'food_type', color_key: 'peach' },
+      { tag_type: 'meal_type', color_key: 'seafoam' },
+      { tag_type: 'cuisine', color_key: 'powder_blue' },
+    ]);
   });
 
   it('creates a checksummed manifest for every payload file', () => {
@@ -587,7 +614,7 @@ describe('export rules', () => {
       new Date('2026-10-15T12:00:00.000Z'),
     );
 
-    expect(manifest.schema_version).toBe(19);
+    expect(manifest.schema_version).toBe(20);
     expect(manifest.scope).toEqual({ type: 'recipe', id: firstRecipeId });
     expect(manifest.files).toEqual([
       {

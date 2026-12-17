@@ -283,10 +283,6 @@ a {
   margin-top: 16px;
 }
 
-.auth-form.admin-invite-form label {
-  margin-top: 0;
-}
-
 .auth-google-form {
   margin-top: 8px;
 }
@@ -296,6 +292,10 @@ a {
   color: var(--ink);
   font-size: 14px;
   font-weight: 700;
+}
+
+.auth-form.admin-invite-form label {
+  margin-top: 0;
 }
 
 .auth-form input {

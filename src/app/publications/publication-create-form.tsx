@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useActionState, useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { formatIsbnInput, normalizeIsbn } from '../../lib/publications/validation';
-import type { PublicationOption, TagOption } from '../../lib/recipes/data';
+import type { PublicationOption, TagOption, TagSetColorMap } from '../../lib/recipes/data';
 import { uploadMediaFiles } from '../media/upload-files';
 import { TagMultiSelect } from '../tags/tag-controls';
 import { createPublication } from './actions';
@@ -25,12 +25,14 @@ export function PublicationCreateForm({
   cancelHref,
   initialName,
   tags,
+  tagSetColors,
 }: {
   onCreated?: (publication: PublicationOption) => void;
   onCancel?: () => void;
   cancelHref?: string;
   initialName?: string;
   tags: TagOption[];
+  tagSetColors: TagSetColorMap;
 }) {
   const [actionState, formAction, pending] = useActionState(createPublication, undefined);
   const [publicationType, setPublicationType] = useState<PublicationType>('book');
@@ -266,7 +268,7 @@ export function PublicationCreateForm({
           />
         </label>
       )}
-      <TagMultiSelect tags={tags} />
+      <TagMultiSelect tags={tags} tagSetColors={tagSetColors} />
       {(isbnError || coverUploadError || actionState?.error) && (
         <p className="publication-form-error" role="alert">
           {isbnError || coverUploadError || actionState?.error}
@@ -326,12 +328,14 @@ export function PublicationCreateDialog({
   onCreated,
   initialName,
   tags,
+  tagSetColors,
   isOpen,
   onClose,
 }: {
   onCreated: (publication: PublicationOption) => void;
   initialName: string;
   tags: TagOption[];
+  tagSetColors: TagSetColorMap;
   isOpen: boolean;
   onClose: () => void;
 }) {
@@ -382,6 +386,7 @@ export function PublicationCreateDialog({
               onCancel={onClose}
               onCreated={onCreated}
               tags={tags}
+              tagSetColors={tagSetColors}
             />
           </dialog>,
           portalTarget,

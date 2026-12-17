@@ -24,10 +24,8 @@ import { useRecipeSearchMode } from './recipe-search-tabs';
 
 type FilterOption = { value: string; label: string };
 type RecipeFilterOptions = {
-  food_type: FilterOption[];
   visibility: FilterOption[];
-  meal_type: FilterOption[];
-  cuisine: FilterOption[];
+  tag_type: FilterOption[];
   equipment: FilterOption[];
   ingredient: FilterOption[];
   main_ingredient: FilterOption[];
@@ -36,7 +34,7 @@ type RecipeFilterOptions = {
   publication_id: FilterOption[];
   tag: FilterOption[];
 };
-type FilterKind = 'text' | 'enum' | 'multi' | 'marker' | 'number' | 'date';
+type FilterKind = 'text' | 'enum' | 'multi' | 'tag_type' | 'marker' | 'number' | 'date';
 type FilterDefinition = {
   field: RecipeSearchFilterField;
   label: string;
@@ -60,12 +58,10 @@ const filterDefinitions: FilterDefinition[] = [
   { field: 'main_ingredient', label: 'Main Ingredient', kind: 'multi' },
   { field: 'state', label: 'State', kind: 'enum' },
   { field: 'visibility', label: 'Visibility', kind: 'enum' },
-  { field: 'food_type', label: 'Food Type', kind: 'enum' },
   { field: 'verdict', label: 'Verdict', kind: 'enum' },
   { field: 'enthusiasm', label: 'Enthusiasm', kind: 'enum' },
   { field: 'publication_id', label: 'Publication Name', kind: 'enum' },
-  { field: 'meal_type', label: 'Meal Type', kind: 'multi' },
-  { field: 'cuisine', label: 'Cuisine', kind: 'multi' },
+  { field: 'tag_type', label: 'Tag Type', kind: 'tag_type' },
   { field: 'equipment', label: 'Equipment', kind: 'multi' },
   { field: 'tag', label: 'Tags', kind: 'multi' },
   ...STANDARD_NUTRIENT_FIELDS.map(({ key: field, label }) => ({
@@ -109,6 +105,11 @@ const operators: Record<FilterKind, { value: string; label: string }[]> = {
     { value: 'contains_any', label: 'Has Any' },
     { value: 'does_not_contain', label: "Doesn't Have" },
   ],
+  tag_type: [
+    { value: 'contains_any', label: 'Has Any' },
+    { value: 'contains_all', label: 'Has All' },
+    { value: 'does_not_contain', label: "Doesn't Have" },
+  ],
   marker: [
     { value: 'is', label: 'Is' },
     { value: 'is_not', label: "Isn't" },
@@ -147,6 +148,9 @@ const compactOperatorLabels: Record<string, string> = {
   'multi:contains_all': 'All',
   'multi:contains_any': 'Any',
   'multi:does_not_contain': 'No',
+  'tag_type:contains_any': 'Any',
+  'tag_type:contains_all': 'All',
+  'tag_type:does_not_contain': 'No',
   'marker:is_not': 'Not',
   'number:between': 'Rng',
   'number:is_empty': 'None',
@@ -174,11 +178,9 @@ function definitionFor(field: RecipeSearchFilterField | '') {
 function optionsFor(field: RecipeSearchFilterField | '', options: RecipeFilterOptions) {
   if (field === 'state') return stateOptions;
   if (field === 'visibility') return options.visibility;
+  if (field === 'tag_type') return options.tag_type;
   if (field === 'starred' || field === 'hearted') return markerOptions;
   if (
-    field === 'food_type' ||
-    field === 'meal_type' ||
-    field === 'cuisine' ||
     field === 'equipment' ||
     field === 'ingredient' ||
     field === 'main_ingredient' ||
@@ -208,7 +210,7 @@ function filterValue(filter: DraftFilter, kind: FilterKind): RecipeSearchFilter 
     }
     return { field: filter.field, operator, value: values };
   }
-  if (kind === 'enum' || kind === 'multi') {
+  if (kind === 'enum' || kind === 'multi' || kind === 'tag_type') {
     return { field: filter.field, operator, value: Array.isArray(value) ? value : [value] };
   }
   if (kind === 'number') {
@@ -885,7 +887,7 @@ export function RecipeFilterBuilder({
                   >
                     Value
                   </label>
-                  {kind === 'enum' || kind === 'multi' ? (
+                  {kind === 'enum' || kind === 'multi' || kind === 'tag_type' ? (
                     <MultiPicklist
                       controlId={valueControlId}
                       describedBy={valueChanged ? stagedStatusId : undefined}

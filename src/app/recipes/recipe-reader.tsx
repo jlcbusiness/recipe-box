@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import {
+  type CSSProperties,
   createContext,
   type Dispatch,
   Fragment,
@@ -300,7 +301,11 @@ export function RecipeInstructionMention({
         aria-expanded={isOpen}
         className={`recipe-instruction-mention${emphasisEnabled ? '' : ' is-unemphasized'}`}
         ref={buttonRef}
-        style={emphasisEnabled && emphasisColor ? { color: emphasisColor } : undefined}
+        style={
+          emphasisEnabled && emphasisColor
+            ? ({ '--instruction-emphasis-color': emphasisColor } as CSSProperties)
+            : undefined
+        }
         type="button"
         onBlur={() => setIsFocused(false)}
         onClick={() => {

@@ -301,14 +301,14 @@ function recipePayload(
   publicationId,
   recipeUrl,
   accountId,
-  picklists,
+  catalog,
   recipeId,
   version,
   steps,
 ) {
   const lookup = (category, value) => {
-    const id = picklists.get(`${category}:${value}`);
-    if (!id) throw new Error(`Local account is missing the ${category} option "${value}".`);
+    const id = catalog.get(`${category}:${value}`);
+    if (!id) throw new Error(`Local account is missing the ${category} catalog value "${value}".`);
     return id;
   };
   const ingredientSets = ingredientSetDefinitions(recipe, accountId, recipeUrl);
@@ -347,13 +347,13 @@ function recipePayload(
     };
   });
   const state = recipe.state;
-  const timeEntries = buildSyntheticRecipeTimeEntries(recipe.times, picklists);
+  const timeEntries = buildSyntheticRecipeTimeEntries(recipe.times, catalog);
 
   return {
     p_recipe_id: recipeId,
     p_expected_version: version,
     p_name: recipe.name,
-    p_food_type_id: lookup('food_type', recipe.foodType),
+    p_food_type_id: null,
     p_state: state,
     p_verdict_id: state === 'tried' ? lookup('verdict', recipe.opinion.verdict) : null,
     p_enthusiasm_id:
@@ -362,8 +362,8 @@ function recipePayload(
     p_reason: state === 'will_not_try' ? recipe.opinion.reason : null,
     p_serves: recipe.serves,
     p_notes_markdown: recipe.notesMarkdown,
-    p_meal_type_ids: recipe.mealTypes.map((value) => lookup('meal_type', value)),
-    p_cuisine_ids: recipe.cuisines.map((value) => lookup('cuisine', value)),
+    p_meal_type_ids: [],
+    p_cuisine_ids: [],
     p_equipment_ids: recipe.equipment.map((value) => lookup('equipment', value)),
     p_ingredient_rows: ingredientRows,
     p_instruction_steps: steps,
@@ -371,7 +371,13 @@ function recipePayload(
     p_publication_page: null,
     p_recipe_url: recipeUrl,
     p_recipe_relationships: { site_listing: null, pairings: [], references: [] },
-    p_tag_ids: [],
+    p_tag_ids: [
+      ...new Set([
+        lookup('food_type', recipe.foodType),
+        ...recipe.mealTypes.map((value) => lookup('meal_type', value)),
+        ...recipe.cuisines.map((value) => lookup('cuisine', value)),
+      ]),
+    ],
     p_ingredient_sets: ingredientSets.map(({ id, label, position }) => ({
       id,
       label,
@@ -965,12 +971,23 @@ function validateFixture(fixture) {
   }
 }
 
-async function getPicklistMap(api, accountId) {
-  const rows = await api.table('recipe_picklist_values', {
-    select: 'id,category,display_value',
-    account_id: `eq.${accountId}`,
-  });
-  return new Map(rows.map((row) => [`${row.category}:${row.display_value}`, row.id]));
+async function getCatalogMap(api, accountId) {
+  const [picklistRows, tags] = await Promise.all([
+    api.table('recipe_picklist_values', {
+      select: 'id,category,display_value',
+      account_id: `eq.${accountId}`,
+    }),
+    api.table('tags', {
+      select: 'id,name,tag_type',
+      account_id: `eq.${accountId}`,
+    }),
+  ]);
+  return new Map([
+    ...picklistRows.map((row) => [`${row.category}:${row.display_value}`, row.id]),
+    ...tags
+      .filter((tag) => tag.tag_type !== 'ordinary')
+      .map((tag) => [`${tag.tag_type}:${tag.name}`, tag.id]),
+  ]);
 }
 
 async function findOrCreatePublication(api, accountId, publication) {
@@ -1005,7 +1022,7 @@ async function findOrCreatePublication(api, accountId, publication) {
   return { id, created: true };
 }
 
-async function seedRecipe(api, accountId, publicationId, publication, recipe, picklists) {
+async function seedRecipe(api, accountId, publicationId, publication, recipe, catalog) {
   const recipeUrl = new URL(`/recipes/${recipe.slug}`, publication.siteUrl).toString();
   const existing = await api.table(
     'recipes',
@@ -1030,7 +1047,7 @@ async function seedRecipe(api, accountId, publicationId, publication, recipe, pi
       publicationId,
       recipeUrl,
       accountId,
-      picklists,
+      catalog,
       null,
       null,
       [],
@@ -1118,7 +1135,7 @@ async function seedRecipe(api, accountId, publicationId, publication, recipe, pi
     publicationId,
     recipeUrl,
     accountId,
-    picklists,
+    catalog,
     recipeId,
     recipeVersion,
     steps,
@@ -1266,13 +1283,13 @@ async function main() {
   };
   const users = await listLocalUsers(api);
   let owner = findLocalOwner(users, fixture.testAccounts.primaryOwner);
-  let picklists = null;
+  let catalog = null;
   if (owner) {
     api.ownerHeaders = headersFor(
       environment.anonKey,
       createOwnerToken(owner.id, environment.jwtSecret),
     );
-    picklists = await getPicklistMap(api, owner.id);
+    catalog = await getCatalogMap(api, owner.id);
   }
   const recipeCount = fixture.publications.reduce(
     (count, publication) => count + publication.recipes.length,
@@ -1292,7 +1309,7 @@ async function main() {
         publications: fixture.publications.length,
         recipes: recipeCount,
         generatedPhotos: photoCount,
-        picklistsValidated: picklists !== null,
+        catalogValidated: catalog !== null,
         primaryOwnerBootstrapRequired: owner === null,
         writes: 0,
       }),
@@ -1316,7 +1333,7 @@ async function main() {
     environment.anonKey,
     createOwnerToken(accountId, environment.jwtSecret),
   );
-  picklists = await getPicklistMap(api, accountId);
+  catalog = await getCatalogMap(api, accountId);
 
   const totals = {
     publicationsCreated: 0,
@@ -1337,7 +1354,7 @@ async function main() {
         savedPublication.id,
         publication,
         recipe,
-        picklists,
+        catalog,
       );
       if (result.created) totals.recipesCreated += 1;
       else if (result.updated) totals.recipesUpdated += 1;
@@ -1353,7 +1370,7 @@ async function main() {
     environment.anonKey,
     createOwnerToken(neighborAccount.user.id, environment.jwtSecret),
   );
-  const neighborPicklists = await getPicklistMap(api, neighborAccount.user.id);
+  const neighborCatalog = await getCatalogMap(api, neighborAccount.user.id);
   const allRecipes = fixture.publications.flatMap((publication) =>
     publication.recipes.map((recipe) => ({ publication, recipe })),
   );
@@ -1385,7 +1402,7 @@ async function main() {
       savedPublication.id,
       publication,
       recipe,
-      neighborPicklists,
+      neighborCatalog,
     );
     if (result.created) neighborTotals.recipesCreated += 1;
     else if (result.updated) neighborTotals.recipesUpdated += 1;

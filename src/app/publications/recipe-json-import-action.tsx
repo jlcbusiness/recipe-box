@@ -2,7 +2,7 @@
 
 import { Upload, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { type RefObject, useId, useRef, useState } from 'react';
+import { type RefObject, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createClient } from '../../lib/supabase/browser';
 import { Picklist } from '../picklist';
 
@@ -24,9 +24,25 @@ type Preview = {
   incomingRecipes: Array<{ id: string; name: string }>;
   destinationPublication: { id: string; name: string; publicationType: string };
   conflicts: Conflict[];
+  tagRevisions: { catalog: number; assignments: number };
+  tagReviewReady: boolean;
+  tagTypeChanges: Array<{
+    tagId: string;
+    tagName: string;
+    previousType: 'ordinary' | 'food_type' | 'meal_type' | 'cuisine';
+    nextType: 'ordinary' | 'food_type' | 'meal_type' | 'cuisine';
+    recipeAssignmentCount: number;
+    publicationAssignmentCount: number;
+  }>;
 };
 type Selection = { action: Choice; targetId: string };
-type BusyAction = 'upload' | 'preview' | 'commit' | 'cancel' | null;
+type BusyAction = 'upload' | 'preview' | 'review' | 'commit' | 'cancel' | null;
+const tagTypeLabels: Record<Preview['tagTypeChanges'][number]['nextType'], string> = {
+  ordinary: 'Ordinary',
+  food_type: 'Food Type',
+  meal_type: 'Meal Type',
+  cuisine: 'Cuisine',
+};
 
 async function responseError(response: Response, fallback: string): Promise<string> {
   const body = (await response.json().catch(() => null)) as { error?: string } | null;
@@ -62,14 +78,91 @@ export function RecipeJsonImportAction({
   const [completionNotice, setCompletionNotice] = useState('');
   const [error, setError] = useState('');
   const [needsRefresh, setNeedsRefresh] = useState(false);
+  const [tagReviewError, setTagReviewError] = useState('');
+  const [reviewedTagChoicesKey, setReviewedTagChoicesKey] = useState('');
 
+  const reviewRequest = useMemo(() => {
+    if (!preview || !uploadPath) return null;
+    const choices: Record<string, { action: 'keep' | 'duplicate'; targetId: string }> = {};
+    for (const conflict of preview.conflicts) {
+      const key = `recipe:${conflict.incomingId}`;
+      const selection = selections[key];
+      if (
+        !selection?.action ||
+        !conflict.candidates.some((candidate) => candidate.id === selection.targetId)
+      ) {
+        return null;
+      }
+      choices[key] = { action: selection.action, targetId: selection.targetId };
+    }
+    return { path: uploadPath, targetPublicationId: publicationId, choices };
+  }, [preview, publicationId, selections, uploadPath]);
+  const reviewKey = reviewRequest ? JSON.stringify(reviewRequest) : '';
   const canCommit = Boolean(
-    preview?.conflicts.every((conflict) => {
-      const selection = selections[`recipe:${conflict.incomingId}`];
-      const candidate = conflict.candidates.find((item) => item.id === selection?.targetId);
-      return Boolean(selection?.action && candidate?.version);
-    }),
+    preview?.tagReviewReady &&
+      reviewedTagChoicesKey === reviewKey &&
+      !tagReviewError &&
+      preview?.conflicts.every((conflict) => {
+        const selection = selections[`recipe:${conflict.incomingId}`];
+        const candidate = conflict.candidates.find((item) => item.id === selection?.targetId);
+        return Boolean(selection?.action && candidate?.version);
+      }),
   );
+
+  useEffect(() => {
+    if (!preview || !reviewRequest || !reviewKey) return;
+    if (reviewKey === reviewedTagChoicesKey) return;
+    if (preview.tagReviewReady && !reviewedTagChoicesKey) {
+      setReviewedTagChoicesKey(reviewKey);
+      return;
+    }
+
+    let cancelled = false;
+    setBusy('review');
+    setTagReviewError('');
+    void (async () => {
+      try {
+        const response = await fetch('/api/imports/json/preview', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(reviewRequest),
+        });
+        if (!response.ok) {
+          if (response.status === 409) setNeedsRefresh(true);
+          throw new Error(await responseError(response, 'Unable to review tag changes.'));
+        }
+        const result = (await response.json()) as Pick<
+          Preview,
+          'tagRevisions' | 'tagReviewReady' | 'tagTypeChanges'
+        >;
+        if (!cancelled) {
+          setPreview((current) =>
+            current
+              ? {
+                  ...current,
+                  tagRevisions: result.tagRevisions,
+                  tagReviewReady: result.tagReviewReady,
+                  tagTypeChanges: result.tagTypeChanges,
+                }
+              : current,
+          );
+          setReviewedTagChoicesKey(reviewKey);
+        }
+      } catch (reviewError) {
+        if (!cancelled) {
+          setTagReviewError(
+            reviewError instanceof Error ? reviewError.message : 'Unable to review tag changes.',
+          );
+        }
+      } finally {
+        if (!cancelled) setBusy(null);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [preview, reviewKey, reviewRequest, reviewedTagChoicesKey]);
 
   function closeDialog() {
     dialog.current?.close();
@@ -82,6 +175,8 @@ export function RecipeJsonImportAction({
     setPreview(null);
     setSelections({});
     setNeedsRefresh(false);
+    setTagReviewError('');
+    setReviewedTagChoicesKey('');
     setStatus('');
     setError('');
     if (fileInput.current) fileInput.current.value = '';
@@ -103,6 +198,8 @@ export function RecipeJsonImportAction({
       }
       const result = (await response.json()) as Preview;
       setPreview(result);
+      setTagReviewError('');
+      setReviewedTagChoicesKey('');
       setSelections(
         Object.fromEntries(
           result.conflicts.map((conflict) => [
@@ -118,6 +215,8 @@ export function RecipeJsonImportAction({
       setStatus('Preview ready.');
     } catch (previewError) {
       setPreview(null);
+      setTagReviewError('');
+      setReviewedTagChoicesKey('');
       setError(
         previewError instanceof Error ? previewError.message : 'Unable to preview this JSON file.',
       );
@@ -249,6 +348,8 @@ export function RecipeJsonImportAction({
           targetPublicationId: publicationId,
           choices,
           rootVersions,
+          tagRevisions: preview.tagRevisions,
+          tagTypeChanges: preview.tagTypeChanges,
         }),
       });
       if (!response.ok) {
@@ -367,6 +468,8 @@ export function RecipeJsonImportAction({
               setPreview(null);
               setSelections({});
               setNeedsRefresh(false);
+              setTagReviewError('');
+              setReviewedTagChoicesKey('');
               setCompletionNotice('');
               void prepareImport(selected);
             }}
@@ -377,6 +480,33 @@ export function RecipeJsonImportAction({
 
           {preview && (
             <section aria-label="Import details" className="database-import-preview">
+              <section aria-label="Tag set changes" className="database-import-tag-changes">
+                <h3>Tag set changes</h3>
+                {busy === 'review' && <progress aria-label="Reviewing tag changes" />}
+                {tagReviewError ? (
+                  <p role="alert">{tagReviewError}</p>
+                ) : !preview.tagReviewReady ? (
+                  <p aria-live="polite">Choose recipe actions to calculate tag changes.</p>
+                ) : preview.tagTypeChanges.length === 0 ? (
+                  <p>No existing tags will change type.</p>
+                ) : (
+                  <ul className="database-import-tag-change-list">
+                    {preview.tagTypeChanges.map((change) => (
+                      <li key={change.tagId}>
+                        <strong>{change.tagName}</strong>
+                        <span>
+                          {tagTypeLabels[change.previousType]} &rarr;{' '}
+                          {tagTypeLabels[change.nextType]}
+                        </span>
+                        <span>
+                          {change.recipeAssignmentCount} recipe assignment(s);{' '}
+                          {change.publicationAssignmentCount} publication assignment(s) affected
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
               <p>
                 Add {preview.incomingRecipes.length} recipe(s) to{' '}
                 {preview.destinationPublication.name}.

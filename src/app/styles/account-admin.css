@@ -263,6 +263,20 @@
   outline-offset: 3px;
 }
 
+.admin-updates button,
+.admin-update-completion-dialog button {
+  min-height: 40px;
+  border: 1px solid var(--line-strong);
+  border-radius: 5px;
+  padding: 6px 10px;
+  background: white;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
 .admin-table-scroll .admin-account-action-form button {
   min-height: 40px;
   border-radius: 5px;
@@ -380,20 +394,6 @@
 
 .admin-updates-heading h2 {
   margin: 0;
-}
-
-.admin-updates button,
-.admin-update-completion-dialog button {
-  min-height: 40px;
-  border: 1px solid var(--line-strong);
-  border-radius: 5px;
-  padding: 6px 10px;
-  background: white;
-  color: var(--ink);
-  font: inherit;
-  font-size: 14px;
-  font-weight: 700;
-  cursor: pointer;
 }
 
 .admin-updates button:disabled,
@@ -903,6 +903,10 @@
     white-space: normal;
   }
 
+  .admin-updates button {
+    min-height: 48px;
+  }
+
   .admin-table-scroll .admin-account-action-form button {
     min-height: 34px;
     padding: 5px 8px;
@@ -934,10 +938,6 @@
     flex: 1;
     min-height: 48px;
     padding-inline: 8px;
-  }
-
-  .admin-updates button {
-    min-height: 48px;
   }
 
   .admin-updates .admin-update-version,
@@ -1020,10 +1020,6 @@
   margin-bottom: 9px;
 }
 
-.private-content main.admin-main h1 {
-  font-size: 16pt;
-}
-
 .private-content main.admin-main section {
   margin-top: 14px;
 }
@@ -1035,10 +1031,6 @@
   width: 100%;
   max-width: 880px;
   padding-block: 24px 0;
-}
-
-.private-content main.help-main h1 {
-  font-size: 16pt;
 }
 
 .private-content main.help-main > section {
@@ -1115,6 +1107,14 @@ h1 {
 
 .private-content h1 {
   font-size: 42px;
+}
+
+.private-content main.admin-main h1 {
+  font-size: 16pt;
+}
+
+.private-content main.help-main h1 {
+  font-size: 16pt;
 }
 
 .private-content main.settings-main {

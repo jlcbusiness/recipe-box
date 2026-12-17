@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { resolveRecipeAuthor } from '../recipes/author-rules';
 import type { PublicationType } from '../recipes/data';
 
-export const EXPORT_SCHEMA_VERSION = 19;
+export const EXPORT_SCHEMA_VERSION = 20;
 export const EXPORT_DATA_BYTES_LIMIT = 64 * 1024 * 1024;
 export const EXPORT_MEDIA_BYTES_LIMIT = 1024 * 1024 * 1024;
 export const DATABASE_EXPORT_REMINDER_DAYS = 30;
@@ -48,6 +48,7 @@ export const exportTableNames = [
   'tags',
   'recipe_tags',
   'publication_tags',
+  'tag_set_preferences',
   'explorer_state',
   'media_assets',
 ] as const;
@@ -61,6 +62,7 @@ export type ExportScope =
 
 export type ExportSnapshot = {
   content_generation?: string;
+  tag_revisions?: { catalog: number; assignments: number };
   accountPreferences: ExportRecord;
   records: Partial<Record<ExportTableName, ExportRecord[]>>;
 };
@@ -214,7 +216,6 @@ export const portableRecordFields: Record<ExportTableName, readonly string[]> = 
     'name',
     'author_override',
     'effective_author',
-    'food_type_id',
     'state',
     'score',
     'is_starred',
@@ -352,9 +353,10 @@ export const portableRecordFields: Record<ExportTableName, readonly string[]> = 
     'created_at',
     'updated_at',
   ],
-  tags: ['id', 'name', 'created_at', 'sort_order', 'color_key'],
+  tags: ['id', 'name', 'created_at', 'sort_order', 'color_key', 'tag_type'],
   recipe_tags: ['recipe_id', 'tag_id'],
   publication_tags: ['publication_id', 'tag_id'],
+  tag_set_preferences: ['tag_type', 'color_key'],
   explorer_state: ['context_key', 'state', 'created_at', 'updated_at'],
   media_assets: [
     'id',
@@ -460,9 +462,14 @@ function makeRecordSet(
   const recipeTimeEntries = rows.recipe_time_entries.filter((row) =>
     recipeIds.has(relationId(row, 'recipe_id') ?? ''),
   );
-  const recipeIngredientSets = rows.recipe_ingredient_sets.filter((row) =>
-    recipeIds.has(relationId(row, 'recipe_id') ?? ''),
-  );
+  const recipeIngredientSets = rows.recipe_ingredient_sets
+    .filter((row) => recipeIds.has(relationId(row, 'recipe_id') ?? ''))
+    .sort((first, second) => {
+      const recipeOrder = (relationId(first, 'recipe_id') ?? '').localeCompare(
+        relationId(second, 'recipe_id') ?? '',
+      );
+      return recipeOrder || Number(first.position) - Number(second.position);
+    });
   const recipeIngredientIds = new Set(
     recipeIngredients.map(recordId).filter((id): id is string => id !== null),
   );
@@ -480,8 +487,10 @@ function makeRecordSet(
   const measurements = rows.recipe_ingredient_measurements.filter((row) =>
     recipeIngredientIds.has(relationId(row, 'recipe_ingredient_id') ?? ''),
   );
-  const recipeAssignments = rows.recipe_picklist_assignments.filter((row) =>
-    recipeIds.has(relationId(row, 'recipe_id') ?? ''),
+  const recipeAssignments = rows.recipe_picklist_assignments.filter(
+    (row) =>
+      recipeIds.has(relationId(row, 'recipe_id') ?? '') &&
+      !['food_type', 'meal_type', 'cuisine'].includes(String(row.category)),
   );
   const recipeTagAssignments = rows.recipe_tags.filter((row) =>
     recipeIds.has(relationId(row, 'recipe_id') ?? ''),
@@ -499,7 +508,7 @@ function makeRecordSet(
   );
   const picklistIds = new Set<string>();
   for (const recipe of rows.recipes.filter((item) => recipeIds.has(recordId(item) ?? ''))) {
-    for (const field of ['food_type_id', 'verdict_id', 'enthusiasm_id']) {
+    for (const field of ['verdict_id', 'enthusiasm_id']) {
       const id = relationId(recipe, field);
       if (id) picklistIds.add(id);
     }
@@ -527,10 +536,11 @@ function makeRecordSet(
     recipes: rows.recipes.filter((row) => recipeIds.has(recordId(row) ?? '')),
     recipe_time_entries: recipeTimeEntries,
     publications: rows.publications.filter((row) => publicationIds.has(recordId(row) ?? '')),
-    recipe_picklist_values:
-      scope.type === 'database'
-        ? rows.recipe_picklist_values
-        : rows.recipe_picklist_values.filter((row) => picklistIds.has(recordId(row) ?? '')),
+    recipe_picklist_values: rows.recipe_picklist_values.filter(
+      (row) =>
+        !['food_type', 'meal_type', 'cuisine'].includes(String(row.category)) &&
+        (scope.type === 'database' || picklistIds.has(recordId(row) ?? '')),
+    ),
     recipe_picklist_assignments: recipeAssignments,
     ingredients:
       scope.type === 'database'
@@ -576,6 +586,7 @@ function makeRecordSet(
         : rows.tags.filter((row) => tagIds.has(recordId(row) ?? '')),
     recipe_tags: recipeTagAssignments,
     publication_tags: publicationTagAssignments,
+    tag_set_preferences: scope.type === 'database' ? rows.tag_set_preferences : [],
     explorer_state: scope.type === 'database' ? rows.explorer_state : [],
     media_assets: rows.media_assets.filter(
       (row) =>

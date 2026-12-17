@@ -462,11 +462,6 @@
   margin-top: 19px;
 }
 
-.recipe-summary-layout-with-photos .recipe-photo-thumbnails {
-  width: 100%;
-  max-width: min(100%, var(--recipe-photo-row-width));
-}
-
 .recipe-photo-feature {
   display: flex;
   justify-content: center;
@@ -508,6 +503,11 @@
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.recipe-summary-layout-with-photos .recipe-photo-thumbnails {
+  width: 100%;
+  max-width: min(100%, var(--recipe-photo-row-width));
 }
 
 .recipe-photo-thumbnails :is(img, .framed-media-image) {

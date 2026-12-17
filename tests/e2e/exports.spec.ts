@@ -862,7 +862,8 @@ test('App data, publication detail, and recipe detail expose accessible export a
           (first, second) => first.x - second.x,
         );
         const mobileActionGaps = sortedMobileActions.slice(0, -1).map((item, index) => {
-          const next = sortedMobileActions[index + 1]!;
+          const next = sortedMobileActions[index + 1];
+          if (!next) throw new Error('Expected the next mobile action.');
           return next.x - item.x - item.width;
         });
         expect(

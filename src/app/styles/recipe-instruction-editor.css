@@ -365,8 +365,3 @@
   background: var(--tin-wash);
   color: var(--leaf);
 }
-
-.recipe-classification-fields {
-  column-gap: 8px;
-  row-gap: 6px;
-}

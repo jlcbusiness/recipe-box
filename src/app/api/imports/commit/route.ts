@@ -2,7 +2,7 @@ import { isDeepStrictEqual } from 'node:util';
 import type { ExportRecord, ExportSnapshot, PortableData } from '../../../../lib/exports/rules';
 import { createImportImageStager } from '../../../../lib/imports/media';
 import { type ImportChoice, planImport } from '../../../../lib/imports/planning';
-import { findImportMatches, normalizeImportName } from '../../../../lib/imports/rules';
+import { parseReviewedTagTypeChanges, resolveImportMatches } from '../../../../lib/imports/review';
 import {
   ImportBundleError,
   isOwnedImportArchivePath,
@@ -105,6 +105,20 @@ function parseOmittedRecipeIds(value: unknown): string[] | null {
   return [...new Set(value)];
 }
 
+function parseTagRevisions(value: unknown): { catalog: number; assignments: number } | null {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return null;
+  const revisions = value as Record<string, unknown>;
+  if (
+    !Number.isSafeInteger(revisions.catalog) ||
+    Number(revisions.catalog) < 1 ||
+    !Number.isSafeInteger(revisions.assignments) ||
+    Number(revisions.assignments) < 1
+  ) {
+    return null;
+  }
+  return { catalog: Number(revisions.catalog), assignments: Number(revisions.assignments) };
+}
+
 async function cleanupStagedMedia(
   admin: ReturnType<typeof createAdminClient>,
   accountId: string,
@@ -170,7 +184,16 @@ export async function POST(request: Request) {
     requestBody.recipeDestinationPublicationIds,
   );
   const omittedRecipeIds = parseOmittedRecipeIds(requestBody.omitRecipeIds);
-  if (!choices || !rootVersions || !recipeDestinationPublicationIds || !omittedRecipeIds) {
+  const submittedTagRevisions = parseTagRevisions(requestBody.tagRevisions);
+  const submittedTagTypeChanges = parseReviewedTagTypeChanges(requestBody.tagTypeChanges);
+  if (
+    !choices ||
+    !rootVersions ||
+    !recipeDestinationPublicationIds ||
+    !omittedRecipeIds ||
+    !submittedTagRevisions ||
+    !submittedTagTypeChanges
+  ) {
     return jsonResponse({ error: 'Choose current import matches and preview versions.' }, 400);
   }
 
@@ -208,10 +231,28 @@ export async function POST(request: Request) {
     }
 
     const snapshot = snapshotData as ExportSnapshot;
-    const existing = {
-      recipes: snapshot.records.recipes ?? [],
-      publications: snapshot.records.publications ?? [],
-    };
+    const tagRevisions = snapshot.tag_revisions;
+    if (
+      !tagRevisions ||
+      !Number.isSafeInteger(tagRevisions.catalog) ||
+      !Number.isSafeInteger(tagRevisions.assignments)
+    ) {
+      return jsonResponse(
+        {
+          error: 'Database import is unavailable until the latest database migrations are applied.',
+        },
+        503,
+      );
+    }
+    if (
+      tagRevisions.catalog !== submittedTagRevisions.catalog ||
+      tagRevisions.assignments !== submittedTagRevisions.assignments
+    ) {
+      return jsonResponse(
+        { error: 'Tag values or assignments changed. Preview the archive again.' },
+        409,
+      );
+    }
     const incomingRecipeIds = new Set(
       bundle.data.records.recipes.map((recipe) => String(recipe.id)),
     );
@@ -225,16 +266,28 @@ export async function POST(request: Request) {
     }
     const matchDiscoveryStartedAt = Date.now();
     console.info('[import-commit] import match discovery started');
-    const publicationMatches = findImportMatches(bundle.data, {
-      recipes: [],
-      publications: existing.publications,
-    }).filter((match) => match.kind === 'publication');
+    if (
+      bundle.data.records.publications.some(
+        (publication) => publication.publication_type === 'collection',
+      ) &&
+      !snapshot.records.publications?.some(
+        (publication) =>
+          publication.trashed_at == null && publication.publication_type === 'collection',
+      )
+    ) {
+      return jsonResponse({ error: 'The destination Recipe Tin is unavailable.' }, 409);
+    }
     if (omitSourcePublication && scope.type !== 'publication') {
       return jsonResponse(
         { error: 'Only a publication import can omit its source publication.' },
         400,
       );
     }
+    const { matches, effectiveChoices, publicationMatches, recipeMatches } = resolveImportMatches(
+      bundle.data,
+      snapshot.records,
+      choices,
+    );
     if (omitSourcePublication && scope.type === 'publication') {
       const sourceMatch = publicationMatches.find((match) => match.incomingId === scope.id);
       if (sourceMatch?.existingIds.length) {
@@ -244,65 +297,11 @@ export async function POST(request: Request) {
         );
       }
     }
-    const publicationResolutions = new Map<string, string>();
-    for (const publication of bundle.data.records.publications) {
-      const incomingId = String(publication.id);
-      const match = publicationMatches.find((item) => item.incomingId === incomingId);
-      if (publication.publication_type === 'collection') {
-        const recipeTin = existing.publications.find(
-          (item) => item.trashed_at == null && item.publication_type === 'collection',
-        );
-        if (!recipeTin) {
-          return jsonResponse({ error: 'The destination Recipe Tin is unavailable.' }, 409);
-        }
-        publicationResolutions.set(incomingId, String(recipeTin.id));
-        continue;
-      }
-      if (scope.type === 'recipe') {
-        const activeCandidates = existing.publications.filter(
-          (item) =>
-            item.trashed_at == null &&
-            item.publication_type === publication.publication_type &&
-            normalizeImportName(String(item.name ?? '')) ===
-              normalizeImportName(String(publication.name ?? '')),
-        );
-        publicationResolutions.set(
-          incomingId,
-          activeCandidates.length === 1 ? String(activeCandidates[0].id) : `new:${incomingId}`,
-        );
-        continue;
-      }
-      const choice = choices[`publication:${incomingId}`];
-      if (match?.existingIds.length && choice && match.existingIds.includes(choice.targetId)) {
-        publicationResolutions.set(
-          incomingId,
-          choice.action === 'duplicate' ? `duplicate:${incomingId}` : choice.targetId,
-        );
-      } else {
-        publicationResolutions.set(incomingId, `new:${incomingId}`);
-      }
-    }
-    const recipeMatches = findImportMatches(bundle.data, existing, publicationResolutions).filter(
-      (match) => match.kind === 'recipe',
-    );
     console.info('[import-commit] import match discovery completed', {
       elapsedMs: Date.now() - matchDiscoveryStartedAt,
       publicationMatchCount: publicationMatches.length,
       recipeMatchCount: recipeMatches.length,
     });
-    const matches =
-      scope.type === 'recipe'
-        ? recipeMatches
-        : [
-            ...publicationMatches.filter((match) => {
-              const publication = bundle.data.records.publications.find(
-                (item) => String(item.id) === match.incomingId,
-              );
-              return publication?.publication_type !== 'collection';
-            }),
-            ...recipeMatches,
-          ];
-    const effectiveChoices: Record<string, ImportChoice> = { ...choices };
     if (scope.type === 'publication' && choices[`publication:${scope.id}`]?.action === 'replace') {
       for (const match of recipeMatches) {
         const recipe = bundle.data.records.recipes.find(
@@ -317,10 +316,6 @@ export async function POST(request: Request) {
             409,
           );
         }
-        effectiveChoices[`recipe:${match.incomingId}`] = {
-          action: 'replace',
-          targetId: match.existingIds[0],
-        };
       }
     }
     const versionsByConflict = new Map(
@@ -393,6 +388,12 @@ export async function POST(request: Request) {
     } catch (error) {
       return jsonResponse(
         { error: error instanceof Error ? error.message : 'The import choices are invalid.' },
+        409,
+      );
+    }
+    if (!isDeepStrictEqual(plan.tagTypeChanges, submittedTagTypeChanges)) {
+      return jsonResponse(
+        { error: 'Tag changes differ from the review. Preview the archive again.' },
         409,
       );
     }
@@ -497,6 +498,9 @@ export async function POST(request: Request) {
       p_replace_recipe_ids: plan.replaceRecipeIds,
       p_replace_publication_ids: plan.replacePublicationIds,
       p_media_sources: mediaSources,
+      p_expected_tag_catalog_revision: submittedTagRevisions.catalog,
+      p_expected_tag_assignment_revision: submittedTagRevisions.assignments,
+      p_reviewed_tag_type_changes: submittedTagTypeChanges,
     });
     if (error) {
       const constraint = databaseConstraintName(error.message);

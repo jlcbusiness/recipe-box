@@ -1,9 +1,9 @@
 import 'server-only';
 
 import type { SupabaseClient } from '@supabase/supabase-js';
-import standardSchema from '../../../schemas/recipe-json-v1.schema.json';
 import { isOwnedRecipeJsonImportPath } from '../imports/server';
 import type { RecipeJsonDocument } from './portable-data';
+import { getRecipeJsonImportSchema } from './schema-template';
 import {
   parseRecipeJsonBytes,
   RECIPE_JSON_DATA_BYTES_LIMIT,
@@ -11,6 +11,7 @@ import {
 } from './validation.mjs';
 
 const exportBucket = 'recipe-exports';
+const importSchema = getRecipeJsonImportSchema();
 
 export class RecipeJsonUploadError extends Error {
   constructor(
@@ -62,7 +63,7 @@ export async function readStoredRecipeJson(
   }
   const bytes = Buffer.concat(chunks, totalBytes);
   try {
-    return parseRecipeJsonBytes(bytes, objectPath, standardSchema) as RecipeJsonDocument;
+    return parseRecipeJsonBytes(bytes, objectPath, importSchema) as RecipeJsonDocument;
   } catch (error) {
     if (error instanceof RecipeJsonValidationError) throw error;
     throw new RecipeJsonValidationError('The selected JSON file is invalid.');

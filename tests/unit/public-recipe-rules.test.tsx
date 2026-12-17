@@ -21,7 +21,6 @@ const privateRecipe = {
     retailer_url: null,
     site_url: null,
   },
-  food_type_id: 'private-food-type',
   state: 'tried',
   score: -5,
   is_starred: true,
@@ -72,10 +71,16 @@ const privateRecipe = {
   version: 12,
   created_at: '2026-01-01T00:00:00.000Z',
   updated_at: '2026-01-02T00:00:00.000Z',
-  meal_type_ids: ['private-meal-type'],
-  cuisine_ids: ['private-cuisine'],
   equipment_ids: ['equipment-id'],
-  tags: [{ id: 'private-tag-id', name: 'Personal', color_key: 'sage' }],
+  tags: [
+    {
+      id: 'private-tag-id',
+      name: 'Personal',
+      color_key: 'sage',
+      tag_type: 'ordinary',
+      sort_order: 0,
+    },
+  ],
   ingredient_sets: [
     { id: 'private-set-main', label: 'Main', position: 0 },
     { id: 'private-set-sauce', label: 'For the sauce', position: 1 },

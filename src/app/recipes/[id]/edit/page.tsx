@@ -8,6 +8,7 @@ import {
   getRecipe,
   getRecipeLinkOptions,
   getRecipePicklists,
+  getTagSetColors,
   getTags,
 } from '../../../../lib/recipes/data';
 import { createClient } from '../../../../lib/supabase/server';
@@ -31,14 +32,16 @@ export async function generateMetadata({ params }: EditRecipePageProps) {
 export default async function EditRecipePage({ params, searchParams }: EditRecipePageProps) {
   const [{ id }, { saved }] = await Promise.all([params, searchParams]);
   const supabase = await createClient();
-  const [recipe, picklists, ingredients, publications, photos, tags] = await Promise.all([
-    getRecipe(supabase, id),
-    getRecipePicklists(supabase),
-    getIngredients(supabase),
-    getPublications(supabase),
-    getRecipePhotos(supabase, id),
-    getTags(supabase),
-  ]);
+  const [recipe, picklists, ingredients, publications, photos, tags, tagSetColors] =
+    await Promise.all([
+      getRecipe(supabase, id),
+      getRecipePicklists(supabase),
+      getIngredients(supabase),
+      getPublications(supabase),
+      getRecipePhotos(supabase, id),
+      getTags(supabase),
+      getTagSetColors(supabase),
+    ]);
   if (!recipe) {
     notFound();
   }
@@ -94,6 +97,7 @@ export default async function EditRecipePage({ params, searchParams }: EditRecip
         publicUsername={publicUsername}
         recipeOptions={recipeOptions}
         tags={tags}
+        tagSetColors={tagSetColors}
         initialSaveNotice={saved === 'shortcut'}
         recipe={recipe}
       />

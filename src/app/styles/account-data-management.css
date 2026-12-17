@@ -14,6 +14,18 @@
   line-height: 1.2;
 }
 
+.account-content-reset-feedback > button {
+  margin-top: 12px;
+}
+
+.account-content-reset-status > button {
+  margin-top: 12px;
+}
+
+.offline-content-generation-warning button {
+  min-height: 48px;
+}
+
 .settings-accordion-section h2 > button {
   box-sizing: border-box;
   min-height: 44px;
@@ -44,6 +56,10 @@
   grid-template-columns: minmax(0, 1fr) max-content;
   align-items: start;
   gap: 12px 16px;
+}
+
+.settings-data-management-content p {
+  margin: 0;
 }
 
 .private-content main.settings-main.settings-app-data {
@@ -88,6 +104,14 @@
   gap: 12px 16px;
 }
 
+.export-action {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
 .settings-data-management-transfers > .export-action {
   flex: 0 0 auto;
 }
@@ -118,13 +142,43 @@
   font-size: 13px;
 }
 
+.account-content-reset-verified,
+.account-content-reset-status p {
+  margin-bottom: 0;
+}
+
+.database-import-preview h3,
+.database-import-preview p {
+  margin: 0;
+}
+
+.database-import-preview h3 {
+  font-size: 16px;
+}
+
+.export-action-feedback {
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  gap: 8px;
+  width: min(36ch, 100%);
+  max-width: 100%;
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+
+.export-action-feedback > p {
+  min-width: 0;
+  flex: 1 1 auto;
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+
 .account-content-reset-feedback p + p,
 .account-content-reset-status p + p {
   margin-top: 8px;
-}
-
-.account-content-reset-feedback > button {
-  margin-top: 12px;
 }
 
 .account-content-reset-error {
@@ -148,6 +202,22 @@
 .account-content-reset-copy ul {
   margin: 0 0 14px;
   padding-left: 22px;
+}
+
+.database-import-tag-change-list li {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+  overflow-wrap: anywhere;
+}
+
+.database-import-conflicts li {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
 }
 
 .account-content-reset-copy li + li {
@@ -200,17 +270,8 @@
   min-height: 48px;
 }
 
-.account-content-reset-verified,
-.account-content-reset-status p {
-  margin-bottom: 0;
-}
-
 .account-content-reset-status {
   margin-top: 18px;
-}
-
-.account-content-reset-status > button {
-  margin-top: 12px;
 }
 
 .account-content-reset-status .recipe-confirmation-actions {
@@ -247,10 +308,6 @@
   padding: 10px 14px;
   background: color-mix(in srgb, var(--tomato) 8%, white);
   color: var(--tomato);
-}
-
-.offline-content-generation-warning button {
-  min-height: 48px;
 }
 
 .database-import-action {
@@ -381,13 +438,27 @@
   gap: 8px;
 }
 
-.database-import-preview h3,
-.database-import-preview p {
-  margin: 0;
+.database-import-tag-changes {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 10px;
+  background: var(--tin-wash);
 }
 
-.database-import-preview h3 {
-  font-size: 16px;
+.database-import-tag-change-list {
+  display: grid;
+  min-width: 0;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.database-import-tag-change-list li > span {
+  font-size: 13px;
 }
 
 .database-import-source-choice,
@@ -444,15 +515,6 @@
   padding: 0 4px;
   overflow-y: auto;
   list-style: none;
-}
-
-.database-import-conflicts li {
-  display: grid;
-  min-width: 0;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 8px;
-  padding: 12px 0;
-  border-bottom: 1px solid var(--line);
 }
 
 .database-import-conflicts li > strong {
@@ -618,21 +680,9 @@
   color: #8b2f22;
 }
 
-.settings-data-management-content p {
-  margin: 0;
-}
-
 .settings-export-reminder {
   margin: 0 0 12px;
   color: var(--muted);
-}
-
-.export-action {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
 }
 
 .recipe-detail-export-action {
@@ -675,26 +725,6 @@
   background-color: currentColor;
   -webkit-mask: url("/icons/export-arrow.png") center / contain no-repeat;
   mask: url("/icons/export-arrow.png") center / contain no-repeat;
-}
-
-.export-action-feedback {
-  display: flex;
-  min-width: 0;
-  align-items: flex-start;
-  gap: 8px;
-  width: min(36ch, 100%);
-  max-width: 100%;
-  margin: 0;
-  overflow-wrap: anywhere;
-  font-size: 13px;
-}
-
-.export-action-feedback > p {
-  min-width: 0;
-  flex: 1 1 auto;
-  margin: 0;
-  overflow-wrap: anywhere;
-  font-size: 13px;
 }
 
 .publication-detail-export-action .export-action-feedback,

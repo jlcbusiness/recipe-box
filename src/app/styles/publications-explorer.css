@@ -40,24 +40,6 @@
   line-height: 1.2;
 }
 
-.recipe-tin .recipe-list-scroll {
-  border-top-color: #b8b6a8;
-}
-
-.recipe-tin .recipe-list tbody tr {
-  background-color: #fffefa;
-  background-image: repeating-linear-gradient(
-    0deg,
-    transparent,
-    transparent 30px,
-    var(--paper-rule-subtle) 31px
-  );
-}
-
-.recipe-tin .recipe-list tbody tr:hover {
-  background-color: #fbfcf7;
-}
-
 .publication-list {
   margin: 0;
   padding: 0;
@@ -623,10 +605,22 @@
   min-width: 0;
 }
 
-.private-content .recipe-list.publication-explorer-table tr th,
-.private-content .recipe-list.publication-explorer-table tr td {
-  padding-right: 0;
-  padding-left: 0;
+.recipe-tin .recipe-list-scroll {
+  border-top-color: #b8b6a8;
+}
+
+.recipe-tin .recipe-list tbody tr {
+  background-color: #fffefa;
+  background-image: repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 30px,
+    var(--paper-rule-subtle) 31px
+  );
+}
+
+.recipe-tin .recipe-list tbody tr:hover {
+  background-color: #fbfcf7;
 }
 
 .publication-explorer-mobile-list {
@@ -649,6 +643,18 @@
 .publication-explorer-table th {
   overflow: visible;
   font-size: 16px;
+}
+
+.publication-explorer-table td a {
+  color: var(--ink);
+  font-weight: 700;
+  text-underline-offset: 3px;
+}
+
+.private-content .recipe-list.publication-explorer-table tr th,
+.private-content .recipe-list.publication-explorer-table tr td {
+  padding-right: 0;
+  padding-left: 0;
 }
 
 .publication-explorer-table .publication-column-filter-trigger {
@@ -805,12 +811,6 @@
   .publication-recipe-list tbody tr:nth-child(even) {
     background-color: var(--paper);
   }
-}
-
-.publication-explorer-table td a {
-  color: var(--ink);
-  font-weight: 700;
-  text-underline-offset: 3px;
 }
 
 .publication-explorer-preview-action {

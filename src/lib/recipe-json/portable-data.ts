@@ -18,6 +18,7 @@ import {
   type NutritionBasis,
   type NutritionFieldOverrides,
 } from '../recipes/nutrition-rules';
+import { isTagType, type TagSetType, type TagType } from '../recipes/tag-types';
 import { RecipeJsonValidationError } from './validation.mjs';
 
 type JsonNutrition = Partial<Record<NutrientKey, number>>;
@@ -49,10 +50,9 @@ type JsonIngredient = {
 type JsonReference =
   | { type: 'external_url'; display_text: string; url: string }
   | { type: 'printed_citation'; display_text: string };
-export type RecipeJsonRecipe = {
+type RecipeJsonRecipeBase = {
   name: string;
   author?: string;
-  food_type?: string;
   state?: 'want_to_try' | 'when_needed' | 'tried' | 'will_not_try';
   verdict?: string;
   enthusiasm?: string;
@@ -64,10 +64,7 @@ export type RecipeJsonRecipe = {
   makes_thing?: string;
   time_entries?: Array<{ type: string; minutes: number }>;
   nutrition_overrides?: JsonNutrition;
-  meal_types?: string[];
-  cuisines?: string[];
   equipment?: string[];
-  tags?: string[];
   publication_page?: string;
   recipe_url?: string;
   ingredient_sets?: string[];
@@ -77,10 +74,32 @@ export type RecipeJsonRecipe = {
   notes?: string;
   references?: JsonReference[];
 };
-export type RecipeJsonDocument = {
-  format: 'recipe-box-recipe-json';
-  schema_version: 1;
-  recipes: RecipeJsonRecipe[];
+export type RecipeJsonTag = string | { name: string; type: TagSetType };
+export type RecipeJsonV1Recipe = RecipeJsonRecipeBase & {
+  food_type?: string;
+  meal_types?: string[];
+  cuisines?: string[];
+  tags?: string[];
+};
+export type RecipeJsonV2Recipe = RecipeJsonRecipeBase & { tags?: RecipeJsonTag[] };
+export type RecipeJsonRecipe = RecipeJsonV1Recipe | RecipeJsonV2Recipe;
+export type RecipeJsonDocument =
+  | {
+      format: 'recipe-box-recipe-json';
+      schema_version: 1;
+      recipes: RecipeJsonV1Recipe[];
+    }
+  | {
+      format: 'recipe-box-recipe-json';
+      schema_version: 2;
+      recipes: RecipeJsonV2Recipe[];
+    };
+
+const tagTypePriority: Record<TagType, number> = {
+  ordinary: 0,
+  cuisine: 1,
+  meal_type: 2,
+  food_type: 3,
 };
 
 function emptyRecords(): PortableData['records'] {
@@ -267,10 +286,11 @@ function ingredientRecord(
 
 function tagRecord(
   label: string,
+  tagType: TagType,
   path: string,
   snapshot: ExportSnapshot,
   records: PortableData['records'],
-  idsByName: Map<string, string>,
+  idsByName: Map<string, { id: string; tagType: TagType }>,
   createdAt: string,
   createId: () => string,
 ): string {
@@ -278,9 +298,22 @@ function tagRecord(
   if (!trimmed) recipeIssue(path, 'Enter a non-blank tag name.');
   const key = normalizeImportName(trimmed);
   const cached = idsByName.get(key);
-  if (cached) return cached;
+  if (cached) {
+    if (tagTypePriority[tagType] > tagTypePriority[cached.tagType]) {
+      cached.tagType = tagType;
+      const created = records.tags.find((record) => record.id === cached.id);
+      if (created) created.tag_type = tagType;
+    }
+    return cached.id;
+  }
   const existing = getCatalogMatch(rows(snapshot, 'tags'), 'name', trimmed, path);
   const sourceId = createId();
+  const existingType =
+    typeof existing?.tag_type === 'string' && isTagType(existing.tag_type)
+      ? existing.tag_type
+      : 'ordinary';
+  const resolvedType =
+    tagTypePriority[tagType] > tagTypePriority[existingType] ? tagType : existingType;
   const tagRows = rows(snapshot, 'tags');
   records.tags.push({
     id: sourceId,
@@ -293,8 +326,9 @@ function tagRecord(
           -1,
         ) + 1,
     color_key: existing?.color_key ?? null,
+    tag_type: resolvedType,
   });
-  idsByName.set(key, sourceId);
+  idsByName.set(key, { id: sourceId, tagType: resolvedType });
   return sourceId;
 }
 
@@ -365,13 +399,14 @@ export function createPortableRecipeJsonData(
   const createId = createIdFactory(stableSourceKey);
   const picklistIds = new Map<string, string>();
   const ingredientIds = new Map<string, { id: string; existingId: string | null }>();
-  const tagIds = new Map<string, string>();
+  const tagIds = new Map<string, { id: string; tagType: TagType }>();
   const recipeIds = input.recipes.map(() => createId());
 
   for (const [recipeIndex, recipe] of input.recipes.entries()) {
     const recipeId = recipeIds[recipeIndex];
     if (!recipeId) recipeIssue(`$.recipes[${recipeIndex}]`, 'Unable to assign an import ID.');
     const base = `$.recipes[${recipeIndex}]`;
+    const legacyRecipe = input.schema_version === 1 ? (recipe as RecipeJsonV1Recipe) : null;
     const state = recipe.state ?? 'want_to_try';
     const serves = recipe.serves ?? null;
     const recipeNutrition = recipe.nutrition_overrides ?? {};
@@ -496,18 +531,6 @@ export function createPortableRecipeJsonData(
       }
     }
 
-    const foodTypeId = recipe.food_type
-      ? picklistRecord(
-          'food_type',
-          recipe.food_type,
-          `${base}.food_type`,
-          snapshot,
-          records,
-          picklistIds,
-          createdAt,
-          createId,
-        )
-      : null;
     const verdictId =
       recipe.verdict && state === 'tried'
         ? picklistRecord(
@@ -537,8 +560,8 @@ export function createPortableRecipeJsonData(
 
     const addAssignments = (
       values: string[] | undefined,
-      category: 'meal_type' | 'cuisine' | 'equipment',
-      field: 'meal_types' | 'cuisines' | 'equipment',
+      category: 'equipment',
+      field: 'equipment',
     ) => {
       for (const [position, value] of (values ?? []).entries()) {
         const picklistValueId = picklistRecord(
@@ -558,21 +581,52 @@ export function createPortableRecipeJsonData(
         });
       }
     };
-    addAssignments(recipe.meal_types, 'meal_type', 'meal_types');
-    addAssignments(recipe.cuisines, 'cuisine', 'cuisines');
     addAssignments(recipe.equipment, 'equipment', 'equipment');
 
-    for (const [position, label] of (recipe.tags ?? []).entries()) {
-      const tagId = tagRecord(
-        label,
-        `${base}.tags[${position}]`,
-        snapshot,
-        records,
-        tagIds,
-        createdAt,
-        createId,
-      );
-      records.recipe_tags.push({ recipe_id: recipeId, tag_id: tagId });
+    const tagsForRecipe: Array<{ name: string; type: TagType; path: string }> = [];
+    if (legacyRecipe?.food_type) {
+      tagsForRecipe.push({
+        name: legacyRecipe.food_type,
+        type: 'food_type',
+        path: `${base}.food_type`,
+      });
+    }
+    for (const [position, name] of (legacyRecipe?.meal_types ?? []).entries()) {
+      tagsForRecipe.push({
+        name,
+        type: 'meal_type',
+        path: `${base}.meal_types[${position}]`,
+      });
+    }
+    for (const [position, name] of (legacyRecipe?.cuisines ?? []).entries()) {
+      tagsForRecipe.push({
+        name,
+        type: 'cuisine',
+        path: `${base}.cuisines[${position}]`,
+      });
+    }
+    for (const [position, tag] of (recipe.tags ?? []).entries()) {
+      if (typeof tag === 'string') {
+        tagsForRecipe.push({
+          name: tag,
+          type: 'ordinary',
+          path: `${base}.tags[${position}]`,
+        });
+      } else {
+        tagsForRecipe.push({
+          name: tag.name,
+          type: tag.type,
+          path: `${base}.tags[${position}].name`,
+        });
+      }
+    }
+    const assignedTagIds = new Set<string>();
+    for (const { name, type, path } of tagsForRecipe) {
+      const tagId = tagRecord(name, type, path, snapshot, records, tagIds, createdAt, createId);
+      if (!assignedTagIds.has(tagId)) {
+        records.recipe_tags.push({ recipe_id: recipeId, tag_id: tagId });
+        assignedTagIds.add(tagId);
+      }
     }
 
     const timeEntries = recipe.time_entries ?? [];
@@ -601,7 +655,6 @@ export function createPortableRecipeJsonData(
       id: recipeId,
       name: recipe.name.trim(),
       author_override: recipe.author?.trim() || null,
-      food_type_id: foodTypeId,
       state,
       score: state === 'tried' ? (recipe.score ?? null) : null,
       is_starred: false,

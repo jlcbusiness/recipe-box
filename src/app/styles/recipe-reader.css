@@ -254,6 +254,22 @@
   vertical-align: top;
 }
 
+.recipe-ingredient-set-divider th,
+.recipe-ingredient-list > .recipe-ingredient-set-divider {
+  border-bottom: 0;
+  padding-block: 2mm;
+  background: transparent;
+}
+
+.recipe-ingredient-first-table th,
+.recipe-ingredient-first-table td {
+  height: auto;
+  overflow-wrap: anywhere;
+  padding: 4px 3mm 4px 0;
+  text-align: left;
+  vertical-align: middle;
+}
+
 .recipe-ingredient-table thead th {
   color: var(--muted);
   font-size: 11px;
@@ -263,13 +279,6 @@
 
 .recipe-ingredient-table tbody th {
   font-weight: 500;
-}
-
-.recipe-ingredient-set-divider th,
-.recipe-ingredient-list > .recipe-ingredient-set-divider {
-  border-bottom: 0;
-  padding-block: 2mm;
-  background: transparent;
 }
 
 .recipe-ingredient-first-table .recipe-ingredient-set-divider > th {
@@ -373,15 +382,6 @@
   }
 }
 
-.recipe-ingredient-first-table th,
-.recipe-ingredient-first-table td {
-  height: auto;
-  overflow-wrap: anywhere;
-  padding: 4px 3mm 4px 0;
-  text-align: left;
-  vertical-align: middle;
-}
-
 .recipe-ingredient-first-table tbody td:not(:last-child) {
   line-height: 1.25;
 }
@@ -455,6 +455,17 @@
   padding: 0;
 }
 
+.recipe-cook-checkbox {
+  display: inline-flex;
+  width: 48px;
+  min-width: 48px;
+  height: 48px;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+  cursor: pointer;
+}
+
 .recipe-cook-checkbox-cell .recipe-cook-checkbox {
   width: 22.333px;
   min-width: 22.333px;
@@ -481,6 +492,10 @@
   display: none;
 }
 
+.recipe-reader-alternative-note {
+  font-variant-caps: normal;
+}
+
 .recipe-reader-table-name,
 .recipe-reader-specifics,
 .recipe-ingredient-first-table .recipe-reader-alternative-note {
@@ -504,21 +519,6 @@
 .recipe-ingredient-first-table .recipe-reader-specifics,
 .recipe-ingredient-first-table .recipe-reader-alternative-note {
   font-weight: 400;
-}
-
-.recipe-reader-alternative-note {
-  font-variant-caps: normal;
-}
-
-.recipe-cook-checkbox {
-  display: inline-flex;
-  width: 48px;
-  min-width: 48px;
-  height: 48px;
-  align-items: center;
-  justify-content: center;
-  vertical-align: middle;
-  cursor: pointer;
 }
 
 @media (max-width: 760px) {

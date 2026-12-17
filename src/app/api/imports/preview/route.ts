@@ -3,6 +3,7 @@ import {
   type ExportSnapshot,
   exportTableNames,
 } from '../../../../lib/exports/rules';
+import { makeImportPlan, resolveImportMatches } from '../../../../lib/imports/review';
 import { findImportMatches, normalizeImportName } from '../../../../lib/imports/rules';
 import {
   ImportBundleError,
@@ -38,6 +39,61 @@ export async function POST(request: Request) {
 
   const objectPath = (body as Record<string, unknown>).path;
   const expectedScope = (body as Record<string, unknown>).expectedScope;
+  const requestBody = body as Record<string, unknown>;
+  const rawChoices = requestBody.choices;
+  const choices: Record<string, { action: 'keep' | 'duplicate' | 'replace'; targetId: string }> =
+    {};
+  if (rawChoices !== undefined) {
+    if (rawChoices === null || typeof rawChoices !== 'object' || Array.isArray(rawChoices)) {
+      return jsonResponse({ error: 'Choose current import matches.' }, 400);
+    }
+    for (const [key, value] of Object.entries(rawChoices)) {
+      if (
+        !key ||
+        value === null ||
+        typeof value !== 'object' ||
+        Array.isArray(value) ||
+        !['keep', 'duplicate', 'replace'].includes(
+          String((value as Record<string, unknown>).action),
+        ) ||
+        typeof (value as Record<string, unknown>).targetId !== 'string'
+      ) {
+        return jsonResponse({ error: 'Choose current import matches.' }, 400);
+      }
+      choices[key] = value as (typeof choices)[string];
+    }
+  }
+  const rawDestinations = requestBody.recipeDestinationPublicationIds;
+  const recipeDestinationPublicationIds: Record<string, string> = {};
+  if (rawDestinations !== undefined) {
+    if (
+      rawDestinations === null ||
+      typeof rawDestinations !== 'object' ||
+      Array.isArray(rawDestinations)
+    ) {
+      return jsonResponse({ error: 'Choose valid recipe destinations.' }, 400);
+    }
+    for (const [recipeId, publicationId] of Object.entries(rawDestinations)) {
+      if (!recipeId || typeof publicationId !== 'string') {
+        return jsonResponse({ error: 'Choose valid recipe destinations.' }, 400);
+      }
+      recipeDestinationPublicationIds[recipeId] = publicationId;
+    }
+  }
+  const rawOmittedRecipeIds = requestBody.omitRecipeIds;
+  if (
+    rawOmittedRecipeIds !== undefined &&
+    (!Array.isArray(rawOmittedRecipeIds) ||
+      rawOmittedRecipeIds.some((id) => typeof id !== 'string'))
+  ) {
+    return jsonResponse({ error: 'Choose valid recipe destinations.' }, 400);
+  }
+  if (
+    requestBody.omitSourcePublication !== undefined &&
+    typeof requestBody.omitSourcePublication !== 'boolean'
+  ) {
+    return jsonResponse({ error: 'Choose a valid source publication action.' }, 400);
+  }
   if (
     expectedScope !== undefined &&
     !(['database', 'publication', 'recipe'] as unknown[]).includes(expectedScope)
@@ -70,6 +126,19 @@ export async function POST(request: Request) {
     }
 
     const snapshot = snapshotData as ExportSnapshot;
+    const tagRevisions = snapshot.tag_revisions;
+    if (
+      !tagRevisions ||
+      !Number.isSafeInteger(tagRevisions.catalog) ||
+      !Number.isSafeInteger(tagRevisions.assignments)
+    ) {
+      return jsonResponse(
+        {
+          error: 'Database import is unavailable until the latest database migrations are applied.',
+        },
+        503,
+      );
+    }
     const existing = {
       recipes: snapshot.records.recipes ?? [],
       publications: snapshot.records.publications ?? [],
@@ -161,6 +230,40 @@ export async function POST(request: Request) {
           }),
         };
       });
+    const { matches: choiceMatches, effectiveChoices } = resolveImportMatches(
+      bundle.data,
+      snapshot.records,
+      choices,
+    );
+    let tagReviewReady = choiceMatches
+      .filter((match) => match.existingIds.length > 0)
+      .every((match) => {
+        const choice = effectiveChoices[`${match.kind}:${match.incomingId}`];
+        return Boolean(choice && match.existingIds.includes(choice.targetId));
+      });
+    let tagReviewMessage = tagReviewReady
+      ? ''
+      : 'Choose the import actions to calculate tag changes.';
+    let tagTypeChanges: ReturnType<typeof makeImportPlan>['plan']['tagTypeChanges'] = [];
+    if (tagReviewReady) {
+      try {
+        tagTypeChanges = makeImportPlan(bundle.data, snapshot.records, choices, {
+          destinationPublicationIds: recipeDestinationPublicationIds,
+          omitMissingSourcePublication: requestBody.omitSourcePublication === true,
+          omitRecipeIds: Array.isArray(rawOmittedRecipeIds) ? rawOmittedRecipeIds : [],
+        }).plan.tagTypeChanges;
+      } catch (error) {
+        if (
+          error instanceof Error &&
+          error.message === 'Choose a destination publication for every imported recipe.'
+        ) {
+          tagReviewReady = false;
+          tagReviewMessage = 'Choose a destination publication to calculate tag changes.';
+        } else {
+          return jsonResponse({ error: 'Preview this archive again before importing.' }, 409);
+        }
+      }
+    }
     const recipeFlags = incomingRecords.recipes.map((recipe) => recipe.is_private !== false);
 
     const activePublications = existing.publications
@@ -233,6 +336,10 @@ export async function POST(request: Request) {
         publicRecipes: recipeFlags.filter((value) => !value).length,
       },
       conflicts,
+      tagRevisions,
+      tagReviewReady,
+      tagReviewMessage,
+      tagTypeChanges,
       unresolvedConflicts: conflicts.filter((item) => item.candidates.length !== 1).length,
       matchCount: matchesByKey.size,
     });

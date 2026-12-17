@@ -189,4 +189,40 @@ describe('history event formatting', () => {
       after: 'Not set',
     });
   });
+
+  it('formats legacy classifications and typed-tag snapshots as readable history', () => {
+    const entry = formatHistoryEvent(
+      {
+        actor_user_id: 'actor-secret-id',
+        event_type: 'recipe.updated',
+        before_data: {
+          picklists: {
+            food_type: 'Roast',
+            meal_type: ['Dinner'],
+            cuisine: ['British'],
+          },
+        },
+        after_data: {
+          tags: [
+            { id: 'typed-tag-secret-id', name: 'Roast', tag_type: 'food_type' },
+            { id: 'typed-tag-secret-id-2', name: 'Dinner', tag_type: 'meal_type' },
+            { id: 'typed-tag-secret-id-3', name: 'British', tag_type: 'cuisine' },
+          ],
+        },
+      },
+      'recipe',
+    );
+
+    expect(entry.changes).toContainEqual({
+      label: 'Classifications',
+      before: 'Food type: Roast; Meal type: Dinner; Cuisine: British',
+      after: 'Not set',
+    });
+    expect(entry.changes).toContainEqual({
+      label: 'Tags',
+      before: 'Not set',
+      after: 'Roast, Dinner, British',
+    });
+    expect(JSON.stringify(entry)).not.toMatch(/secret-id/);
+  });
 });

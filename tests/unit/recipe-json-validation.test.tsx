@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import standardSchema from '../../schemas/recipe-json-v1.schema.json';
 import {
   buildRecipeJsonTemplate,
+  getRecipeJsonImportSchema,
   getStandardRecipeJsonSchema,
   getStrictRecipeJsonSchema,
 } from '../../src/lib/recipe-json/schema-template';
@@ -21,12 +22,12 @@ function parse(source: string, fileName = 'recipes.json', schema: object = stand
   return parseRecipeJsonBytes(new TextEncoder().encode(source), fileName, schema);
 }
 
-const accountFoodType: RecipePicklistValue = {
+const accountEquipment: RecipePicklistValue = {
   id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
   account_id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
-  category: 'food_type',
-  value: 'Snack',
-  display_value: 'Snack',
+  category: 'equipment',
+  value: 'Whisk',
+  display_value: 'Whisk',
   sort_order: 0,
   is_protected: false,
   opinion_color_key: null,
@@ -38,6 +39,53 @@ describe('recipe JSON validation', () => {
     expect(parse(`// Recipe file\n${JSON.stringify(minimalRecipeJson)}`, 'recipes.jsonc')).toEqual(
       minimalRecipeJson,
     );
+  });
+
+  it('accepts v2 typed-tag objects and rejects retired classification fields', () => {
+    const document = {
+      format: 'recipe-box-recipe-json',
+      schema_version: 2,
+      recipes: [
+        {
+          name: 'Citrus cake',
+          tags: ['Celebration', { name: 'Snack', type: 'food_type' }],
+        },
+      ],
+    };
+    const schema = getStandardRecipeJsonSchema();
+    const parseWithSchema = (value: unknown) =>
+      parseRecipeJsonBytes(new TextEncoder().encode(JSON.stringify(value)), 'recipes.json', schema);
+
+    expect(parseWithSchema(document)).toEqual(document);
+    expect(() =>
+      parseWithSchema({
+        ...document,
+        recipes: [{ ...document.recipes[0], food_type: 'Snack' }],
+      }),
+    ).toThrow(RecipeJsonValidationError);
+  });
+
+  it('keeps the import schema compatible with v1 and accepts repeated v2 tag names', () => {
+    const schema = getRecipeJsonImportSchema();
+    const parseWithSchema = (value: unknown) =>
+      parseRecipeJsonBytes(new TextEncoder().encode(JSON.stringify(value)), 'recipes.json', schema);
+    const v2Document = {
+      format: 'recipe-box-recipe-json',
+      schema_version: 2,
+      recipes: [
+        {
+          name: 'Sauce',
+          tags: [
+            { name: 'Sauce', type: 'food_type' },
+            { name: ' sauce ', type: 'meal_type' },
+            'SAUCE',
+          ],
+        },
+      ],
+    };
+
+    expect(parseWithSchema(minimalRecipeJson)).toEqual(minimalRecipeJson);
+    expect(parseWithSchema(v2Document)).toEqual(v2Document);
   });
 
   it('accepts positive decimal Makes quantities in portable JSON', () => {
@@ -141,34 +189,45 @@ describe('recipe JSON validation', () => {
     }
   });
 
-  it('keeps the standard schema open to account picklists and closes them in strict mode', () => {
+  it('keeps typed tags open and closes account picklists in strict mode', () => {
     const value = {
-      ...minimalRecipeJson,
-      recipes: [{ name: 'Citrus cake', food_type: 'New account value' }],
+      format: 'recipe-box-recipe-json',
+      schema_version: 2,
+      recipes: [
+        {
+          name: 'Citrus cake',
+          tags: [{ name: 'New account value', type: 'food_type' }],
+          equipment: ['New account value'],
+        },
+      ],
     };
     expect(() =>
       parse(JSON.stringify(value), 'recipes.json', getStandardRecipeJsonSchema()),
     ).not.toThrow();
     expect(() =>
-      parse(JSON.stringify(value), 'recipes.json', getStrictRecipeJsonSchema([accountFoodType])),
+      parse(JSON.stringify(value), 'recipes.json', getStrictRecipeJsonSchema([accountEquipment])),
     ).toThrow(RecipeJsonValidationError);
     expect(() =>
       parse(
         JSON.stringify({
-          ...minimalRecipeJson,
-          recipes: [{ name: 'Citrus cake', food_type: 'Snack' }],
+          ...value,
+          recipes: [{ ...value.recipes[0], equipment: ['Whisk'] }],
         }),
         'recipes.json',
-        getStrictRecipeJsonSchema([accountFoodType]),
+        getStrictRecipeJsonSchema([accountEquipment]),
       ),
     ).not.toThrow();
   });
 
   it('documents current account picklist values in the JSONC template', () => {
-    const template = buildRecipeJsonTemplate([accountFoodType]);
-    expect(template).toContain('Current account values: "Snack"');
+    const template = buildRecipeJsonTemplate([accountEquipment]);
+    expect(template).toContain('Current account values: "Whisk"');
     expect(template).toContain('"name": "<FILLER>"');
-    expect(template).toContain('"schema_version": 1');
+    expect(template).toContain('"schema_version": 2');
+    expect(template).not.toContain('"food_type":');
+    expect(template).not.toContain('"meal_types":');
+    expect(template).not.toContain('"cuisines":');
+    expect(template).toContain('"type": "food_type"');
     expect(template).toContain('"type": "volume"');
     expect(template).toContain('"type": "weight"');
     expect(template).toContain('"type": "count"');

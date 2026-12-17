@@ -65,7 +65,7 @@
   }
 
   .recipe-photo-gallery {
-    display: none !important;
+    display: none;
   }
 
   .private-content main.recipes-main .recipe-summary-layout {
@@ -78,7 +78,7 @@
   }
 
   .image-viewer-dialog {
-    display: none !important;
+    display: none;
   }
 
   .no-instruction-photos .recipe-instruction-photo {
@@ -141,10 +141,6 @@
   .recipe-print-metadata-times .recipe-time-list > .recipe-total-time:not(:only-child)::after,
   .recipe-public-summary .recipe-time-list > .recipe-total-time:not(:only-child)::after {
     right: -0.5px;
-  }
-
-  .recipe-print-metadata .recipe-detail-classification {
-    margin-top: 4px;
   }
 
   .recipe-print-metadata-times {

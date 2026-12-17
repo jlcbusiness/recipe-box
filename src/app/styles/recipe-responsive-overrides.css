@@ -148,6 +148,11 @@
     top: -10px;
   }
 
+  .recipe-sharing-action-form {
+    width: 128px;
+    flex: 0 0 128px;
+  }
+
   .recipe-detail-heading-actions > .recipe-share-copy-action {
     grid-column: 1;
     grid-row: 1;
@@ -233,11 +238,6 @@
     left: 50%;
     right: auto;
     transform: translateX(-50%);
-  }
-
-  .recipe-sharing-action-form {
-    width: 128px;
-    flex: 0 0 128px;
   }
 
   .recipe-detail-heading-actions > .recipe-sharing-action-form.is-linkable {
@@ -419,7 +419,7 @@
   .no-print-emphasis-colors .recipe-instruction-duration,
   .no-print-emphasis-colors .recipe-instruction-temperature > span,
   .no-print-emphasis-colors .recipe-instruction-duration > span {
-    color: inherit !important;
+    color: inherit;
     font-style: inherit;
     font-weight: inherit;
     text-decoration: none;
@@ -488,23 +488,6 @@
 
   .recipe-time-total-row {
     column-gap: 8px;
-  }
-
-  @media (max-width: 640px) {
-    .recipe-classification-fields
-      > fieldset:has(.recipe-picklist-trigger[aria-label^="Meal Type:"]) {
-      flex: 1 1 auto;
-      min-width: 0;
-    }
-
-    .recipe-classification-fields
-      > fieldset:has(.recipe-picklist-trigger[aria-label^="Meal Type:"])
-      > div,
-    .recipe-classification-fields
-      > fieldset:has(.recipe-picklist-trigger[aria-label^="Meal Type:"])
-      .recipe-picklist-trigger {
-      width: 100%;
-    }
   }
 
   .recipe-time-field input {

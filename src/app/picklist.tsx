@@ -17,7 +17,7 @@ import { createPortal } from 'react-dom';
 const CSS_PIXELS_PER_MILLIMETER = 96 / 25.4;
 const TYPEAHEAD_TIMEOUT_MS = 700;
 
-function getViewportBounds() {
+export function getViewportBounds() {
   const viewport = window.visualViewport;
   return {
     left: viewport?.offsetLeft ?? 0,

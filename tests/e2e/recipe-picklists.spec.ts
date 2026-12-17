@@ -630,9 +630,9 @@ test('Verdict and Enthusiasm colors are account-scoped and survive picklist chan
     await section.getByRole('button', { name: 'Picklists' }).click();
     const category = section.getByRole('combobox', { name: 'Picklist category' });
 
-    await category.selectOption('food_type');
+    await category.selectOption('equipment');
     await expect(
-      section.getByRole('list', { name: 'Food Type' }).getByRole('button', { name: /^Color for / }),
+      section.getByRole('list', { name: 'Equipment' }).getByRole('button', { name: /^Color for / }),
     ).toHaveCount(0);
     await category.selectOption('enthusiasm');
     const enthusiasmValues = section.getByRole('list', { name: 'Enthusiasm' });
@@ -799,20 +799,12 @@ test('Verdict and Enthusiasm colors are account-scoped and survive picklist chan
       )?.opinion_color_key,
     ).toBe('rose');
 
-    const foodTypeResponse = await request.get(
+    const retiredCategoryResponse = await request.get(
       `${config.apiUrl}/rest/v1/recipe_picklist_values?select=id&category=eq.food_type&limit=1`,
       { headers: headersFor(owner.accessToken) },
     );
-    expect(foodTypeResponse.ok(), await foodTypeResponse.text()).toBeTruthy();
-    const [{ id: foodTypeId }] = (await foodTypeResponse.json()) as { id: string }[];
-    const revisionResponse = await request.get(
-      `${config.apiUrl}/rest/v1/recipe_picklist_revisions?select=revision&category=eq.food_type`,
-      { headers: headersFor(owner.accessToken) },
-    );
-    expect(revisionResponse.ok(), await revisionResponse.text()).toBeTruthy();
-    const [{ revision: foodTypeRevision }] = (await revisionResponse.json()) as {
-      revision: number;
-    }[];
+    expect(retiredCategoryResponse.ok(), await retiredCategoryResponse.text()).toBeTruthy();
+    expect(await retiredCategoryResponse.json()).toEqual([]);
     const invalidColorUpdate = await request.post(
       `${config.apiUrl}/rest/v1/rpc/manage_recipe_picklist`,
       {
@@ -820,8 +812,8 @@ test('Verdict and Enthusiasm colors are account-scoped and survive picklist chan
         data: {
           p_action: 'color',
           p_category: 'food_type',
-          p_expected_revision: foodTypeRevision,
-          p_value_id: foodTypeId,
+          p_expected_revision: 1,
+          p_value_id: null,
           p_value: 'rose',
           p_ordered_ids: [],
           p_source_ids: [],
@@ -918,10 +910,12 @@ test('picklist management is owner-scoped and keeps protected occasion semantics
         item.category === 'enthusiasm' && item.is_protected && item.value === 'Specific occasion',
     );
     expect(occasion?.is_protected).toBe(true);
-    expect(ownerCatalog.some((item) => item.category === 'food_type')).toBe(true);
-    expect(ownerRevisions.find((item) => item.category === 'food_type')).toBeDefined();
-    const foodTypeRevision = ownerRevisions.find((item) => item.category === 'food_type')?.revision;
-    const mealTypeRevision = ownerRevisions.find((item) => item.category === 'meal_type')?.revision;
+    expect(
+      ownerCatalog.some((item) => ['food_type', 'meal_type', 'cuisine'].includes(item.category)),
+    ).toBe(false);
+    expect(
+      ownerRevisions.some((item) => ['food_type', 'meal_type', 'cuisine'].includes(item.category)),
+    ).toBe(false);
     const enthusiasmRevision = ownerRevisions.find(
       (item) => item.category === 'enthusiasm',
     )?.revision;
@@ -931,15 +925,7 @@ test('picklist management is owner-scoped and keeps protected occasion semantics
     const requiredPhrases = ownerCatalog.filter(
       (item) => item.category === 'unmeasured_phrase' && !item.is_protected,
     );
-    const optionalFoodType = ownerCatalog.find(
-      (item) => item.category === 'food_type' && !item.is_protected,
-    );
-    const mealTypeValues = ownerCatalog.filter(
-      (item) => item.category === 'meal_type' && !item.is_protected,
-    );
     expect(requiredPhrases.length).toBeGreaterThan(1);
-    expect(optionalFoodType).toBeDefined();
-    expect(mealTypeValues.length).toBeGreaterThan(1);
 
     const directWrite = await request.post(`${config.apiUrl}/rest/v1/recipe_picklist_values`, {
       headers: { ...ownerHeaders, Prefer: 'return=representation' },
@@ -947,14 +933,14 @@ test('picklist management is owner-scoped and keeps protected occasion semantics
     });
     expect(directWrite.ok()).toBe(false);
 
-    const addValue = await request.post(manageUrl, {
+    const retiredCategoryAction = await request.post(manageUrl, {
       headers: ownerHeaders,
       data: {
         p_action: 'add',
         p_category: 'food_type',
-        p_expected_revision: foodTypeRevision,
+        p_expected_revision: 1,
         p_value_id: null,
-        p_value: 'Noodle Bowl',
+        p_value: 'Legacy value',
         p_ordered_ids: [],
         p_source_ids: [],
         p_target_id: null,
@@ -962,45 +948,17 @@ test('picklist management is owner-scoped and keeps protected occasion semantics
         p_clear_optional: false,
       },
     });
-    expect(addValue.ok(), await addValue.text()).toBeTruthy();
-    const foodTypeRevisionAfterAdd = (await addValue.json()) as number;
-
-    const duplicateValue = await request.post(manageUrl, {
-      headers: ownerHeaders,
-      data: {
-        p_action: 'add',
-        p_category: 'food_type',
-        p_expected_revision: foodTypeRevisionAfterAdd,
-        p_value: '  noodle bowl  ',
-        p_ordered_ids: [],
-        p_source_ids: [],
-        p_target_id: null,
-        p_replacement_id: null,
-        p_clear_optional: false,
-      },
-    });
-    expect(duplicateValue.ok()).toBe(false);
-
-    const staleWrite = await request.post(manageUrl, {
-      headers: ownerHeaders,
-      data: {
-        p_action: 'add',
-        p_category: 'food_type',
-        p_expected_revision: foodTypeRevision,
-        p_value: 'Stale write must not persist',
-        p_ordered_ids: [],
-        p_source_ids: [],
-        p_target_id: null,
-        p_replacement_id: null,
-        p_clear_optional: false,
-      },
-    });
-    expect(staleWrite.ok()).toBe(false);
+    expect(retiredCategoryAction.ok()).toBe(false);
 
     const otherCatalogResponse = await request.get(catalogUrl, { headers: otherHeaders });
     expect(otherCatalogResponse.ok()).toBeTruthy();
-    const otherCatalog = (await otherCatalogResponse.json()) as { value: string }[];
-    expect(otherCatalog.some((item) => item.value === 'Noodle Bowl')).toBe(false);
+    const otherCatalog = (await otherCatalogResponse.json()) as {
+      category: string;
+      value: string;
+    }[];
+    expect(
+      otherCatalog.some((item) => ['food_type', 'meal_type', 'cuisine'].includes(item.category)),
+    ).toBe(false);
 
     const currentCatalogResponse = await request.get(catalogUrl, { headers: ownerHeaders });
     const currentCatalog = (await currentCatalogResponse.json()) as typeof ownerCatalog;
@@ -1043,7 +1001,7 @@ test('picklist management is owner-scoped and keeps protected occasion semantics
         p_recipe_id: null,
         p_expected_version: null,
         p_name: 'Special gathering recipe',
-        p_food_type_id: optionalFoodType?.id,
+        p_food_type_id: null,
         p_state: 'want_to_try',
         p_verdict_id: null,
         p_enthusiasm_id: occasion?.id,
@@ -1062,7 +1020,7 @@ test('picklist management is owner-scoped and keeps protected occasion semantics
         p_total_time_minutes: null,
         p_notes_markdown: '',
         p_ingredient_rows: [],
-        p_meal_type_ids: [mealTypeValues[0].id],
+        p_meal_type_ids: [],
         p_cuisine_ids: [],
         p_equipment_ids: [],
       },
@@ -1070,12 +1028,11 @@ test('picklist management is owner-scoped and keeps protected occasion semantics
     expect(occasionRecipe.ok(), await occasionRecipe.text()).toBeTruthy();
     const [savedOccasionRecipe] = (await occasionRecipe.json()) as { id: string }[];
     const savedOccasionResponse = await request.get(
-      `${config.apiUrl}/rest/v1/recipes?select=food_type_id,enthusiasm_id,occasion_details,version&id=eq.${savedOccasionRecipe.id}`,
+      `${config.apiUrl}/rest/v1/recipes?select=enthusiasm_id,occasion_details,version&id=eq.${savedOccasionRecipe.id}`,
       { headers: ownerHeaders },
     );
     expect(await savedOccasionResponse.json()).toEqual([
       {
-        food_type_id: optionalFoodType?.id,
         enthusiasm_id: occasion?.id,
         occasion_details: 'Shared at a family celebration',
         version: 1,
@@ -1086,67 +1043,12 @@ test('picklist management is owner-scoped and keeps protected occasion semantics
     await page.getByRole('tab', { name: 'Recipe data' }).click();
     const settingsSection = page.getByRole('region', { name: 'Picklists' });
     await settingsSection.getByRole('button', { name: 'Picklists' }).click();
-    await settingsSection
-      .getByRole('button', { name: `Delete ${optionalFoodType?.display_value}` })
-      .click();
-    const deleteFoodPane = page.getByRole('region', { name: 'Delete Food Type value' });
-    await expect(deleteFoodPane.getByText('Used by 1 recipe.')).toBeVisible();
-    await expect(
-      deleteFoodPane.getByText(
-        'Choose a replacement to preserve these recipe references, or clear the optional references.',
-      ),
-    ).toBeVisible();
-    const replacementPicker = deleteFoodPane.getByRole('combobox', { name: 'Replace with' });
-    await expect(replacementPicker).toBeVisible();
-    await replacementPicker.click();
-    await expect(page.getByRole('listbox').getByRole('option').first()).toBeVisible();
-    await page.keyboard.press('Escape');
-    await page.getByRole('heading', { name: 'Settings' }).click();
-    await expect(deleteFoodPane).toHaveCount(0);
-    await settingsSection
-      .getByRole('button', { name: `Delete ${optionalFoodType?.display_value}` })
-      .click();
-    await deleteFoodPane
-      .getByRole('checkbox', { name: 'Clear optional recipe references' })
-      .check();
-    await deleteFoodPane.getByRole('button', { name: 'Delete value' }).click();
-    await expect(settingsSection.getByRole('status')).toHaveText('Food Type deleted.');
-
-    const clearedRecipeResponse = await request.get(
-      `${config.apiUrl}/rest/v1/recipes?select=food_type_id,version&id=eq.${savedOccasionRecipe.id}`,
-      { headers: ownerHeaders },
-    );
-    expect(await clearedRecipeResponse.json()).toEqual([{ food_type_id: null, version: 2 }]);
-
-    const mergeMealType = await request.post(manageUrl, {
-      headers: ownerHeaders,
-      data: {
-        p_action: 'merge',
-        p_category: 'meal_type',
-        p_expected_revision: mealTypeRevision,
-        p_value_id: null,
-        p_value: null,
-        p_ordered_ids: [],
-        p_source_ids: [mealTypeValues[0].id],
-        p_target_id: mealTypeValues[1].id,
-        p_replacement_id: null,
-        p_clear_optional: false,
-      },
+    const picklistCategory = settingsSection.getByRole('combobox', {
+      name: 'Picklist category',
     });
-    expect(mergeMealType.ok(), await mergeMealType.text()).toBeTruthy();
-
-    const updatedRecipeResponse = await request.get(
-      `${config.apiUrl}/rest/v1/recipes?select=food_type_id,version&id=eq.${savedOccasionRecipe.id}`,
-      { headers: ownerHeaders },
-    );
-    expect(await updatedRecipeResponse.json()).toEqual([{ food_type_id: null, version: 3 }]);
-    const updatedAssignmentsResponse = await request.get(
-      `${config.apiUrl}/rest/v1/recipe_picklist_assignments?select=picklist_value_id&recipe_id=eq.${savedOccasionRecipe.id}`,
-      { headers: ownerHeaders },
-    );
-    expect(await updatedAssignmentsResponse.json()).toEqual([
-      { picklist_value_id: mealTypeValues[1].id },
-    ]);
+    for (const retiredCategory of ['food_type', 'meal_type', 'cuisine']) {
+      await expect(picklistCategory.locator(`option[value="${retiredCategory}"]`)).toHaveCount(0);
+    }
 
     const protectedDelete = await request.post(manageUrl, {
       headers: ownerHeaders,

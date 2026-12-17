@@ -59,6 +59,12 @@
   cursor: pointer;
 }
 
+.publication-purge-dispositions span {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
 .publication-delete-dialog
   .publication-delete-dispositions
   .publication-delete-destination-button
@@ -163,12 +169,6 @@
   flex: 0 0 18px;
   margin: 1px 0 0;
   accent-color: var(--leaf);
-}
-
-.publication-purge-dispositions span {
-  display: grid;
-  min-width: 0;
-  gap: 2px;
 }
 
 .publication-purge-dispositions small {

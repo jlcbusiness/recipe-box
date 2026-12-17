@@ -31,6 +31,23 @@ describe('recipe picklist action', () => {
     expect(createClient).not.toHaveBeenCalled();
   });
 
+  it.each(['food_type', 'meal_type', 'cuisine'])(
+    'rejects retired %s picklist changes before creating an authenticated client',
+    async (category) => {
+      const formData = new FormData();
+      formData.set('action', 'add');
+      formData.set('category', category);
+      formData.set('revision', '1');
+      formData.set('value', 'Legacy value');
+
+      await expect(manageRecipePicklist({}, formData)).resolves.toEqual({
+        status: 'error',
+        message: 'Choose a valid picklist change.',
+      });
+      expect(createClient).not.toHaveBeenCalled();
+    },
+  );
+
   it.each([
     ['food_type', 'rose'],
     ['verdict', 'not-a-color'],
@@ -125,7 +142,7 @@ describe('recipe picklist action', () => {
     createClient.mockResolvedValue({ auth: { getUser }, rpc });
     const formData = new FormData();
     formData.set('action', 'reorder');
-    formData.set('category', 'food_type');
+    formData.set('category', 'equipment');
     formData.set('revision', '2');
 
     await expect(manageRecipePicklist({}, formData)).resolves.toEqual({
@@ -320,7 +337,7 @@ describe('recipe picklist action', () => {
     });
     createClient.mockResolvedValue({ auth: { getUser }, from, rpc });
 
-    await expect(createOrGetRecipePicklistValue('food_type', 'Galette')).resolves.toEqual({
+    await expect(createOrGetRecipePicklistValue('equipment', 'Galette')).resolves.toEqual({
       error: 'Picklist value could not be added. Try again.',
     });
   });

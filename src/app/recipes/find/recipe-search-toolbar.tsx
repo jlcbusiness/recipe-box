@@ -12,6 +12,7 @@ import {
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import type { ReactNode } from 'react';
+import type { ExplorerTagResultMode } from '../../../lib/explorer-state';
 import type {
   RecipeSearchColumnSelections,
   RecipeSearchFilter,
@@ -38,6 +39,7 @@ function controlHref({
   query,
   filters,
   columnSelections,
+  tagResultMode = 'any',
   sort,
   direction,
   view,
@@ -50,6 +52,7 @@ function controlHref({
   query: string;
   filters: RecipeSearchFilter[];
   columnSelections: RecipeSearchColumnSelections;
+  tagResultMode?: ExplorerTagResultMode;
   sort: RecipeSearchSortKey;
   direction: 'asc' | 'desc';
   view: RecipeExplorerView;
@@ -68,6 +71,7 @@ function controlHref({
     if (values.length === 0) params.append(name, '__none__');
     else for (const value of values) params.append(name, value);
   }
+  if (tagResultMode === 'all') params.set('column_tags_result', 'all');
   params.set('sort', sort);
   params.set('direction', direction);
   params.set('page', String(page));
@@ -134,6 +138,7 @@ export function RecipeSearchToolbar({
   path,
   query,
   querySubmitted = false,
+  tagResultMode = 'any',
   sort,
   view,
   viewOptions,
@@ -146,6 +151,7 @@ export function RecipeSearchToolbar({
   path: string;
   query: string;
   querySubmitted?: boolean;
+  tagResultMode?: ExplorerTagResultMode;
   sort: RecipeSearchSortKey;
   view: RecipeExplorerView;
   viewOptions?: { value: RecipeExplorerView; label: string }[];
@@ -165,6 +171,7 @@ export function RecipeSearchToolbar({
       mainIngredientsOnly: searchMode?.mode === 'search' && mainIngredientsOnly,
       filters: preservedFilters(searchMode?.mode, filters),
       columnSelections,
+      tagResultMode,
       sort: next.sort ?? sort,
       direction: next.direction ?? direction,
       view: next.view ?? view,
@@ -315,6 +322,7 @@ export function RecipeSearchPagination({
   path,
   query,
   querySubmitted = false,
+  tagResultMode = 'any',
   sort,
   view,
 }: {
@@ -327,6 +335,7 @@ export function RecipeSearchPagination({
   path: string;
   query: string;
   querySubmitted?: boolean;
+  tagResultMode?: ExplorerTagResultMode;
   sort: RecipeSearchSortKey;
   view: RecipeExplorerView;
 }) {
@@ -338,6 +347,7 @@ export function RecipeSearchPagination({
       mainIngredientsOnly: searchMode?.mode === 'search' && mainIngredientsOnly,
       filters: preservedFilters(searchMode?.mode, filters),
       columnSelections,
+      tagResultMode,
       sort,
       direction,
       view,

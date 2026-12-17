@@ -7,12 +7,14 @@ import { saveExplorerState } from './actions/explorer-state';
 export function ExplorerStatePersistence({
   context,
   state,
+  persistOnMount = false,
 }: {
   context: ExplorerStateContext;
   state: ExplorerState;
+  persistOnMount?: boolean;
 }) {
   const fingerprint = JSON.stringify({ context, state });
-  const previousFingerprint = useRef(fingerprint);
+  const previousFingerprint = useRef(persistOnMount ? null : fingerprint);
   const latestFingerprint = useRef(fingerprint);
   const [error, setError] = useState<string | null>(null);
 
@@ -21,10 +23,10 @@ export function ExplorerStatePersistence({
 
     previousFingerprint.current = fingerprint;
     latestFingerprint.current = fingerprint;
-    const urlState = { ...state, schema_version: 1 as const };
-    delete urlState.display_preferences;
+    const stateToSave = persistOnMount ? { ...state } : { ...state, schema_version: 1 as const };
+    if (!persistOnMount) delete stateToSave.display_preferences;
     startTransition(() => {
-      void saveExplorerState(context, urlState)
+      void saveExplorerState(context, stateToSave)
         .then((result) => {
           if (latestFingerprint.current === fingerprint) {
             setError(result.error ?? null);
@@ -36,7 +38,7 @@ export function ExplorerStatePersistence({
           }
         });
     });
-  }, [context, fingerprint, state]);
+  }, [context, fingerprint, persistOnMount, state]);
 
   return error ? (
     <p className="recipe-status-message" role="alert">

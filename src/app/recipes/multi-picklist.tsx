@@ -5,7 +5,7 @@ import type { RecipePicklistValue } from '../../lib/recipes/data';
 import { normalizePicklistMatchText } from '../../lib/recipes/picklist-rules';
 import styles from './multi-picklist.module.css';
 
-export type RecipeMultiSelectCategory = 'meal_type' | 'cuisine' | 'equipment';
+export type RecipeMultiSelectCategory = 'equipment';
 
 type MultiPicklistProps = {
   category?: RecipeMultiSelectCategory;

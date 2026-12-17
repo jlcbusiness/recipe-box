@@ -3,7 +3,7 @@
 > **Reference Note:** For the complete catalog of all requirements, edge cases,
 > UI behaviors, and design discussions, see [comprehensive reference](comprehensive-reference.md).
 
-The current product baseline is **v1.30.0**. Unscheduled improvements and
+The current product baseline is **v1.31.5**. Unscheduled improvements and
 verification follow-ups remain in the [deferred-work inventory](discussion/later.md);
 they are not blockers to this release.
 
@@ -33,6 +33,13 @@ preserves legacy Publication references as static text and supports recipe-only
 in-app references. The roadmap below remains ordered delivery direction for
 work not yet implemented; consult the slice briefs and comprehensive reference
 for current requirements.
+
+User-directed Effort 11, [Classification Tags](slices/updates/effort-11-typed-classification-tags.md),
+is implemented and locally verified in app version 1.31.5, including phases
+11A–11E, the active-local schema cutover and recovery rehearsal, and the
+approved post-cutover polish and staged Any/All tag Result mode. The full
+accessibility run remains incomplete, and production migration compatibility
+remains unverified; no hosted or linked database has been changed.
 
 Slice 25's local invitation/bootstrap implementation and README runbook are
 drafted and locally tested. The fresh-repository workflow and one-time

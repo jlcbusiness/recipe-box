@@ -3,6 +3,7 @@
 import { Filter, FilterX } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import type { ExplorerTagResultMode } from '../../../lib/explorer-state';
 import type {
   RecipeSearchColumnKey,
   RecipeSearchColumnSelections,
@@ -20,6 +21,7 @@ export type MobileRecipeColumnFilterField = {
   field: RecipeColumnFilterKey;
   label: string;
   options: RecipeColumnFilterOption[];
+  tagTypeByName?: Record<string, string>;
   comparisonKind?: RecipeColumnComparisonKind;
   comparisonFilter?: RecipeSearchFilter;
 };
@@ -50,6 +52,10 @@ const comparisonOperators: Record<RecipeColumnComparisonKind, { value: string; l
       { value: 'between', label: 'Between' },
     ],
   };
+const tagResultOptions = [
+  { value: 'any', label: 'Any' },
+  { value: 'all', label: 'All' },
+] as const;
 
 function isEmptyOperator(operator: string) {
   return operator === 'is_empty' || operator === 'is_not_empty';
@@ -59,6 +65,14 @@ function isValidDateInput(value: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const date = new Date(`${value}T00:00:00.000Z`);
   return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+function normalizeTagSelections(values: string[], mode: ExplorerTagResultMode) {
+  return mode === 'all' &&
+    values.includes('__blank__') &&
+    values.some((value) => value !== '__blank__')
+    ? values.filter((value) => value !== '__blank__')
+    : values;
 }
 
 function comparisonFilterValue(
@@ -115,6 +129,8 @@ export function RecipeColumnFilter({
   mainIngredientsOnly = false,
   compact = false,
   headerTrigger = false,
+  tagTypeByName,
+  tagResultMode = 'any',
   options,
   querySubmitted = false,
   selectedValues,
@@ -134,6 +150,8 @@ export function RecipeColumnFilter({
   compact?: boolean;
   headerTrigger?: boolean;
   options: RecipeColumnFilterOption[];
+  tagTypeByName?: Record<string, string>;
+  tagResultMode?: ExplorerTagResultMode;
   querySubmitted?: boolean;
   selectedValues?: string[];
   sort: RecipeSearchSortKey;
@@ -145,19 +163,68 @@ export function RecipeColumnFilter({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
-  const [selected, setSelected] = useState(
-    () => selectedValues ?? options.map(({ value }) => value),
+  const [selected, setSelected] = useState(() =>
+    normalizeTagSelections(selectedValues ?? options.map(({ value }) => value), tagResultMode),
   );
+  const [tagResult, setTagResult] = useState<ExplorerTagResultMode>(tagResultMode);
+  const [showTagResultChoice, setShowTagResultChoice] = useState(false);
   const searchMode = useRecipeSearchMode();
+  const [tagTypeScope, setTagTypeScope] = useState('all');
   const [valueQuery, setValueQuery] = useState('');
+  const tagResultControlRef = useRef<HTMLDivElement | null>(null);
+  const tagResultChoiceDialogRef = useRef<HTMLDialogElement | null>(null);
+  const keepSelectedTagsRef = useRef<HTMLButtonElement | null>(null);
   const availableOptions = [
     ...options,
     ...(selectedValues ?? [])
       .filter((value) => !options.some((option) => option.value === value))
       .map((value) => ({ value, label: value })),
   ];
-  const allSelected = availableOptions.length > 0 && selected.length === availableOptions.length;
-  const visibleOptions = availableOptions.filter(({ label }) =>
+  const tagTypeScopes = [
+    { value: 'all', label: 'All Tags Types' },
+    { value: 'food_type', label: 'Food Type' },
+    { value: 'meal_type', label: 'Meal Type' },
+    { value: 'cuisine', label: 'Cuisine' },
+    { value: 'ordinary', label: 'Ordinary' },
+  ];
+  const inScopeOptions =
+    field === 'tags' && tagTypeScope !== 'all'
+      ? availableOptions.filter(
+          (option) =>
+            option.value !== '__blank__' && tagTypeByName?.[option.value] === tagTypeScope,
+        )
+      : availableOptions;
+  const scopedOptions =
+    field === 'tags' && tagTypeScope !== 'all'
+      ? [
+          ...inScopeOptions,
+          ...availableOptions.filter(
+            (option) =>
+              option.value !== '__blank__' &&
+              selected.includes(option.value) &&
+              tagTypeByName?.[option.value] !== tagTypeScope,
+          ),
+        ]
+      : availableOptions;
+  const hasBlankSelection = selected.includes('__blank__');
+  const hasActualTagSelection = selected.some((value) => value !== '__blank__');
+  const selectableInScopeOptions =
+    tagResult === 'all'
+      ? inScopeOptions.filter(({ value }) => value !== '__blank__')
+      : inScopeOptions;
+  const allScopedSelected =
+    selectableInScopeOptions.length > 0 &&
+    selectableInScopeOptions.every(({ value }) => selected.includes(value));
+  const allSelected =
+    !(field === 'tags' && tagResult === 'all') &&
+    availableOptions.length > 0 &&
+    availableOptions.every(({ value }) => selected.includes(value));
+  const showDeselectAll =
+    field === 'tags'
+      ? (tagResult === 'all' && hasBlankSelection) || allScopedSelected
+      : selected.length > 0;
+  const tagResultScope = `${picklistScope}-tag-result`;
+  const visibleOptions = scopedOptions.filter(({ label }) =>
     label.toLocaleLowerCase().includes(valueQuery.trim().toLocaleLowerCase()),
   );
   const parameterName = `column_${field}`;
@@ -168,8 +235,6 @@ export function RecipeColumnFilter({
     visibility: 'Visibility',
     total_time_minutes: 'Total Time',
     opinion: 'Opinion',
-    meal_type: 'Meal Type',
-    food_type: 'Food Type',
     publication_page: 'Page',
     recipe_url: 'URL',
     citation: 'Citation',
@@ -201,8 +266,24 @@ export function RecipeColumnFilter({
     !comparisonKind || !comparisonOperator || Boolean(activeComparisonFilter);
 
   useEffect(() => {
-    setSelected(selectedValues ?? options.map(({ value }) => value));
-  }, [options, selectedValues]);
+    setSelected(
+      normalizeTagSelections(selectedValues ?? options.map(({ value }) => value), tagResultMode),
+    );
+  }, [options, selectedValues, tagResultMode]);
+
+  useEffect(() => {
+    if (!open) setTagResult(tagResultMode);
+  }, [open, tagResultMode]);
+
+  useEffect(() => {
+    const dialog = tagResultChoiceDialogRef.current;
+    if (showTagResultChoice && dialog && !dialog.open) {
+      dialog.showModal();
+      keepSelectedTagsRef.current?.focus();
+    } else if (!showTagResultChoice && dialog?.open) {
+      dialog.close();
+    }
+  }, [showTagResultChoice]);
 
   useEffect(() => {
     setComparisonOperator(comparisonFilter?.operator ?? '');
@@ -370,7 +451,8 @@ export function RecipeColumnFilter({
       if (
         target instanceof Node &&
         !containerRef.current?.contains(target) &&
-        targetScope !== picklistScope
+        targetScope !== picklistScope &&
+        targetScope !== tagResultScope
       ) {
         setOpen(false);
       }
@@ -378,6 +460,12 @@ export function RecipeColumnFilter({
 
     function closeOnEscape(event: KeyboardEvent) {
       if (event.key === 'Escape') {
+        if (
+          tagResultChoiceDialogRef.current?.open ||
+          (event.target instanceof Node && tagResultChoiceDialogRef.current?.contains(event.target))
+        ) {
+          return;
+        }
         event.preventDefault();
         setOpen(false);
         if (headerTrigger) {
@@ -407,10 +495,39 @@ export function RecipeColumnFilter({
       document.removeEventListener('scroll', closeOnPageScroll, true);
       window.removeEventListener('resize', closeOnPageScroll);
     };
-  }, [headerTrigger, open, picklistScope]);
+  }, [headerTrigger, open, picklistScope, tagResultScope]);
 
   function toggleMenu() {
     setOpen((current) => !current);
+  }
+
+  function focusTagResult() {
+    tagResultControlRef.current?.querySelector<HTMLButtonElement>('[role="combobox"]')?.focus();
+  }
+
+  function closeTagResultChoice() {
+    tagResultChoiceDialogRef.current?.close();
+    setShowTagResultChoice(false);
+    window.requestAnimationFrame(focusTagResult);
+  }
+
+  function selectTagResult(value: string) {
+    if (value !== 'any' && value !== 'all') return;
+    if (value === 'all' && tagResult === 'any' && hasBlankSelection && hasActualTagSelection) {
+      setShowTagResultChoice(true);
+      return;
+    }
+    setTagResult(value);
+  }
+
+  function resolveTagResultChoice(choice: 'tags' | 'blank') {
+    setSelected((current) =>
+      choice === 'tags'
+        ? current.filter((value) => value !== '__blank__')
+        : current.filter((value) => value === '__blank__'),
+    );
+    setTagResult('all');
+    closeTagResultChoice();
   }
 
   return (
@@ -441,6 +558,9 @@ export function RecipeColumnFilter({
             {searchMode?.mode === 'search' && mainIngredientsOnly && (
               <input name="main" type="hidden" value="1" />
             )}
+            {field === 'tags' && tagResult === 'all' && (
+              <input name="column_tags_result" type="hidden" value="all" />
+            )}
             {baseFilters.map((filter) => (
               <input
                 key={JSON.stringify(filter)}
@@ -463,6 +583,30 @@ export function RecipeColumnFilter({
             <input name="direction" type="hidden" value={direction} />
             <input name="view" type="hidden" value={view} />
             {querySubmitted && <input name="query_submitted" type="hidden" value="1" />}
+            {field === 'tags' && (
+              <div className="recipe-column-filter-tag-controls">
+                <Picklist
+                  className="recipe-column-filter-tag-scope"
+                  label="Tag type scope"
+                  onSelect={setTagTypeScope}
+                  options={tagTypeScopes}
+                  scope={picklistScope}
+                  sizeToContent={false}
+                  value={tagTypeScope}
+                />
+                <div ref={tagResultControlRef}>
+                  <Picklist
+                    className="recipe-column-filter-tag-result"
+                    label="Result"
+                    onSelect={selectTagResult}
+                    options={[...tagResultOptions]}
+                    scope={tagResultScope}
+                    sizeToContent={false}
+                    value={tagResult}
+                  />
+                </div>
+              </div>
+            )}
             {comparisonKind ? (
               <>
                 {activeComparisonFilter && (
@@ -547,6 +691,13 @@ export function RecipeColumnFilter({
                       <label className="recipe-column-filter-option" key={option.value}>
                         <input
                           checked={selected.includes(option.value)}
+                          disabled={
+                            field === 'tags' &&
+                            tagResult === 'all' &&
+                            (option.value === '__blank__'
+                              ? hasActualTagSelection
+                              : hasBlankSelection)
+                          }
                           onChange={(event) =>
                             setSelected((current) =>
                               event.target.checked
@@ -576,14 +727,38 @@ export function RecipeColumnFilter({
                 <div className="recipe-column-filter-actions">
                   <button
                     className="recipe-column-filter-select-all"
-                    onClick={() =>
-                      setSelected(
-                        selected.length === 0 ? availableOptions.map(({ value }) => value) : [],
-                      )
-                    }
+                    onClick={() => {
+                      if (field !== 'tags') {
+                        setSelected((current) =>
+                          current.length === 0 ? availableOptions.map(({ value }) => value) : [],
+                        );
+                        return;
+                      }
+                      if (tagResult === 'all' && hasBlankSelection) {
+                        setSelected((current) => current.filter((value) => value !== '__blank__'));
+                        return;
+                      }
+                      const scopedValues = new Set(inScopeOptions.map(({ value }) => value));
+                      setSelected((current) =>
+                        allScopedSelected
+                          ? current.filter((value) => !scopedValues.has(value))
+                          : [
+                              ...new Set([
+                                ...current.filter(
+                                  (value) =>
+                                    !scopedValues.has(value) &&
+                                    !(tagResult === 'all' && value === '__blank__'),
+                                ),
+                                ...[...scopedValues].filter(
+                                  (value) => !(tagResult === 'all' && value === '__blank__'),
+                                ),
+                              ]),
+                            ],
+                      );
+                    }}
                     type="button"
                   >
-                    {selected.length === 0 ? 'Select all' : 'Deselect all'}
+                    {showDeselectAll ? 'Deselect all' : 'Select all'}
                   </button>
                   <button className="recipe-column-filter-apply" type="submit">
                     Apply
@@ -592,6 +767,53 @@ export function RecipeColumnFilter({
               </>
             )}
           </form>
+          {field === 'tags' && (
+            <dialog
+              aria-describedby={`${picklistScope}-tag-result-description`}
+              aria-labelledby={`${picklistScope}-tag-result-title`}
+              className="recipe-confirmation-dialog recipe-column-filter-tag-result-dialog"
+              onCancel={(event) => {
+                event.preventDefault();
+                closeTagResultChoice();
+              }}
+              onKeyDown={(event) => {
+                if (event.key !== 'Escape') return;
+                event.preventDefault();
+                event.stopPropagation();
+                closeTagResultChoice();
+              }}
+              ref={tagResultChoiceDialogRef}
+            >
+              <h2 id={`${picklistScope}-tag-result-title`}>Choose tags for All results</h2>
+              <p id={`${picklistScope}-tag-result-description`}>
+                Blank cannot be combined with selected tags when Result is All.
+              </p>
+              <div className="recipe-confirmation-actions">
+                <button
+                  className="recipe-primary-button"
+                  onClick={() => resolveTagResultChoice('tags')}
+                  ref={keepSelectedTagsRef}
+                  type="button"
+                >
+                  Keep selected tags
+                </button>
+                <button
+                  className="recipe-secondary-button"
+                  onClick={() => resolveTagResultChoice('blank')}
+                  type="button"
+                >
+                  Keep Blank
+                </button>
+                <button
+                  className="recipe-secondary-button"
+                  onClick={closeTagResultChoice}
+                  type="button"
+                >
+                  Cancel
+                </button>
+              </div>
+            </dialog>
+          )}
         </div>
       )}
     </div>
@@ -608,6 +830,7 @@ export function MobileRecipeColumnFilters({
   fields,
   hasActiveFilters = false,
   mainIngredientsOnly = false,
+  tagResultMode = 'any',
   sort,
   view,
   querySubmitted = false,
@@ -623,6 +846,7 @@ export function MobileRecipeColumnFilters({
   fields: MobileRecipeColumnFilterField[];
   hasActiveFilters?: boolean;
   mainIngredientsOnly?: boolean;
+  tagResultMode?: ExplorerTagResultMode;
   querySubmitted?: boolean;
   sort: RecipeSearchSortKey;
   view: 'details' | 'list' | 'grid';
@@ -665,6 +889,8 @@ export function MobileRecipeColumnFilters({
         fieldLabel={selectedField.label}
         mainIngredientsOnly={mainIngredientsOnly}
         options={selectedField.options}
+        tagTypeByName={selectedField.tagTypeByName}
+        tagResultMode={tagResultMode}
         querySubmitted={querySubmitted}
         selectedValues={columnSelections[selectedField.field]}
         sort={sort}

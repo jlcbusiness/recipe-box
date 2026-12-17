@@ -1,4 +1,4 @@
-import standardSchema from '../../../schemas/recipe-json-v1.schema.json';
+import version1Schema from '../../../schemas/recipe-json-v1.schema.json';
 import type { RecipePicklistValue } from '../recipes/data';
 import { NUTRIENT_DEFINITIONS } from '../recipes/nutrition-rules';
 
@@ -7,11 +7,8 @@ type CatalogValues = Partial<Record<RecipePicklistValue['category'], string[]>>;
 
 const filler = '<FILLER>';
 const picklistFields: Record<string, RecipePicklistValue['category']> = {
-  food_type: 'food_type',
   verdict: 'verdict',
   enthusiasm: 'enthusiasm',
-  meal_types: 'meal_type',
-  cuisines: 'cuisine',
   equipment: 'equipment',
 };
 
@@ -26,7 +23,36 @@ function catalogValues(picklists: RecipePicklistValue[]): CatalogValues {
 }
 
 function cloneStandardSchema(): JsonSchema {
-  return JSON.parse(JSON.stringify(standardSchema)) as JsonSchema;
+  return JSON.parse(JSON.stringify(version1Schema)) as JsonSchema;
+}
+
+function cloneVersion2Schema(): JsonSchema {
+  const schema = cloneStandardSchema();
+  nestedSchema(schema, ['properties', 'schema_version']).const = 2;
+  const recipeProperties = nestedSchema(schema, ['$defs', 'recipe', 'properties']);
+  delete recipeProperties.food_type;
+  delete recipeProperties.meal_types;
+  delete recipeProperties.cuisines;
+  recipeProperties.tags = {
+    type: 'array',
+    description:
+      'Ordinary tag names as strings, or typed tag values as objects. Repeated normalized names are merged using Food Type, Meal Type, then Cuisine precedence.',
+    items: {
+      oneOf: [
+        { type: 'string', minLength: 1, maxLength: 160 },
+        {
+          type: 'object',
+          additionalProperties: false,
+          required: ['name', 'type'],
+          properties: {
+            name: { type: 'string', minLength: 1, maxLength: 160 },
+            type: { enum: ['food_type', 'meal_type', 'cuisine'] },
+          },
+        },
+      ],
+    },
+  };
+  return schema;
 }
 
 function nestedSchema(root: JsonSchema, path: (string | number)[]): JsonSchema {
@@ -49,18 +75,24 @@ function setCatalogEnum(root: JsonSchema, path: (string | number)[], values: str
 }
 
 export function getStandardRecipeJsonSchema(): JsonSchema {
-  return cloneStandardSchema();
+  return cloneVersion2Schema();
+}
+
+export function getRecipeJsonImportSchema(): JsonSchema {
+  const version2 = cloneVersion2Schema();
+  return {
+    $schema: version2.$schema,
+    $defs: version2.$defs,
+    oneOf: [cloneStandardSchema(), version2],
+  };
 }
 
 export function getStrictRecipeJsonSchema(picklists: RecipePicklistValue[]): JsonSchema {
-  const schema = cloneStandardSchema();
+  const schema = cloneVersion2Schema();
   const values = catalogValues(picklists);
   const recipeProperties = ['$defs', 'recipe', 'properties'];
-  setCatalogEnum(schema, [...recipeProperties, 'food_type'], values.food_type ?? []);
   setCatalogEnum(schema, [...recipeProperties, 'verdict'], values.verdict ?? []);
   setCatalogEnum(schema, [...recipeProperties, 'enthusiasm'], values.enthusiasm ?? []);
-  setCatalogEnum(schema, [...recipeProperties, 'meal_types', 'items'], values.meal_type ?? []);
-  setCatalogEnum(schema, [...recipeProperties, 'cuisines', 'items'], values.cuisine ?? []);
   setCatalogEnum(schema, [...recipeProperties, 'equipment', 'items'], values.equipment ?? []);
   setCatalogEnum(
     schema,
@@ -106,7 +138,6 @@ function completeExample() {
   const values = Object.fromEntries(NUTRIENT_DEFINITIONS.map(({ key }) => [key, filler]));
   return {
     name: filler,
-    food_type: filler,
     state: filler,
     verdict: filler,
     enthusiasm: filler,
@@ -118,10 +149,8 @@ function completeExample() {
     makes_thing: filler,
     time_entries: [{ type: filler, minutes: filler }],
     nutrition_overrides: values,
-    meal_types: [filler],
-    cuisines: [filler],
     equipment: [filler],
-    tags: [filler],
+    tags: [filler, { name: filler, type: 'food_type' }],
     publication_page: filler,
     recipe_url: filler,
     ingredient_sets: [filler],
@@ -373,7 +402,7 @@ export function buildRecipeJsonTemplate(picklists: RecipePicklistValue[]): strin
   const values = catalogValues(picklists);
   const value = {
     format: 'recipe-box-recipe-json',
-    schema_version: 1,
+    schema_version: 2,
     recipes: [{ name: filler }, completeExample()],
   };
   const recipeItemSchema = resolveReference(

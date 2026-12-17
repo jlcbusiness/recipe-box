@@ -1,5 +1,5 @@
 import { ChefHat } from 'lucide-react';
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import type { RecipeIngredient } from '../../lib/recipes/data';
 import {
   getSafeInstructionHref,
@@ -64,7 +64,15 @@ function renderInline(
             className={`recipe-instruction-duration${emphasisColors === undefined || emphasisColors.duration !== undefined ? '' : ' is-unemphasized'}`}
             key={key}
           >
-            <span style={{ color: emphasisColors?.duration ?? 'inherit' }}>{token.value}</span>
+            <span
+              style={
+                {
+                  '--instruction-emphasis-color': emphasisColors?.duration ?? 'inherit',
+                } as CSSProperties
+              }
+            >
+              {token.value}
+            </span>
           </span>
         );
       case 'link': {

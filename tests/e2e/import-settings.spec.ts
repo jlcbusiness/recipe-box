@@ -27,6 +27,7 @@ function createDatabaseArchive(
         .filter(
           (table) =>
             !(schemaVersion === 1 && table === 'recipe_ingredient_sets') &&
+            !(schemaVersion < 20 && table === 'tag_set_preferences') &&
             !(schemaVersion < 11 && table === 'recipe_time_entries') &&
             !(
               schemaVersion < 9 &&
@@ -62,6 +63,7 @@ function createRecipeWithPicklistArchive(
   const createdAt = new Date().toISOString();
   const publicationId = randomUUID();
   const recipeId = randomUUID();
+  const recipeName = `Import recipe ${suffix}`;
   const foodTypeId = randomUUID();
   const verdictId = randomUUID();
   const enthusiasmId = randomUUID();
@@ -102,7 +104,7 @@ function createRecipeWithPicklistArchive(
       [
         {
           id: recipeId,
-          name: `Import recipe ${suffix}`,
+          name: recipeName,
           food_type_id: foodTypeId,
           state: 'tried',
           score: null,
@@ -133,8 +135,11 @@ function createRecipeWithPicklistArchive(
         },
       ],
       picklistValues,
-      EXPORT_SCHEMA_VERSION,
+      EXPORT_SCHEMA_VERSION - 1,
     ),
+    recipeId,
+    recipeName,
+    foodTypeValue: `Import casserole ${suffix}`,
     verdictValue: `Import verdict ${suffix}`,
     enthusiasmValue: `Import enthusiasm ${suffix}`,
   };
@@ -185,6 +190,11 @@ test('App data imports a database bundle accessibly on desktop and Fold 6 @e2e @
   request,
 }, testInfo) => {
   const user = await createTestUser(request);
+  const config = await getLocalSupabaseConfig();
+  const ownerHeaders = {
+    apikey: config.anonKey,
+    Authorization: `Bearer ${user.accessToken}`,
+  };
 
   try {
     await signIn(page, user.email, user.password);
@@ -263,6 +273,38 @@ test('App data imports a database bundle accessibly on desktop and Fold 6 @e2e @
     }
     await expect(importDialog).not.toBeVisible();
     await expect(dataManagement.getByRole('status')).toHaveText('Import complete.');
+    const importedTagsResponse = await request.get(
+      `${config.apiUrl}/rest/v1/tags?select=id,name,tag_type&name=eq.${encodeURIComponent(archive.foodTypeValue)}`,
+      { headers: ownerHeaders },
+    );
+    expect(importedTagsResponse.ok(), await importedTagsResponse.text()).toBeTruthy();
+    const importedTags = (await importedTagsResponse.json()) as Array<{
+      id: string;
+      name: string;
+      tag_type: string;
+    }>;
+    expect(importedTags).toHaveLength(1);
+    const [importedTag] = importedTags;
+    if (!importedTag) throw new Error('Expected the legacy food type to become a tag.');
+    expect(importedTag).toMatchObject({
+      name: archive.foodTypeValue,
+      tag_type: 'food_type',
+    });
+    const importedRecipesResponse = await request.get(
+      `${config.apiUrl}/rest/v1/recipes?select=id&name=eq.${encodeURIComponent(archive.recipeName)}`,
+      { headers: ownerHeaders },
+    );
+    expect(importedRecipesResponse.ok(), await importedRecipesResponse.text()).toBeTruthy();
+    const importedRecipes = (await importedRecipesResponse.json()) as Array<{ id: string }>;
+    expect(importedRecipes).toHaveLength(1);
+    const [importedRecipe] = importedRecipes;
+    if (!importedRecipe) throw new Error('Expected the imported recipe to exist.');
+    const assignmentsResponse = await request.get(
+      `${config.apiUrl}/rest/v1/recipe_tags?select=tag_id&recipe_id=eq.${importedRecipe.id}`,
+      { headers: ownerHeaders },
+    );
+    expect(assignmentsResponse.ok(), await assignmentsResponse.text()).toBeTruthy();
+    await expect(assignmentsResponse.json()).resolves.toEqual([{ tag_id: importedTag.id }]);
     await page.goto('/settings');
     await expect(page.getByRole('combobox', { name: 'Temperature', exact: true })).toContainText(
       'Celsius',

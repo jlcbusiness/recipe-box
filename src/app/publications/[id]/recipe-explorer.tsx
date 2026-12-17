@@ -7,15 +7,21 @@ import {
   defaultExplorerDisplayPreferences,
   getExplorerColumns,
   hasPersistedExplorerUrlState,
+  normalizeRetiredRecipeExplorerParams,
   serializeExplorerState,
+  serializeExplorerUrlParams,
 } from '../../../lib/explorer-state';
-import { getExplorerState, getRecipeColumnSettings } from '../../../lib/explorer-state-data';
+import {
+  getExplorerStateWithRecovery,
+  getRecipeColumnSettings,
+} from '../../../lib/explorer-state-data';
 import { getPrimaryRecipePhotos } from '../../../lib/media/data';
 import {
   getRecipeExplorerColumnValues,
   getRecipeExplorerGridOpinionValues,
   getRecipeMarkerStates,
   getRecipeTagChipsByRecipe,
+  getTags,
   recipeStateLabels,
 } from '../../../lib/recipes/data';
 import type { OpinionColorKey } from '../../../lib/recipes/opinion-colors';
@@ -29,6 +35,7 @@ import {
   isRecipeSearchGenericColumnKey,
   parseRecipeSearchColumnFilters,
   parseRecipeSearchFilters,
+  parseRecipeSearchTagResult,
   type RecipeSearchColumnKey,
   type RecipeSearchColumnSelections,
   type RecipeSearchFacetOption,
@@ -62,6 +69,7 @@ import {
   RecipeMarkerStamp,
 } from '../../recipes/recipe-marker-icons';
 import { TagChips } from '../../tags/tag-controls';
+import { RecipeTagTypeFilter } from './recipe-tag-type-filter';
 
 const pageSize = 50;
 const dateFormatter = new Intl.DateTimeFormat('en', {
@@ -81,7 +89,12 @@ type RecipeExplorerSearchParams = Record<string, string | string[] | undefined> 
   direction?: string;
   page?: string;
   view?: string;
+  classification_filters_reset?: string;
 };
+
+function firstSearchParamValue(value: string | string[] | undefined): string {
+  return Array.isArray(value) ? (value[0] ?? '') : (value ?? '');
+}
 
 function searchHref({
   path,
@@ -91,6 +104,7 @@ function searchHref({
   sortDirection,
   page,
   view,
+  tagResultMode = 'any',
 }: {
   path: string;
   columnSelections: RecipeSearchColumnSelections;
@@ -99,6 +113,7 @@ function searchHref({
   sortDirection: 'asc' | 'desc';
   page: number;
   view: 'details' | 'grid' | 'list';
+  tagResultMode?: 'any' | 'all';
 }) {
   const params = new URLSearchParams();
   for (const filter of filters) params.append('filter', JSON.stringify(filter));
@@ -108,6 +123,7 @@ function searchHref({
     if (values.length === 0) params.append(name, '__none__');
     else for (const value of values) params.append(name, value);
   }
+  if (tagResultMode === 'all') params.set('column_tags_result', 'all');
   params.set('sort', sortKey);
   params.set('direction', sortDirection);
   params.set('page', String(page));
@@ -124,7 +140,22 @@ export async function PublicationRecipeExplorer({
   searchParams: RecipeExplorerSearchParams;
   mobileToolbarActions: ReactNode;
 }) {
-  const parsedColumnFilters = parseRecipeSearchColumnFilters(searchParams);
+  const urlRecovery = normalizeRetiredRecipeExplorerParams(
+    `publication-recipes:${publicationId}`,
+    searchParams,
+  );
+  if (urlRecovery.reset) {
+    redirect(
+      serializeExplorerUrlParams(`/publications/${publicationId}`, {
+        ...urlRecovery.params,
+        classification_filters_reset: '1',
+      }),
+    );
+  }
+  const hasRecoveryNotice =
+    firstSearchParamValue(searchParams.classification_filters_reset) === '1';
+  const tagResultMode = parseRecipeSearchTagResult(searchParams.column_tags_result);
+  const parsedColumnFilters = parseRecipeSearchColumnFilters(searchParams, tagResultMode);
   const columnFilters = parsedColumnFilters.filters;
   const columnSelections = parsedColumnFilters.selections;
   const filters = parseRecipeSearchFilters(searchParams.filter);
@@ -138,18 +169,21 @@ export async function PublicationRecipeExplorer({
   const supabase = await createClient();
   const path = `/publications/${publicationId}`;
   const context = `publication-recipes:${publicationId}` as const;
-  const [rememberedState, recipeColumnSettings] = await Promise.all([
-    getExplorerState(supabase, context),
+  const [rememberedStateResult, recipeColumnSettings, tags] = await Promise.all([
+    getExplorerStateWithRecovery(supabase, context),
     getRecipeColumnSettings(supabase),
+    getTags(supabase),
   ]);
+  const { state: rememberedState, retiredFiltersReset } = rememberedStateResult;
   const recipeColumns = getExplorerColumns(
     context,
     recipeColumnSettings.order,
     recipeColumnSettings.hiddenColumns,
   );
-  if (!hasPersistedExplorerUrlState(context, searchParams)) {
+  if (!hasPersistedExplorerUrlState(context, searchParams) && !hasRecoveryNotice) {
     if (rememberedState) {
-      redirect(serializeExplorerState(path, rememberedState, true));
+      const location = serializeExplorerState(path, rememberedState, true);
+      redirect(retiredFiltersReset ? `${location}&classification_filters_reset=1` : location);
     }
   }
   const displayPreferences =
@@ -176,6 +210,7 @@ export async function PublicationRecipeExplorer({
       columnSelections={columnSelections}
       direction={sortDirection}
       filters={filters}
+      tagResultMode={tagResultMode}
       options={sortOptions}
       path={path}
       query=""
@@ -250,7 +285,9 @@ export async function PublicationRecipeExplorer({
           >(),
         ),
     view !== 'details' ? getRecipeMarkerStates(supabase, recipeIds) : Promise.resolve(new Map()),
-    view === 'list' ? getRecipeTagChipsByRecipe(supabase, recipeIds) : Promise.resolve(new Map()),
+    view === 'list' || (view === 'details' && recipeColumns.some(({ key }) => key === 'tags'))
+      ? getRecipeTagChipsByRecipe(supabase, recipeIds)
+      : Promise.resolve(new Map()),
   ]);
 
   const facetFields = [
@@ -258,8 +295,6 @@ export async function PublicationRecipeExplorer({
     ['state', 'state'],
     ['total_time_minutes', 'total_time_minutes'],
     ['opinion', 'opinion'],
-    ['meal_type', 'meal_type'],
-    ['food_type', 'food_type'],
     ['publication_page', 'publication_page'],
     ['recipe_url', 'recipe_url'],
     ['citation', 'citation'],
@@ -297,8 +332,6 @@ export async function PublicationRecipeExplorer({
         | 'state'
         | 'total_time_minutes'
         | 'opinion'
-        | 'meal_type'
-        | 'food_type'
         | 'publication_page'
         | 'recipe_url'
         | 'citation',
@@ -312,7 +345,7 @@ export async function PublicationRecipeExplorer({
     made_count: [],
     last_made_at: [],
   };
-
+  const tagTypeByName = Object.fromEntries(tags.map(({ name, tag_type }) => [name, tag_type]));
   const countLabel = `${matchingCount} ${matchingCount === 1 ? 'recipe' : 'recipes'} found`;
   const columnFilter = (field: RecipeSearchColumnKey, label: string, compact = false) => {
     const comparisonColumn = getRecipeSearchComparisonColumn(field);
@@ -334,6 +367,8 @@ export async function PublicationRecipeExplorer({
         field={field}
         fieldLabel={label}
         options={columnFacetOptions[field] ?? []}
+        tagTypeByName={tagTypeByName}
+        tagResultMode={tagResultMode}
         selectedValues={columnSelections[field]}
         sort={sortKey}
         view={view}
@@ -344,6 +379,7 @@ export async function PublicationRecipeExplorer({
   const mobileColumnFilterFields = recipeColumns.map(({ key, label }) => ({
     field: key as RecipeSearchColumnKey,
     label,
+    tagTypeByName,
     comparisonKind: getRecipeSearchComparisonColumn(key)?.kind,
     comparisonFilter: filters.find(
       (filter) => filter.field === getRecipeSearchComparisonColumn(key)?.filterField,
@@ -369,6 +405,7 @@ export async function PublicationRecipeExplorer({
     sortDirection,
     page: 1,
     view,
+    tagResultMode: 'any',
   });
   const resultsHref = (nextPage: number) =>
     searchHref({
@@ -379,6 +416,7 @@ export async function PublicationRecipeExplorer({
       sortDirection,
       page: nextPage,
       view,
+      tagResultMode,
     });
   const explorerState = createExplorerState(context, {
     ...(rememberedState?.display_preferences
@@ -387,6 +425,7 @@ export async function PublicationRecipeExplorer({
     column_filters: Object.fromEntries(
       Object.entries(columnSelections).filter(([, selections]) => selections !== undefined),
     ),
+    ...(tagResultMode === 'all' ? { tag_result: tagResultMode } : {}),
     filters,
     sort: sortKey,
     direction: sortDirection,
@@ -395,7 +434,19 @@ export async function PublicationRecipeExplorer({
 
   return (
     <section aria-label="Publication recipes" className="publication-recipe-explorer">
-      {explorerState && <ExplorerStatePersistence context={context} state={explorerState} />}
+      {explorerState && (
+        <ExplorerStatePersistence
+          context={context}
+          persistOnMount={retiredFiltersReset}
+          state={explorerState}
+        />
+      )}
+      {(hasRecoveryNotice || retiredFiltersReset) && (
+        <p className="recipe-status-message" role="status">
+          Food Type, Meal Type, and Cuisine are now tags. Their saved filters were reset; use Tags
+          or Tag Type to filter recipes.
+        </p>
+      )}
       <ExplorerListPreferences
         columnDefinitions={recipeColumns}
         context={context}
@@ -412,15 +463,26 @@ export async function PublicationRecipeExplorer({
         }
         toolbar={toolbar}
         toolbarTrailing={
-          <RecipeMarkerFilters
-            key="marker-filters"
-            action={path}
-            columnSelections={columnSelections}
-            direction={sortDirection}
-            filters={filters}
-            sort={sortKey}
-            view={view}
-          />
+          <div className="recipe-results-toolbar-filters">
+            <RecipeMarkerFilters
+              action={path}
+              columnSelections={columnSelections}
+              direction={sortDirection}
+              filters={filters}
+              tagResultMode={tagResultMode}
+              sort={sortKey}
+              view={view}
+            />
+            <RecipeTagTypeFilter
+              action={path}
+              columnSelections={columnSelections}
+              direction={sortDirection}
+              filters={filters}
+              tagResultMode={tagResultMode}
+              sort={sortKey}
+              view={view}
+            />
+          </div>
         }
         toolbarAction={
           <Fragment key="toolbar-action">
@@ -459,6 +521,7 @@ export async function PublicationRecipeExplorer({
               direction={sortDirection}
               fields={mobileColumnFilterFields}
               hasActiveFilters={hasColumnFilters}
+              tagResultMode={tagResultMode}
               sort={sortKey}
               view={view}
             />
@@ -531,6 +594,7 @@ export async function PublicationRecipeExplorer({
                 {recipes.map((recipe) => {
                   const details = recipeColumnValues.get(recipe.recipe_id);
                   const opinionColor = getOpinionColor(details?.opinion_color_key);
+                  const recipeTags = recipeTagChips.get(recipe.recipe_id) ?? [];
                   return (
                     <tr key={recipe.recipe_id}>
                       {recipeColumns.map(({ key, label }) => {
@@ -617,6 +681,12 @@ export async function PublicationRecipeExplorer({
                               >
                                 {value}
                               </span>
+                            ) : key === 'tags' ? (
+                              recipeTags.length > 0 ? (
+                                <TagChips tags={recipeTags} />
+                              ) : (
+                                '—'
+                              )
                             ) : key === 'recipe_url' && value ? (
                               <a className="publication-recipe-url-link" href={value}>
                                 <span className="publication-recipe-url-host">

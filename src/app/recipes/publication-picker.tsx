@@ -1,7 +1,7 @@
 'use client';
 
 import { type KeyboardEvent, type ReactNode, useRef, useState } from 'react';
-import type { PublicationOption, TagOption } from '../../lib/recipes/data';
+import type { PublicationOption, TagOption, TagSetColorMap } from '../../lib/recipes/data';
 import { PublicationCreateDialog } from '../publications/publication-create-form';
 
 function publicationLabel(publication: PublicationOption): string {
@@ -14,11 +14,13 @@ export function PublicationPicker({
   initialPage,
   initialUrl,
   tags,
+  tagSetColors,
   authorControl,
   onSelectionChange,
 }: {
   publications: PublicationOption[];
   tags: TagOption[];
+  tagSetColors: TagSetColorMap;
   authorControl: ReactNode;
   initialPublicationId: string | null;
   initialPage: string | null;
@@ -246,6 +248,7 @@ export function PublicationPicker({
           initialName={createPublicationName}
           isOpen={isCreateOpen}
           tags={tags}
+          tagSetColors={tagSetColors}
           onClose={closePublicationDialog}
           onCreated={handlePublicationCreated}
         />

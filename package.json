@@ -1,6 +1,6 @@
 {
   "name": "recipe-box",
-  "version": "1.30.0",
+  "version": "1.31.5",
   "private": true,
   "engines": {
     "node": "26.x"
@@ -25,6 +25,7 @@
     "test:migration:recipe-tin": "node scripts/test-recipe-tin-migration.mjs",
     "test:migration:public-links": "node scripts/test-public-links-migration.mjs",
     "test:migration:ingredient-portions": "node scripts/test-ingredient-portions-migration.mjs",
+    "test:migration:typed-classification-tags": "node scripts/test-typed-classification-tags-migration.mjs",
     "test:migration:nutrition": "node scripts/test-dlc12-nutrition-migration.mjs",
     "test:dlc12:acceptance": "node scripts/test-dlc12-nutrition-migration.mjs --full-browser",
     "test:bootstrap-admin": "node --test scripts/bootstrap-first-admin.test.mjs",

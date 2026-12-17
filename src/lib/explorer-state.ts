@@ -8,6 +8,8 @@ export type ExplorerFilter = {
   value_to?: string | number;
 };
 
+export type ExplorerTagResultMode = 'any' | 'all';
+
 const queryColumnAliases: Record<string, string> = {
   main_ingredient: 'main_ingredients',
   main_ingredient_text: 'main_ingredients',
@@ -125,27 +127,6 @@ const recipeColumnDefinitions: ExplorerColumnDefinition[] = [
   {
     key: 'equipment',
     label: 'Equipment',
-    defaultVisible: false,
-    minWidth: recipeMinimumColumnWidth,
-    maxWidth: 600,
-  },
-  {
-    key: 'food_type',
-    label: 'Food Type',
-    defaultVisible: false,
-    minWidth: recipeMinimumColumnWidth,
-    maxWidth: 600,
-  },
-  {
-    key: 'meal_type',
-    label: 'Meal Type',
-    defaultVisible: false,
-    minWidth: recipeMinimumColumnWidth,
-    maxWidth: 600,
-  },
-  {
-    key: 'cuisine',
-    label: 'Cuisine',
     defaultVisible: false,
     minWidth: recipeMinimumColumnWidth,
     maxWidth: 600,
@@ -375,6 +356,7 @@ export type ExplorerState = {
   schema_version: 1 | 2;
   display_preferences?: ExplorerDisplayPreferences;
   column_filters?: Record<string, string[]>;
+  tag_result?: ExplorerTagResultMode;
   filters: ExplorerFilter[];
   sort: string;
   direction: 'asc' | 'desc';
@@ -406,14 +388,12 @@ const recipeFilterFields = new Set([
   'main_ingredient',
   'state',
   'visibility',
-  'food_type',
   'verdict',
   'enthusiasm',
   'publication_id',
-  'meal_type',
-  'cuisine',
   'equipment',
   'tag',
+  'tag_type',
   'serves',
   'total_time_minutes',
   'score',
@@ -469,6 +449,7 @@ const stateKeys = new Set([
   'schema_version',
   'display_preferences',
   'column_filters',
+  'tag_result',
   'filters',
   'sort',
   'direction',
@@ -476,6 +457,7 @@ const stateKeys = new Set([
   'type',
 ]);
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const retiredRecipeClassificationFields = new Set(['food_type', 'meal_type', 'cuisine']);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -646,6 +628,13 @@ export function createExplorerState(
   if (columnFilters !== undefined && !isColumnFilterSelection(context, columnFilters)) {
     return null;
   }
+  const tagResult = 'tag_result' in value ? value.tag_result : undefined;
+  if (
+    tagResult !== undefined &&
+    (!isRecipeExplorerContext(context) || (tagResult !== 'any' && tagResult !== 'all'))
+  ) {
+    return null;
+  }
 
   const isPublications = context === 'publications';
   const sortKeys = isPublications ? publicationSortKeys : recipeSortKeys;
@@ -670,12 +659,151 @@ export function createExplorerState(
       ? { display_preferences: displayPreferences as ExplorerDisplayPreferences }
       : {}),
     ...(columnFilters !== undefined ? { column_filters: columnFilters } : {}),
+    ...(tagResult !== undefined ? { tag_result: tagResult } : {}),
     filters: value.filters,
     sort: value.sort,
     direction: value.direction,
     view: value.view,
     ...(isPublications && 'type' in value ? { type: value.type as ExplorerState['type'] } : {}),
   };
+}
+
+function isRecipeExplorerContext(context: ExplorerStateContext): boolean {
+  return context === 'recipes-find' || context.startsWith('publication-recipes:');
+}
+
+function isRetiredRecipeFilter(value: unknown): boolean {
+  if (!isRecord(value)) return false;
+  if (typeof value.field === 'string' && retiredRecipeClassificationFields.has(value.field)) {
+    return true;
+  }
+  if (value.field !== 'advanced_rules' || typeof value.operator !== 'string') return false;
+  try {
+    return decodeAdvancedRules(value as ExplorerFilter).rules.some((rule) =>
+      retiredRecipeClassificationFields.has(rule.field),
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function normalizeRetiredRecipeExplorerState(
+  context: ExplorerStateContext,
+  value: unknown,
+): { state: unknown; reset: boolean } {
+  if (!isRecipeExplorerContext(context) || !isRecord(value)) {
+    return { state: value, reset: false };
+  }
+
+  const state = { ...value };
+  let reset = false;
+
+  if (isRecord(value.display_preferences)) {
+    const displayPreferences = { ...value.display_preferences };
+    if (Array.isArray(displayPreferences.visible_columns)) {
+      const visibleColumns = displayPreferences.visible_columns.filter(
+        (column) => typeof column !== 'string' || !retiredRecipeClassificationFields.has(column),
+      );
+      if (visibleColumns.length !== displayPreferences.visible_columns.length) {
+        displayPreferences.visible_columns = visibleColumns;
+        reset = true;
+      }
+    }
+    if (isRecord(displayPreferences.column_widths)) {
+      const columnWidths = { ...displayPreferences.column_widths };
+      for (const field of retiredRecipeClassificationFields) {
+        if (field in columnWidths) {
+          delete columnWidths[field];
+          reset = true;
+        }
+      }
+      displayPreferences.column_widths = columnWidths;
+    }
+    state.display_preferences = displayPreferences;
+  }
+
+  if (isRecord(value.column_filters)) {
+    const columnFilters = { ...value.column_filters };
+    for (const field of retiredRecipeClassificationFields) {
+      if (field in columnFilters) {
+        delete columnFilters[field];
+        reset = true;
+      }
+    }
+    state.column_filters = columnFilters;
+  }
+
+  if (Array.isArray(value.filters)) {
+    const filters = value.filters.filter((filter) => !isRetiredRecipeFilter(filter));
+    if (filters.length !== value.filters.length) {
+      state.filters = filters;
+      reset = true;
+    }
+  }
+
+  if (typeof value.sort === 'string' && retiredRecipeClassificationFields.has(value.sort)) {
+    state.sort = 'name';
+    reset = true;
+  }
+
+  return { state: reset ? state : value, reset };
+}
+
+export function normalizeRetiredRecipeExplorerParams(
+  context: ExplorerStateContext,
+  value: Record<string, unknown>,
+): { params: Record<string, unknown>; reset: boolean } {
+  if (!isRecipeExplorerContext(context)) return { params: value, reset: false };
+
+  const params = { ...value };
+  let reset = false;
+  const filters = Array.isArray(value.filter)
+    ? value.filter
+    : value.filter === undefined
+      ? []
+      : [value.filter];
+  const retainedFilters = filters.filter((filter) => !isRetiredRecipeFilter(parseFilter(filter)));
+  if (retainedFilters.length !== filters.length) {
+    params.filter = retainedFilters;
+    if (retainedFilters.length === 0) delete params.filter;
+    reset = true;
+  }
+
+  for (const field of retiredRecipeClassificationFields) {
+    const columnKey = `column_${field}`;
+    if (columnKey in params) {
+      delete params[columnKey];
+      reset = true;
+    }
+  }
+
+  if (typeof value.sort === 'string' && retiredRecipeClassificationFields.has(value.sort)) {
+    delete params.sort;
+    reset = true;
+  }
+
+  if (reset) delete params.page;
+  return { params: reset ? params : value, reset };
+}
+
+function parseFilter(value: unknown): unknown {
+  if (typeof value !== 'string') return value;
+  try {
+    return JSON.parse(value);
+  } catch {
+    return value;
+  }
+}
+
+export function serializeExplorerUrlParams(path: string, value: Record<string, unknown>): string {
+  const params = new URLSearchParams();
+  for (const [key, item] of Object.entries(value)) {
+    const values = Array.isArray(item) ? item : [item];
+    for (const entry of values) {
+      if (typeof entry === 'string') params.append(key, entry);
+    }
+  }
+  return `${path}?${params.toString()}`;
 }
 
 function firstString(value: unknown): string | undefined {
@@ -702,6 +830,11 @@ export function hasPersistedExplorerUrlState(
   if (context === 'publications') {
     const type = firstString(params.type);
     if (type === 'all' || type === 'book' || type === 'magazine' || type === 'site') return true;
+  }
+
+  if (isRecipeExplorerContext(context)) {
+    const tagResult = firstString(params.column_tags_result);
+    if (tagResult === 'any' || tagResult === 'all') return true;
   }
 
   const filters = Array.isArray(params.filter)
@@ -741,6 +874,7 @@ export function serializeExplorerState(
     if (selections.length === 0) params.append(`column_${field}`, '__none__');
     else for (const selection of selections) params.append(`column_${field}`, selection);
   }
+  if (state.tag_result) params.set('column_tags_result', state.tag_result);
   if (state.type && state.type !== 'all') params.set('type', state.type);
   params.set('sort', state.sort);
   params.set('direction', state.direction);

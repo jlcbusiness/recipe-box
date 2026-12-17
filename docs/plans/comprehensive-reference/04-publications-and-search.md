@@ -17,6 +17,11 @@ saved with the publication. Publication detail shows assigned tags as text
 chips with the tag's shared translucent pastel color; an empty assignment is
 omitted.
 
+On private recipe and publication displays, typed tags appear before ordinary
+tags in Cuisine, Food Type, Meal Type order, omitting any unset types. Preserve
+the existing relative order within each type; this is a display rule and does
+not reorder stored assignments or portable exports.
+
 | Publication Type | Specific Attributes                                                                                                          | Recipe Location Field                                              | Visual Treatment                                                                                                                                                                                                                                                             |
 | ---------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Book**         | Name, optional Author, Edition (optional), ISBN (optional), Retailer Lookup URL (Amazon, B&N, AbeBooks, etc. - optional), Cover image | Page number or page range                                          | Postage-stamp cover thumbnail. Without an image, show a light-blue book-shaped rectangle with a dark-blue border and italic title text sized to fit. ISBN-10 and ISBN-13 accept pasted separators and format with registered ISBN range hyphens while preserving validation. |
@@ -246,9 +251,18 @@ Recipe and publication discovery is optimized for quick, occasional lookup:
   alone neither fetches nor unloads recipes. List and Details and
   publication-scoped explorers retain pagination.
 - **Tags column filters:** Offer each distinct assigned tag independently,
-  rather than combined tag sets. Selecting a tag matches recipes assigned it
-  even when they have additional tags; selecting multiple tags matches any
-  selected tag.
+  rather than combined tag sets. The **All Tags Types** scope and **Result**
+  selectors are separate: scope narrows the available values, while Result
+  controls matching. **Any** is the default and matches a recipe with any
+  selected tag; **All** requires every selected tag. Blank in Any matches
+  recipes without tags. In All, Blank is exclusive and matches untagged
+  recipes only when selected by itself. Stage scope, Result, and values
+  together until **Apply**; cancel or dismiss discards the draft, and clearing
+  Tags or all column filters returns Result to Any. Persist All in the URL as
+  `column_tags_result=all` and in remembered recipe-explorer state; older URLs
+  and saved states without a mode mean Any. Result is specific to the Tags
+  filter; other column-facet values are computed after applying the selected
+  Tag Result filter.
 - **Will not try visibility:** Find Search and each publication recipe
   explorer provide an immediate, URL-backed toggle, on by default, that
   includes recipes whose State is **Will not try**. Turning it off excludes
@@ -321,10 +335,10 @@ Recipe and publication discovery is optimized for quick, occasional lookup:
   visibility choice
   overrides the default for that exact account and explorer context. Makes and
   nutrition columns are hidden by default. In private desktop simple Lists in
-  Find and publication recipe explorers, show assigned alphabetized tag chips
-  beneath the recipe link; omit them for untagged recipes and hide them at
-  720px and below. Public views, mobile Lists, Details, and Grid do not show
-  these chips. Active custom stamp indicators
+  Find and publication recipe explorers, show assigned tag chips in the shared
+  typed-tag display order beneath the recipe link; omit them for untagged
+  recipes and hide them at 720px and below. Public views, mobile Lists, Details,
+  and Grid do not show these chips. Active custom stamp indicators
   align right in List and stack at the top-right of
   Grid cards; show an available numeric Rating below the Grid marker icons.
   Inactive markers are not drawn. These preferences are not part of
@@ -357,6 +371,8 @@ Fast, indexed text search across:
 - Ingredients and details
 - Instructions text
 - Publication name, and author
+- Recipe tag names. Short tag names remain searchable even when English
+  full-text parsing would otherwise discard them as stopwords.
 
 ### 7.3 Source Library Explorer
 

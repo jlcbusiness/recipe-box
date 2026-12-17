@@ -147,9 +147,12 @@ columns.
 - Recipes and publications each have many account-owned tags through the
   `recipe_tags` and `publication_tags` many-to-many tables. An assignment's
   account must match both its parent record and tag; duplicate assignments are
-  prohibited. Tag names are limited to 160 characters and are unique per
-  account after trimming and case-folding. Tags are flat; their color key comes
-  from the fixed 16-color pastel palette and is visual only.
+  prohibited. Each tag has one `tag_type`: `ordinary`, `food_type`,
+  `meal_type`, or `cuisine`; ordinary is the default, and a tag can belong to
+  only one set. Set colors are account-owned `tag_set_preferences`; ordinary
+  tags retain their individual color key. Tag names are limited to 160
+  characters and are unique per account after trimming, collapsing internal
+  whitespace, and case-folding. Tags are flat; colors are visual only.
 - A recipe may have many supplemental references and many incoming/outgoing
   recipe relationships.
 - A recipe has many ordered ingredient rows and many ordered instruction steps.

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { defaultRecipeColumnOrder, explorerColumnDefinitions } from '../../src/lib/explorer-state';
+import type { TagSetType } from '../../src/lib/recipes/tag-types';
 import { captureScreenshot } from '../support/capture-screenshot';
 import { createTestUser, deleteTestUser, getLocalSupabaseConfig } from '../support/local-supabase';
 
@@ -226,6 +227,7 @@ async function createSearchTestTag(
   config: Awaited<ReturnType<typeof getLocalSupabaseConfig>>,
   user: Awaited<ReturnType<typeof createTestUser>>,
   name: string,
+  tagType?: TagSetType,
 ) {
   const headers = {
     apikey: config.anonKey,
@@ -237,6 +239,26 @@ async function createSearchTestTag(
   );
   expect(revisionResponse.ok(), await revisionResponse.text()).toBeTruthy();
   const [{ revision }] = (await revisionResponse.json()) as { revision: number }[];
+  if (tagType) {
+    const addToSetResponse = await request.post(
+      `${config.apiUrl}/rest/v1/rpc/manage_tag_set_value`,
+      {
+        headers,
+        data: {
+          p_action: 'add',
+          p_expected_revision: revision,
+          p_tag_type: tagType,
+          p_tag_id: null,
+          p_name: name,
+          p_ordered_ids: null,
+          p_expected_recipe_count: null,
+          p_expected_publication_count: null,
+        },
+      },
+    );
+    expect(addToSetResponse.ok(), await addToSetResponse.text()).toBeTruthy();
+    return ((await addToSetResponse.json()) as { tag_id: string }).tag_id;
+  }
   const addResponse = await request.post(`${config.apiUrl}/rest/v1/rpc/manage_tag_catalog`, {
     headers,
     data: {
@@ -1226,6 +1248,410 @@ test('Find and publication Will not try visibility toggle is on when included @e
     await page.reload();
     await expect(page.getByText('3 recipes found')).toBeVisible();
     await expect(publicationIncludeButton).toHaveAttribute('aria-pressed', 'false');
+  } finally {
+    await deleteTestUser(request, user);
+  }
+});
+
+test('Find Query offers Tag Type with set-membership operators @e2e @a11y', async ({
+  page,
+  request,
+}) => {
+  const user = await createTestUser(request);
+
+  try {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/');
+    await page.getByLabel('Email').fill(user.email);
+    await page.getByLabel('Password').fill(user.password);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeVisible();
+    await page.goto('/recipes/find?tab=query');
+    await page.getByRole('button', { name: 'Add rule' }).click();
+
+    const row = page.locator('.recipe-filter-row').first();
+    await selectFilterOption(page, row, 'Field', 'Tag Type');
+    const operator = row.getByRole('combobox', { name: 'Operator' });
+    await operator.click();
+    for (const label of ['Has Any', 'Has All', "Doesn't Have"]) {
+      await expect(page.getByRole('option', { name: label, exact: true })).toBeVisible();
+    }
+    await expect(page.getByRole('option', { name: 'Is', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('option', { name: "Isn't", exact: true })).toHaveCount(0);
+    await page.getByRole('option', { name: 'Has Any', exact: true }).click();
+
+    const value = row.getByRole('button', { name: /^Value:/ });
+    await value.click();
+    const options = page.getByRole('group', { name: 'Value options' });
+    for (const label of ['Food Type', 'Meal Type', 'Cuisine', 'Ordinary', 'None']) {
+      await expect(options.getByRole('button', { name: label, exact: true })).toBeVisible();
+    }
+    await options.getByRole('button', { name: 'Food Type', exact: true }).click();
+    await page.keyboard.press('Escape');
+    await expect(page).not.toHaveURL(/filter=/);
+
+    await page.getByRole('button', { name: 'apply', exact: true }).click();
+    await expect
+      .poll(() => {
+        const filter = new URL(page.url()).searchParams.getAll('filter').map((value) => {
+          try {
+            return JSON.parse(value) as { field: string; operator: string; value: string[] };
+          } catch {
+            return null;
+          }
+        });
+        return filter.find((item) => item?.field === 'tag_type');
+      })
+      .toMatchObject({
+        field: 'tag_type',
+        operator: 'contains_any',
+        value: ['food_type'],
+      });
+  } finally {
+    await deleteTestUser(request, user);
+  }
+});
+
+test('Tag Type filters match typed, ordinary, and untagged recipes @e2e', async ({
+  page,
+  request,
+}) => {
+  const user = await createTestUser(request);
+  const config = await getLocalSupabaseConfig();
+
+  try {
+    const prefix = `Tag Type ${randomUUID()}`;
+    const foodTagId = await createSearchTestTag(
+      request,
+      config,
+      user,
+      `${prefix} food`,
+      'food_type',
+    );
+    const mealTagId = await createSearchTestTag(
+      request,
+      config,
+      user,
+      `${prefix} meal`,
+      'meal_type',
+    );
+    const ordinaryTagId = await createSearchTestTag(request, config, user, `${prefix} ordinary`);
+    const names = {
+      food: `${prefix} food recipe`,
+      foodMeal: `${prefix} food and meal`,
+      mealOrdinary: `${prefix} meal and ordinary`,
+      ordinary: `${prefix} ordinary recipe`,
+      none: `${prefix} no tags`,
+    };
+    for (const recipe of [
+      { name: names.food, tagIds: [foodTagId] },
+      { name: names.foodMeal, tagIds: [foodTagId, mealTagId] },
+      { name: names.mealOrdinary, tagIds: [mealTagId, ordinaryTagId] },
+      { name: names.ordinary, tagIds: [ordinaryTagId] },
+      { name: names.none, tagIds: [] },
+    ]) {
+      await createContractRecipe(request, config.apiUrl, config.anonKey, user.accessToken, {
+        ...recipe,
+        state: 'tried',
+        totalTime: null,
+        notes: '',
+      });
+    }
+
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/');
+    await page.getByLabel('Email').fill(user.email);
+    await page.getByLabel('Password').fill(user.password);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeVisible();
+
+    const expectTypes = async (operator: string, types: string[], expected: string[]) => {
+      const params = new URLSearchParams({
+        tab: 'query',
+        query_submitted: '1',
+        sort: 'name',
+        direction: 'asc',
+        view: 'details',
+      });
+      params.set('filter', JSON.stringify({ field: 'tag_type', operator, value: types }));
+      await page.goto(`/recipes/find?${params.toString()}`);
+      const namesInResults = await page
+        .locator('.find-recipes-list tbody td[data-explorer-column="name"]')
+        .locator('.find-recipes-mobile-title')
+        .allTextContents();
+      expect(namesInResults.map((name) => name.trim()).sort()).toEqual([...expected].sort());
+    };
+
+    await expectTypes('contains_any', ['food_type'], [names.food, names.foodMeal]);
+    await expectTypes('contains_all', ['food_type', 'meal_type'], [names.foodMeal]);
+    await expectTypes('contains_all', ['meal_type', 'ordinary'], [names.mealOrdinary]);
+    await expectTypes(
+      'does_not_contain',
+      ['food_type'],
+      [names.mealOrdinary, names.ordinary, names.none],
+    );
+    await expectTypes(
+      'contains_any',
+      ['none', 'food_type'],
+      [names.food, names.foodMeal, names.none],
+    );
+    await expectTypes('contains_all', ['none', 'food_type'], []);
+    await expectTypes(
+      'does_not_contain',
+      ['none'],
+      [names.food, names.foodMeal, names.mealOrdinary, names.ordinary],
+    );
+  } finally {
+    await deleteTestUser(request, user);
+  }
+});
+
+test('Publication recipe results offer a dedicated staged Tag Type filter @e2e', async ({
+  page,
+  request,
+}) => {
+  const user = await createTestUser(request);
+  const config = await getLocalSupabaseConfig();
+  const expectWithinViewport = async (popover: Locator) => {
+    const bounds = await popover.boundingBox();
+    const viewport = page.viewportSize();
+    if (!bounds || !viewport) {
+      throw new Error('The Tag Type filter should be measurable.');
+    }
+    expect(bounds.x).toBeGreaterThanOrEqual(0);
+    expect(bounds.y).toBeGreaterThanOrEqual(0);
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(viewport.width);
+    expect(bounds.y + bounds.height).toBeLessThanOrEqual(viewport.height);
+  };
+
+  try {
+    const prefix = `Publication Tag Type ${randomUUID()}`;
+    const publicationId = await createSearchTestPublication(request, config, user, prefix);
+    const foodTagId = await createSearchTestTag(
+      request,
+      config,
+      user,
+      `${prefix} food`,
+      'food_type',
+    );
+    const mealTagId = await createSearchTestTag(
+      request,
+      config,
+      user,
+      `${prefix} meal`,
+      'meal_type',
+    );
+    const foodRecipeName = `${prefix} food recipe`;
+    const mealRecipeName = `${prefix} meal recipe`;
+    for (const recipe of [
+      { name: foodRecipeName, tagIds: [foodTagId] },
+      { name: mealRecipeName, tagIds: [mealTagId] },
+    ]) {
+      await createContractRecipe(request, config.apiUrl, config.anonKey, user.accessToken, {
+        ...recipe,
+        state: 'tried',
+        totalTime: null,
+        notes: '',
+        publicationId,
+      });
+    }
+
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/');
+    await page.getByLabel('Email').fill(user.email);
+    await page.getByLabel('Password').fill(user.password);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeVisible();
+    await page.goto(`/publications/${publicationId}?view=details&sort=name&direction=asc`);
+    await expect(page.getByRole('button', { name: 'Filter by tag type' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Add rule' })).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'Filter by tag type' }).click();
+    const filter = page.locator('.recipe-tag-type-filter-popover');
+    await expect(filter).toBeVisible();
+    await expectWithinViewport(filter);
+    await filter.getByRole('checkbox', { name: 'Food Type', exact: true }).check();
+    await filter.getByRole('button', { name: 'Apply', exact: true }).click();
+    await expect(page.locator('.publication-recipe-list tbody tr')).toHaveCount(1);
+    await expect(page.locator('.publication-recipe-list tbody tr')).toContainText(foodRecipeName);
+    await expect
+      .poll(() =>
+        new URL(page.url()).searchParams
+          .getAll('filter')
+          .some((value) => JSON.parse(value).field === 'tag_type'),
+      )
+      .toBe(true);
+    await expect(
+      page.getByText('Explorer preference could not be saved.', { exact: true }),
+    ).toHaveCount(0);
+    const persistedStateUrl = `${config.apiUrl}/rest/v1/explorer_state?select=state&context_key=eq.${encodeURIComponent(`publication-recipes:${publicationId}`)}`;
+    const readPersistedFilters = async () => {
+      const response = await request.get(persistedStateUrl, {
+        headers: {
+          apikey: config.anonKey,
+          Authorization: `Bearer ${user.accessToken}`,
+        },
+      });
+      if (!response.ok()) return [];
+      const [row] = (await response.json()) as { state: { filters?: unknown[] } }[];
+      return row?.state.filters ?? [];
+    };
+    await expect.poll(readPersistedFilters).toContainEqual({
+      field: 'tag_type',
+      operator: 'contains_any',
+      value: ['food_type'],
+    });
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    const tagTypeTrigger = page.getByRole('button', { name: 'Filter by tag type' });
+    await tagTypeTrigger.click();
+    const mobileFilter = page.locator('.recipe-tag-type-filter-popover');
+    await expect(mobileFilter).toBeVisible();
+    await expectWithinViewport(mobileFilter);
+    await page.keyboard.press('Escape');
+    await expect(mobileFilter).toHaveCount(0);
+    await expect(tagTypeTrigger).toBeFocused();
+    await tagTypeTrigger.click();
+    const reopenedFilter = page.locator('.recipe-tag-type-filter-popover');
+    await reopenedFilter.getByRole('checkbox', { name: 'Food Type', exact: true }).uncheck();
+    await reopenedFilter.getByRole('checkbox', { name: 'Meal Type', exact: true }).check();
+    await reopenedFilter.getByRole('button', { name: 'Apply', exact: true }).click();
+    await expect(page.locator('.publication-recipe-list tbody tr')).toHaveCount(1);
+    await expect(page.locator('.publication-recipe-list tbody tr')).toContainText(mealRecipeName);
+  } finally {
+    await deleteTestUser(request, user);
+  }
+});
+
+test('Tag column scopes preserve selected values and hide Blank outside All @e2e', async ({
+  page,
+  request,
+}) => {
+  test.skip(
+    (page.viewportSize()?.width ?? 1280) <= 720,
+    'Desktop column-scope interaction is checked at a wide viewport.',
+  );
+  const user = await createTestUser(request);
+  const config = await getLocalSupabaseConfig();
+
+  try {
+    const prefix = `Tag scope ${randomUUID()}`;
+    const publicationId = await createSearchTestPublication(request, config, user, prefix);
+    const foodName = `${prefix} food`;
+    const mealName = `${prefix} meal`;
+    const cuisineName = `${prefix} cuisine`;
+    const ordinaryName = `${prefix} ordinary`;
+    const foodTagId = await createSearchTestTag(request, config, user, foodName, 'food_type');
+    const mealTagId = await createSearchTestTag(request, config, user, mealName, 'meal_type');
+    const cuisineTagId = await createSearchTestTag(request, config, user, cuisineName, 'cuisine');
+    const ordinaryTagId = await createSearchTestTag(request, config, user, ordinaryName);
+    const taggedRecipeName = `${prefix} all types`;
+    await createContractRecipe(request, config.apiUrl, config.anonKey, user.accessToken, {
+      name: taggedRecipeName,
+      state: 'tried',
+      totalTime: null,
+      notes: '',
+      publicationId,
+      tagIds: [foodTagId, mealTagId, cuisineTagId, ordinaryTagId],
+    });
+    await createContractRecipe(request, config.apiUrl, config.anonKey, user.accessToken, {
+      name: `${prefix} blank`,
+      state: 'tried',
+      totalTime: null,
+      notes: '',
+      publicationId,
+    });
+    await saveExplorerState(request, config, user, 'recipes-find', ['tags']);
+    await saveExplorerState(request, config, user, `publication-recipes:${publicationId}`, [
+      'tags',
+    ]);
+
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/');
+    await page.getByLabel('Email').fill(user.email);
+    await page.getByLabel('Password').fill(user.password);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeVisible();
+
+    const findParams = new URLSearchParams({
+      q: prefix,
+      sort: 'name',
+      direction: 'asc',
+      view: 'details',
+      column_tags: ordinaryName,
+    });
+    const contexts = [
+      {
+        table: '.find-recipes-list',
+        url: `/recipes/find?${findParams.toString()}`,
+      },
+      {
+        table: '.publication-recipe-list',
+        url: `/publications/${publicationId}?view=details&sort=name&direction=asc&column_tags=${encodeURIComponent(ordinaryName)}`,
+      },
+    ];
+
+    for (const context of contexts) {
+      await page.goto(context.url);
+      const table = page.locator(context.table);
+      const rows = table.locator('tbody tr');
+      await expect(rows).toHaveCount(1);
+      const tagHeader = table.locator('thead th[data-explorer-column="tags"]');
+      await tagHeader.scrollIntoViewIfNeeded();
+      await page.evaluate(
+        () =>
+          new Promise<void>((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+          ),
+      );
+      await tagHeader.locator('.recipe-list-sort-header').click({ button: 'right' });
+      const filter = tagHeader.locator('.recipe-column-filter-popover');
+      await expect(filter).toBeVisible();
+      const scope = filter.getByRole('combobox', { name: 'Tag type scope' });
+      await scope.click();
+      await page.getByRole('option', { name: 'Food Type', exact: true }).click();
+      await expect(filter.getByRole('checkbox', { name: foodName, exact: true })).toBeVisible();
+      await expect(filter.getByRole('checkbox', { name: foodName, exact: true })).not.toBeChecked();
+      await expect(filter.getByRole('checkbox', { name: ordinaryName, exact: true })).toBeChecked();
+      await expect(filter.getByRole('checkbox', { name: mealName, exact: true })).toHaveCount(0);
+      await expect(filter.getByRole('checkbox', { name: cuisineName, exact: true })).toHaveCount(0);
+      await expect(filter.getByRole('checkbox', { name: 'Blank', exact: true })).toHaveCount(0);
+      await expect(rows).toHaveCount(1);
+
+      await filter.getByRole('button', { name: 'Select all' }).click();
+      await expect(filter.getByRole('checkbox', { name: foodName, exact: true })).toBeChecked();
+      await expect(filter.getByRole('checkbox', { name: ordinaryName, exact: true })).toBeChecked();
+      await filter.getByRole('button', { name: 'Deselect all' }).click();
+      await expect(filter.getByRole('checkbox', { name: foodName, exact: true })).not.toBeChecked();
+      await expect(filter.getByRole('checkbox', { name: ordinaryName, exact: true })).toBeChecked();
+      await filter.getByRole('button', { name: 'Select all' }).click();
+      await expect(filter.getByRole('checkbox', { name: foodName, exact: true })).toBeChecked();
+      await expect(filter.getByRole('checkbox', { name: ordinaryName, exact: true })).toBeChecked();
+
+      await filter.getByRole('checkbox', { name: foodName, exact: true }).check();
+      await filter.getByRole('button', { name: 'Apply', exact: true }).click();
+      await expect(rows).toHaveCount(1);
+      await expect(rows).toContainText(taggedRecipeName);
+
+      await tagHeader.scrollIntoViewIfNeeded();
+      await page.evaluate(
+        () =>
+          new Promise<void>((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+          ),
+      );
+      await tagHeader.locator('.recipe-list-sort-header').click({ button: 'right' });
+      const allScopeFilter = tagHeader.locator('.recipe-column-filter-popover');
+      await expect(allScopeFilter).toBeVisible();
+      await allScopeFilter.getByRole('combobox', { name: 'Tag type scope' }).click();
+      await page.getByRole('option', { name: 'All', exact: true }).click();
+      await expect(
+        allScopeFilter.getByRole('checkbox', { name: 'Blank', exact: true }),
+      ).toBeVisible();
+      await expect(
+        allScopeFilter.getByRole('checkbox', { name: mealName, exact: true }),
+      ).toBeVisible();
+    }
   } finally {
     await deleteTestUser(request, user);
   }
@@ -2492,17 +2918,17 @@ test('Find Recipes updates mobile metadata when columns are toggled @e2e', async
     await totalTimeOption.check();
     await expect(stateSegment).toBeVisible();
     await expect
-      .poll(() => metadata.evaluate((element) => (element as HTMLElement).innerText))
+      .poll(() => metadata.evaluate((element) => (element as HTMLElement).textContent?.trim()))
       .toBe('Recipe Tin ~ Want to try ~ 20 min');
     await stateOption.uncheck();
     await expect(stateSegment).toBeHidden();
     await expect
-      .poll(() => metadata.evaluate((element) => (element as HTMLElement).innerText))
+      .poll(() => metadata.evaluate((element) => (element as HTMLElement).textContent?.trim()))
       .toBe('Recipe Tin ~ 20 min');
     await stateOption.check();
     await expect(stateSegment).toBeVisible();
     await expect
-      .poll(() => metadata.evaluate((element) => (element as HTMLElement).innerText))
+      .poll(() => metadata.evaluate((element) => (element as HTMLElement).textContent?.trim()))
       .toBe('Recipe Tin ~ Want to try ~ 20 min');
     await page.keyboard.press('Escape');
   } finally {
@@ -5734,6 +6160,7 @@ test('Tag column filters use individual values and match recipe membership @e2e'
   page,
   request,
 }) => {
+  test.setTimeout(60_000);
   test.skip(
     (page.viewportSize()?.width ?? 1280) <= 720,
     'Details table column controls are desktop-only.',
@@ -5824,6 +6251,11 @@ test('Tag column filters use individual values and match recipe membership @e2e'
       const table = page.locator(tableSelector);
       const rows = table.locator('tbody tr');
       await expect(rows).toHaveCount(4);
+      const taggedOnlyRow = rows.filter({ hasText: 'Tag facet A only' });
+      const tagChips = taggedOnlyRow.locator(
+        'td[data-explorer-column="tags"] > ul[aria-label="Tags"]',
+      );
+      await expect(tagChips.locator('li')).toHaveText(['Aardvark']);
 
       const tagHeader = table.locator('thead th[data-explorer-column="tags"]');
       await expect
@@ -5838,6 +6270,22 @@ test('Tag column filters use individual values and match recipe membership @e2e'
       );
       await tagHeader.locator('.recipe-list-sort-header').click({ button: 'right' });
       const tagFilter = tagHeader.locator('.recipe-column-filter-popover');
+      expect(
+        (await new AxeBuilder({ page }).include('.recipe-column-filter-popover').analyze())
+          .violations,
+      ).toEqual([]);
+      const tagTypeScope = tagFilter.getByRole('combobox', { name: 'Tag type scope' });
+      const tagResult = tagFilter.getByRole('combobox', { name: 'Result' });
+      const [scopeBounds, resultBounds] = await Promise.all([
+        tagTypeScope.boundingBox(),
+        tagResult.boundingBox(),
+      ]);
+      if (!scopeBounds || !resultBounds) {
+        throw new Error('Expected tag filter controls to have measurable bounds.');
+      }
+      expect(Math.abs(scopeBounds.y - resultBounds.y)).toBeLessThan(1);
+      expect(Math.abs(scopeBounds.width - resultBounds.width)).toBeLessThan(1);
+      await expect(tagResult).toContainText('Any');
       for (const tag of ['Aardvark', 'Blueberry', 'Clementine']) {
         await expect(tagFilter.getByRole('checkbox', { name: tag, exact: true })).toBeChecked();
       }
@@ -5878,6 +6326,208 @@ test('Tag column filters use individual values and match recipe membership @e2e'
       await multipleTagFilter.getByRole('checkbox', { name: 'Clementine', exact: true }).check();
       await multipleTagFilter.getByRole('button', { name: 'Apply' }).click();
       await expect(rows).toHaveCount(3);
+
+      await tagHeader.locator('.recipe-list-sort-header').click({ button: 'right' });
+      const allTagFilter = tagHeader.locator('.recipe-column-filter-popover');
+      await allTagFilter.getByRole('checkbox', { name: 'Blueberry', exact: true }).check();
+      await allTagFilter.getByRole('checkbox', { name: 'Clementine', exact: true }).uncheck();
+      await selectFilterOption(page, allTagFilter, 'Result', 'All');
+      await allTagFilter.getByRole('button', { name: 'Apply' }).click();
+      let appliedParams = new URL(page.url()).searchParams;
+      expect(appliedParams.get('column_tags_result')).toBe('all');
+      expect(appliedParams.getAll('column_tags')).toEqual(['Aardvark', 'Blueberry']);
+      await expect(rows).toHaveCount(1);
+      await expect(rows.first()).toContainText('Tag facet A and B');
+
+      await tagHeader.locator('.recipe-list-sort-header').click({ button: 'right' });
+      const anyTagFilter = tagHeader.locator('.recipe-column-filter-popover');
+      await selectFilterOption(page, anyTagFilter, 'Result', 'Any');
+      await anyTagFilter.getByRole('checkbox', { name: 'Blank', exact: true }).check();
+      await anyTagFilter.getByRole('button', { name: 'Apply' }).click();
+      await expect(rows).toHaveCount(3);
+
+      await tagHeader.locator('.recipe-list-sort-header').click({ button: 'right' });
+      const keepTagsFilter = tagHeader.locator('.recipe-column-filter-popover');
+      await selectFilterOption(page, keepTagsFilter, 'Result', 'All');
+      const keepTagsDialog = page.getByRole('dialog', { name: 'Choose tags for All results' });
+      await expect(keepTagsDialog).toBeVisible();
+      await expect(
+        keepTagsDialog.getByRole('button', { name: 'Keep selected tags' }),
+      ).toBeFocused();
+      await keepTagsDialog.getByRole('button', { name: 'Keep selected tags' }).click();
+      await expect(
+        keepTagsFilter.getByRole('checkbox', { name: 'Blank', exact: true }),
+      ).not.toBeChecked();
+      await keepTagsFilter.getByRole('button', { name: 'Apply' }).click();
+      appliedParams = new URL(page.url()).searchParams;
+      expect(appliedParams.get('column_tags_result')).toBe('all');
+      expect(appliedParams.getAll('column_tags')).toEqual(['Aardvark', 'Blueberry']);
+      await expect(rows).toHaveCount(1);
+
+      await tagHeader.locator('.recipe-list-sort-header').click({ button: 'right' });
+      const keepBlankAnyFilter = tagHeader.locator('.recipe-column-filter-popover');
+      await selectFilterOption(page, keepBlankAnyFilter, 'Result', 'Any');
+      await keepBlankAnyFilter.getByRole('checkbox', { name: 'Blank', exact: true }).check();
+      await keepBlankAnyFilter.getByRole('button', { name: 'Apply' }).click();
+      await expect(rows).toHaveCount(3);
+
+      await tagHeader.locator('.recipe-list-sort-header').click({ button: 'right' });
+      const keepBlankFilter = tagHeader.locator('.recipe-column-filter-popover');
+      await selectFilterOption(page, keepBlankFilter, 'Result', 'All');
+      const keepBlankDialog = page.getByRole('dialog', { name: 'Choose tags for All results' });
+      await expect(keepBlankDialog).toBeVisible();
+      await expect(
+        keepBlankDialog.getByRole('button', { name: 'Keep selected tags' }),
+      ).toBeFocused();
+      await keepBlankDialog.getByRole('button', { name: 'Keep Blank' }).click();
+      await expect(
+        keepBlankFilter.getByRole('checkbox', { name: 'Blank', exact: true }),
+      ).toBeChecked();
+      await expect(
+        keepBlankFilter.getByRole('checkbox', { name: 'Aardvark', exact: true }),
+      ).toBeDisabled();
+      await keepBlankFilter.getByRole('button', { name: 'Apply' }).click();
+      appliedParams = new URL(page.url()).searchParams;
+      expect(appliedParams.get('column_tags_result')).toBe('all');
+      expect(appliedParams.getAll('column_tags')).toEqual(['__blank__']);
+      await expect(rows).toHaveCount(1);
+      await expect(rows.first()).toContainText('Tag facet no tags');
+
+      await tagHeader.locator('.recipe-list-sort-header').click({ button: 'right' });
+      const cancelPromptFilter = tagHeader.locator('.recipe-column-filter-popover');
+      await selectFilterOption(page, cancelPromptFilter, 'Result', 'Any');
+      await cancelPromptFilter.getByRole('checkbox', { name: 'Aardvark', exact: true }).check();
+      await selectFilterOption(page, cancelPromptFilter, 'Result', 'All');
+      const cancelDialog = page.getByRole('dialog', { name: 'Choose tags for All results' });
+      await expect(cancelDialog).toBeVisible();
+      expect((await new AxeBuilder({ page }).include('dialog[open]').analyze()).violations).toEqual(
+        [],
+      );
+      await expect(cancelDialog.getByRole('button', { name: 'Keep selected tags' })).toBeFocused();
+      await cancelDialog.getByRole('button', { name: 'Cancel' }).click();
+      await expect(cancelPromptFilter.getByRole('combobox', { name: 'Result' })).toContainText(
+        'Any',
+      );
+      await expect(cancelPromptFilter.getByRole('combobox', { name: 'Result' })).toBeFocused();
+      await expect(
+        cancelPromptFilter.getByRole('checkbox', { name: 'Blank', exact: true }),
+      ).toBeChecked();
+      await expect(
+        cancelPromptFilter.getByRole('checkbox', { name: 'Aardvark', exact: true }),
+      ).toBeChecked();
+      await selectFilterOption(page, cancelPromptFilter, 'Result', 'All');
+      await expect(cancelDialog).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(cancelDialog).toBeHidden();
+      await expect(cancelPromptFilter.getByRole('combobox', { name: 'Result' })).toContainText(
+        'Any',
+      );
+      await expect(cancelPromptFilter.getByRole('combobox', { name: 'Result' })).toBeFocused();
+      await cancelPromptFilter.getByRole('button', { name: 'Apply' }).click();
+      appliedParams = new URL(page.url()).searchParams;
+      expect(appliedParams.has('column_tags_result')).toBe(false);
+      expect(appliedParams.getAll('column_tags')).toEqual(['__blank__', 'Aardvark']);
+      await expect(rows).toHaveCount(3);
+
+      const clearModeUrl = new URL(page.url());
+      clearModeUrl.searchParams.delete('column_tags');
+      clearModeUrl.searchParams.append('column_tags', 'Aardvark');
+      clearModeUrl.searchParams.set('column_tags_result', 'all');
+      await page.goto(clearModeUrl.toString());
+      const activeModeParams = new URL(page.url()).searchParams;
+      expect(activeModeParams.get('column_tags_result')).toBe('all');
+      expect(activeModeParams.getAll('column_tags')).toEqual(['Aardvark']);
+      const clearModeControl = url.startsWith('/recipes/find')
+        ? page.getByRole('button', { name: 'Clear all filters', exact: true })
+        : page.getByRole('link', { name: 'Clear columns', exact: true });
+      await expect(clearModeControl).toBeVisible();
+      await Promise.all([
+        page.waitForURL((nextUrl) => !nextUrl.searchParams.has('column_tags_result')),
+        clearModeControl.click(),
+      ]);
+      const clearedModeParams = new URL(page.url()).searchParams;
+      expect(clearedModeParams.has('column_tags_result')).toBe(false);
+      expect(clearedModeParams.has('column_tags')).toBe(false);
+    }
+  } finally {
+    await deleteTestUser(request, user);
+  }
+});
+
+test('Tag result controls fit the mobile filter row in Find and publication recipes @e2e', async ({
+  page,
+  request,
+}) => {
+  const user = await createTestUser(request);
+  const config = await getLocalSupabaseConfig();
+
+  try {
+    const publicationId = await createSearchTestPublication(
+      request,
+      config,
+      user,
+      'Mobile tag result publication',
+    );
+    const tagId = await createSearchTestTag(request, config, user, 'Mobile sample tag');
+    await createContractRecipe(request, config.apiUrl, config.anonKey, user.accessToken, {
+      name: 'Mobile tag result recipe',
+      state: 'want_to_try',
+      totalTime: null,
+      notes: '',
+      publicationId,
+      tagIds: [tagId],
+    });
+    await saveExplorerState(request, config, user, 'recipes-find', ['tags']);
+    await saveExplorerState(request, config, user, `publication-recipes:${publicationId}`, [
+      'tags',
+    ]);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/');
+    await page.getByLabel('Email').fill(user.email);
+    await page.getByLabel('Password').fill(user.password);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(page).toHaveURL(/\/publications$/);
+
+    for (const path of [
+      '/recipes/find?view=details',
+      `/publications/${publicationId}?view=details`,
+    ]) {
+      await page.goto(path);
+      const mobileFilters = page.locator('.find-recipes-mobile-filter-controls');
+      await expect(mobileFilters).toBeVisible();
+      await selectFilterOption(page, mobileFilters, 'Column to filter', 'Tags');
+      await mobileFilters.getByRole('button', { name: 'Filter Tags' }).click();
+      const tagFilter = mobileFilters.locator('.recipe-column-filter-popover');
+      await expect(
+        tagFilter.getByRole('checkbox', { name: 'Mobile sample tag', exact: true }),
+      ).toBeVisible();
+      const [scopeBounds, resultBounds] = await Promise.all([
+        tagFilter.getByRole('combobox', { name: 'Tag type scope' }).boundingBox(),
+        tagFilter.getByRole('combobox', { name: 'Result' }).boundingBox(),
+      ]);
+      if (!scopeBounds || !resultBounds) {
+        throw new Error('Expected mobile tag filter controls to have measurable bounds.');
+      }
+      expect(Math.abs(scopeBounds.y - resultBounds.y)).toBeLessThan(1);
+      expect(Math.abs(scopeBounds.width - resultBounds.width)).toBeLessThan(1);
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+      ).toBe(true);
+      await page.keyboard.press('Escape');
+
+      const allModeUrl = new URL(page.url());
+      allModeUrl.searchParams.set('column_tags_result', 'all');
+      allModeUrl.searchParams.set('column_tags', 'Mobile sample tag');
+      await page.goto(allModeUrl.toString());
+      const clearColumns = path.startsWith('/recipes/find')
+        ? page.getByRole('button', { name: 'Clear all filters', exact: true })
+        : page.getByRole('button', { name: 'Clear columns', exact: true });
+      await expect(clearColumns).toBeVisible();
+      await Promise.all([
+        page.waitForURL((nextUrl) => !nextUrl.searchParams.has('column_tags_result')),
+        clearColumns.click(),
+      ]);
+      expect(new URL(page.url()).searchParams.has('column_tags')).toBe(false);
     }
   } finally {
     await deleteTestUser(request, user);
@@ -5920,7 +6570,7 @@ test('Find Recipes sorts Details headers, toggles direction, and vertically cent
     const rows = table.locator('tbody tr');
     await expect(rows).toHaveCount(2);
     await expect(page.getByRole('combobox', { name: /Sort by/u })).toHaveCount(0);
-    const firstRecipeName = () => rows.first().locator('.find-recipes-mobile-title').innerText();
+    const firstRecipeName = () => rows.first().locator('.find-recipes-mobile-title').textContent();
     await expect.poll(firstRecipeName).toBe('Column sort Alpha');
     const headerOffsets = await table.locator('thead th:visible').evaluateAll((headers) =>
       headers.map((header) => {

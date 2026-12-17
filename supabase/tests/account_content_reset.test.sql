@@ -3,7 +3,7 @@ begin;
 set local role postgres;
 set local search_path = extensions, public;
 
-select plan(30);
+select plan(31);
 
 insert into auth.users (
   id,
@@ -103,8 +103,10 @@ values (
   '24000000-0000-4000-8000-000000000001/staging/reset-fixture.webp'
 );
 
-insert into public.recipe_picklist_values (account_id, category, value, sort_order)
-values ('24000000-0000-4000-8000-000000000001', 'cuisine', 'Reset-only cuisine', 99);
+update public.tag_set_preferences
+set color_key = 'pink'
+where account_id = '24000000-0000-4000-8000-000000000001'
+  and tag_type = 'food_type';
 
 insert into public.ingredients (account_id, name)
 values ('24000000-0000-4000-8000-000000000001', 'Reset-only ingredient');
@@ -198,6 +200,9 @@ where ingredient.account_id = '24000000-0000-4000-8000-000000000001'
 insert into public.tags (account_id, name)
 values ('24000000-0000-4000-8000-000000000001', 'Reset-only tag');
 
+insert into public.tags (account_id, name, tag_type)
+values ('24000000-0000-4000-8000-000000000001', 'Reset-only cuisine', 'cuisine');
+
 insert into public.recipe_tags (account_id, recipe_id, tag_id)
 select recipe.account_id, recipe.id, tag.id
 from public.recipes as recipe
@@ -283,7 +288,7 @@ join public.publications as tin
   and tin.publication_type = 'collection'
 join public.recipe_picklist_revisions as picklist_revision
   on picklist_revision.account_id = account.id
-  and picklist_revision.category = 'food_type'
+  and picklist_revision.category = 'equipment'
 join public.ingredient_catalog_revisions as ingredient_revision
   on ingredient_revision.account_id = account.id
 join public.tag_catalog_revisions as tag_revision
@@ -467,28 +472,59 @@ select is(
 );
 
 select ok(
-  exists (
+  not exists (
     select 1
     from public.recipe_picklist_values
     where account_id = '24000000-0000-4000-8000-000000000001'
-      and category = 'food_type'
-      and value = 'Casserole'
-  )
-  and not exists (
-    select 1
-    from public.recipe_picklist_values
-    where account_id = '24000000-0000-4000-8000-000000000001'
-      and value = 'Reset-only cuisine'
+      and category in ('food_type', 'meal_type', 'cuisine')
   ),
-  'shipped picklists are restored and custom values are removed'
+  'classification picklists are no longer restored'
 );
 
 select is(
-  (select count(*)::integer from public.tags where account_id = '24000000-0000-4000-8000-000000000001')
-  + (select count(*)::integer from public.ingredients where account_id = '24000000-0000-4000-8000-000000000001')
+  (select count(*)::integer from public.ingredients where account_id = '24000000-0000-4000-8000-000000000001')
   + (select count(*)::integer from public.media_assets where account_id = '24000000-0000-4000-8000-000000000001'),
   0,
-  'tags, ingredients, and media metadata are removed'
+  'ingredients and media metadata are removed'
+);
+
+select ok(
+  exists (
+    select 1
+    from public.tags
+    where account_id = '24000000-0000-4000-8000-000000000001'
+      and name = 'Casserole'
+      and tag_type = 'food_type'
+  )
+  and exists (
+    select 1
+    from public.tags
+    where account_id = '24000000-0000-4000-8000-000000000001'
+      and name = 'Breakfast'
+      and tag_type = 'meal_type'
+  )
+  and not exists (
+    select 1
+    from public.tags
+    where account_id = '24000000-0000-4000-8000-000000000001'
+      and name = 'Reset-only tag'
+  )
+  and not exists (
+    select 1
+    from public.tags
+    where account_id = '24000000-0000-4000-8000-000000000001'
+      and name = 'Reset-only cuisine'
+  )
+  and (select count(*) from public.tag_set_preferences
+       where account_id = '24000000-0000-4000-8000-000000000001') = 3
+  and exists (
+    select 1
+    from public.tag_set_preferences
+    where account_id = '24000000-0000-4000-8000-000000000001'
+      and tag_type = 'food_type'
+      and color_key = 'peach'
+  ),
+  'content reset restores typed defaults and set colors'
 );
 
 select is(
@@ -565,7 +601,7 @@ select ok(
   (select revision
    from public.recipe_picklist_revisions
    where account_id = '24000000-0000-4000-8000-000000000001'
-     and category = 'food_type')
+     and category = 'equipment')
     > (select picklist_revision from account_content_reset_fixture)
   and (select revision
        from public.ingredient_catalog_revisions

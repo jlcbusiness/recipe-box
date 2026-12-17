@@ -537,7 +537,7 @@ test('unrelated recipe edits preserve legacy measurement ranges and history @e2e
 test('legacy divided Preparation loads as Divide and remains editable @e2e @measurements', async ({
   page,
   request,
-}, testInfo) => {
+}) => {
   const owner = await createTestUser(request);
   const config = await getLocalSupabaseConfig();
   const ownerHeaders = {

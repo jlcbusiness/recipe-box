@@ -21,6 +21,10 @@ export const tagColorMeta = {
 
 export type TagColorKey = keyof typeof tagColorMeta;
 
+export function isTagColorKey(value: string): value is TagColorKey {
+  return Object.hasOwn(tagColorMeta, value);
+}
+
 export const tagColorOptions = (Object.keys(tagColorMeta) as TagColorKey[]).map((key) => ({
   key,
   ...tagColorMeta[key],
