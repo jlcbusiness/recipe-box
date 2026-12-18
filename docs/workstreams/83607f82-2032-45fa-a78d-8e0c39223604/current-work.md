@@ -52,22 +52,32 @@
   serialization tests, corrected reader display and mobile-row assertions,
   and bumped the app to 1.32.2. All 12 density E2E tests, 82 focused unit
   tests, TypeScript, and targeted Biome pass.
+- 2026-12-17: A read-only shared-page snapshot showed floating-point artifacts
+  and excess decimals in derived gram inputs (footer version 1.32.2); the
+  hosted recipe was not edited. Derived gram text now displays at most one
+  decimal while `derivedQuantity` keeps exact conversions. Added scalar/range
+  regression checks and updated desktop/mobile expectations; 13 focused unit
+  tests and 12 density E2E tests pass, as do TypeScript, targeted Biome, and
+  whitespace checks. The patch version is 1.32.3. Full Markdown lint still
+  reports 32 existing diagnostics; deployment of 1.32.3 remains unverified.
 
 ## Save Point
 
-- **Goal/status:** Complete: the trusted-density refresh, fixture data, and
-  requested reader/Settings refinements, including exact editor precision and
-  existing-row alignment, are implemented and verified in version 1.32.2.
+- **Goal/status:** Complete locally in version 1.32.3: the trusted-density
+  refresh and requested reader/Settings refinements are implemented and
+  verified; derived gram text uses at most one decimal while internal
+  conversions remain exact.
 - **Repository/branch:** `jlcbusiness/recipe-box`, `main`.
 - **Current step:** Complete; no further implementation action remains.
-- **Last verified result:** All 12 trusted-density E2E tests pass on Chromium
-  and Fold 6, including exact derived precision, manual overrides, settings
-  geometry, and reader display. The 82 focused unit tests, TypeScript,
-  targeted Biome, and `git diff --check` pass. Full Markdown lint reports 32
-  pre-existing diagnostics; new documentation and trace lines add none.
-- **Next action:** No further implementation action; report the 32-diagnostic
-  Markdown lint baseline if resumed.
+- **Last verified result:** The 13 focused density unit tests and all 12
+  density E2E tests pass on Chromium and Fold 6. TypeScript, targeted Biome,
+  and `git diff --check` pass. Full Markdown lint reports 32 existing
+  diagnostics; no changed product document is flagged. Package and lockfile
+  metadata both verify as 1.32.3.
+- **Next action:** Report the local fix. The shared-page snapshot showed
+  version 1.32.2; deployment of 1.32.3 and any later hosted state are
+  unverified. No remote recipe changes were made.
 - **Checklist:** [checklist](./checklist.md)
 - **Execution trace:** [trace](./trace.md), session
-  `687317e3-43f7-4676-9db5-02b915c9ccfb`, last action: final alignment checks
-  and the exact-precision correction with desktop/mobile verification.
+  `83607f82-2032-45fa-a78d-8e0c39223604`, last action: one-decimal derived
+  gram correction and verification.

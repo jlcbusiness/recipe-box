@@ -120,3 +120,22 @@ Session: `687317e3-43f7-4676-9db5-02b915c9ccfb`
   passed. The app patch version advanced to 1.32.2.
 - Full Markdown lint remained at 32 existing diagnostics; no new lines in the
   updated docs or continuity notes were reported.
+
+## Session `83607f82-2032-45fa-a78d-8e0c39223604` — 2026-12-17
+
+- Read the shared recipe editor in read-only mode. The snapshot exposed
+  floating-point artifacts in derived gram text and showed footer version
+  1.32.2; no remote recipe edits were made.
+- Added unit cases for one-decimal scalar/range display, exact internal
+  conversions, and screenshot-representative floating-point artifacts. The
+  cases failed before the implementation change, then passed.
+- Updated the density derivation formatter, E2E expectations, Comprehensive
+  Reference, Slice 15, Effort 13 brief, and delivery roadmap.
+- `npx vitest run tests/unit/density-rules.test.tsx`: 13 passed.
+- `npx playwright test tests/e2e/ingredient-density-ui.spec.ts --project=chromium --project="Fold 6"`: 12 passed.
+- `npm run typecheck`, targeted `npx biome check`, and `git diff --check` passed.
+- `npm run lint:md` checked 287 Markdown files and reported 32 existing
+  diagnostics; none were in the changed product documents.
+- `npm version patch --no-git-tag-version --ignore-scripts` returned v1.32.3.
+  A metadata check confirmed package.json, package-lock.json, and the lockfile
+  root all report 1.32.3.

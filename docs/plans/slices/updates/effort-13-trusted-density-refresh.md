@@ -1,8 +1,8 @@
 # Effort 13: Trusted-density refresh and derived amounts
 
-**Status:** Implemented and locally verified in app version 1.32.2. The
-trusted-density journeys, including exact editor precision and Settings
-refinements, pass on Chromium and Fold 6.
+**Status:** Implemented and locally verified in app version 1.32.3. The
+trusted-density journeys, including one-decimal derived gram display with
+exact internal conversions and Settings refinements, pass on Chromium and Fold 6.
 **Tracker entry:** `c864291c-34c8-47b6-be26-6b8686110d30` — Feature,
 unarchived in the current Admin Updates response. The entry asks for recipes to
 use current trusted densities when a counterpart is not manually overridden,
@@ -167,8 +167,10 @@ are manual overrides.
   display-only marker for standalone-output filtering.
 - In the editor, retain the established calculator tint/icon, `Derived from
   density` status, focus order, and keyboard behavior. The derived target
-  remains editable; editing it is the explicit override action. Use exact input
-  formatting for derived amounts rather than reader display rounding.
+  remains editable; editing it is the explicit override action. Derived gram
+  values display at most one decimal place while `derivedQuantity` retains the
+  exact conversion. Other derived units use normal input formatting;
+  authored and manually overridden gram values retain normal input precision.
 - In Settings, the density expression is an accessible edit button without a
   measurement tooltip or value hover styling. Hover highlights only the
   ingredient name, focus retains a visible ring, and existing-row separators
@@ -179,10 +181,11 @@ are manual overrides.
 
 ## Acceptance checks mapped to automation
 
-1. **Serialization unit tests:** A density-derived target is omitted from the
-   saved payload while its exact source amount and unit remain; a manually
-   edited pair is preserved. Cover exact scalar/range input formatting, ranges,
-   and both derivation directions.
+1. **Serialization and formatting unit tests:** A density-derived target is
+   omitted from the saved payload while its exact source amount and unit remain;
+   a manually edited pair is preserved. Cover one-decimal derived gram
+   formatting with exact internal scalar/range conversions, other-unit input
+   formatting, and both derivation directions.
 2. **Private editor E2E:** Save a derived recipe and verify only its source
    dimension is stored; reopen and verify the current derived value and status.
    Update the density and verify a fresh view/edit derives the new value.
@@ -267,5 +270,6 @@ practice for Feature efforts.
   a measurement tooltip or hover decoration. Hover highlighting is limited to
   the ingredient name. The package and lockfile were bumped to 1.32.1.
 - The existing-row Settings editor alignment is documented and covered by
-  geometry assertions. The exact-input precision correction and updated
-  desktop/mobile regression tests are included in app version 1.32.2.
+  geometry assertions. Derived gram values display at most one decimal place
+  without reducing the exact internal conversion; the updated unit and
+  desktop/mobile regression tests are included in app version 1.32.3.

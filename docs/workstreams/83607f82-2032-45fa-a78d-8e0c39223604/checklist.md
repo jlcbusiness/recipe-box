@@ -23,10 +23,10 @@
   regression geometry checks and updated product contracts.
 - [x] Verify the final editor layout on Chromium and Fold 6 and record the
   focused checks and Markdown lint baseline.
-- [x] Audit Effort 13 documentation and tests; preserve exact precision in
-  density-derived editor amounts and correct stale display assertions.
-- [x] Verify scalar/range formatting, serialization, desktop/mobile journeys,
-  and update the patch version and completion records.
+- [x] Audit Effort 13 documentation and tests; format derived gram editor
+  amounts to at most one decimal while retaining exact internal conversions.
+- [x] Verify one-decimal scalar/range display, exact conversions, serialization,
+  desktop/mobile journeys, patch version, and completion records.
 
 The current full `npm run lint:md` run reports 32 existing violations in
 unrelated guidance and older workstream records. The targeted refresh journey

@@ -135,15 +135,16 @@ Excluded:
 - When editing an existing row, center the separators and density preview
   vertically with the amount/unit controls. Keep the preview directly after the
   final dash and the Save/Cancel actions at the row's far edge.
-- The recipe editor keeps its existing Unit layout. An auto-filled dimension
-  uses the exact input formatter rather than reader display rounding; gram,
-  ounce, and kilogram fields preserve shortest round-trip decimal text,
-  including range endpoints. It receives a subtle background tint and a
-  compact calculator icon in the amount field. The decorative icon is hidden
-  from assistive technology; an associated `Derived from density` status
-  announces the state. Tint is never the only signal. A manually edited value
-  loses both derived styling and status. Do not add extra columns or
-  database-shaped controls.
+- The recipe editor keeps its existing Unit layout. Auto-filled gram values
+  display at most one decimal place, including range endpoints, while their
+  exact conversions remain in `derivedQuantity` for calculations. Other
+  derived units use the normal input formatter; authored and manually
+  overridden gram values retain normal input precision. A derived amount
+  receives a subtle background tint and a compact calculator icon in the
+  amount field. The decorative icon is hidden from assistive technology; an
+  associated `Derived from density` status announces the state. Tint is never
+  the only signal. A manually edited value loses both derived styling and
+  status. Do not add extra columns or database-shaped controls.
 - Match the light paper surface, dark ink, restrained borders, DM Sans controls,
   and existing leaf/navy/gold semantic palette. Keep Settings sections
   unframed. Do not use decorative imagery, gradients, nested cards, or color as

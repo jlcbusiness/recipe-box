@@ -1,5 +1,6 @@
 import { createUuid } from '../uuid';
 import {
+  formatQuantity,
   formatQuantityInput,
   type MeasurementDraft,
   type ParsedQuantity,
@@ -122,7 +123,9 @@ export function deriveDensityCounterpart(
     const units = targetType === 'volume' ? volumeUnits : weightUnits;
     const unit = units.find((candidate) => candidate.code === targetUnitCode);
     const formatDerivedAmount = (amount: number) =>
-      formatQuantityInput(String(amount), unit?.system, targetUnitCode);
+      targetUnitCode === 'g'
+        ? formatQuantity(amount, unit?.system, targetUnitCode)
+        : formatQuantityInput(String(amount), unit?.system, targetUnitCode);
     const derivedTarget: MeasurementDraft = {
       ...target,
       quantity:

@@ -1698,7 +1698,7 @@ test('recipe editor derives the missing unit and preserves manual overrides @e2e
       await volumeAmount.fill('1/7');
       await weightAmount.fill('');
       await weightAmount.press('Tab');
-      await expect(weightAmount).toHaveValue('17.142857142857142');
+      await expect(weightAmount).toHaveValue('17.1');
       await expect(volumeAmount).toHaveValue('1/7');
       await volumeAmount.fill('1/8');
       await expect(weightAmount).toHaveValue('15');
@@ -1715,7 +1715,7 @@ test('recipe editor derives the missing unit and preserves manual overrides @e2e
       await volumeAmount.fill('1/4');
       await expect(weightAmount).toHaveValue('30');
       await chooseUnit('Volume unit, row 1', 'TBSP');
-      await expect(weightAmount).toHaveValue('1.875');
+      await expect(weightAmount).toHaveValue('1.9');
       await chooseUnit('Volume unit, row 1', 'cup');
       await volumeAmount.fill('1/8');
       await chooseUnit('Weight unit, row 1', 'oz');
@@ -1832,7 +1832,7 @@ test('recipe editor derives the missing unit and preserves manual overrides @e2e
       await volumeAmount.fill('1/4');
       await expect(weightAmount).toHaveValue('30');
       await chooseUnit('Volume unit, row 1', 'TBSP');
-      await expect(weightAmount).toHaveValue('1.875');
+      await expect(weightAmount).toHaveValue('1.9');
       await chooseUnit('Volume unit, row 1', 'cup');
       await volumeAmount.fill('1/8');
       await chooseUnit('Weight unit, row 1', 'oz');

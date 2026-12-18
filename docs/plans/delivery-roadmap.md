@@ -3,7 +3,7 @@
 > **Reference Note:** For the complete catalog of all requirements, edge cases,
 > UI behaviors, and design discussions, see [comprehensive reference](comprehensive-reference.md).
 
-The current product baseline is **v1.32.2**. Unscheduled improvements and
+The current product baseline is **v1.32.3**. Unscheduled improvements and
 verification follow-ups remain in the [deferred-work inventory](discussion/later.md);
 they are not blockers to this release.
 
@@ -42,12 +42,14 @@ accessibility run remains incomplete, and production migration compatibility
 remains unverified; no hosted or linked database has been changed.
 
 Admin Updates Effort 13, [Trusted-density refresh](slices/updates/effort-13-trusted-density-refresh.md),
-is implemented and locally verified in app version 1.32.2. Private recipe
+is implemented and locally verified in app version 1.32.3. Private recipe
 detail and edit views derive a missing measurement from the current trusted
 density, saves omit derived counterparts, and saved pairs remain manual
-overrides. The reader shows the derived value without a derivation indicator.
-Its account-wide legacy cleanup is limited to paired measurements with a
-current trusted density; no hosted database has been changed.
+overrides. Derived gram values display at most one decimal place while their
+exact conversions remain available internally. The reader shows the derived
+value without a derivation indicator. Its account-wide legacy cleanup is
+limited to paired measurements with a current trusted density; no hosted
+database has been changed.
 
 Slice 25's local invitation/bootstrap implementation and README runbook are
 drafted and locally tested. The fresh-repository workflow and one-time
@@ -212,14 +214,15 @@ question. Its output is a decision-log entry, not shipped code.
   configured volume/weight equivalents. A saved trusted density derives the
   missing measure dimension; without one, both measures may be explicit.
   The approved brief also aligns nutrition calculations with this precedence.
-- **Admin Updates Effort 13 (implemented locally; app version 1.32.2):**
+- **Admin Updates Effort 13 (implemented locally; app version 1.32.3):**
   [Trusted-density refresh](slices/updates/effort-13-trusted-density-refresh.md)
   persists only authored or manually overridden measurements and derives a
   missing counterpart from the current density in private recipe detail and
-  edit views. Existing eligible pairs are cleaned up once by migration;
-  public and print output remain based on saved measurements, and portable
-  database exports keep their existing allow-listed data without derived
-  measurements.
+  edit views. Derived gram amounts display at most one decimal place without
+  rounding their internal conversion. Existing eligible pairs are cleaned up
+  once by migration; public and print output remain based on saved
+  measurements, and portable database exports keep their existing allow-listed
+  data without derived measurements.
 
 ### Phase 12: Recipe copying
 

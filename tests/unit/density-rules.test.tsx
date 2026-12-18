@@ -107,7 +107,7 @@ describe('trusted density rules', () => {
     ).toThrow();
   });
 
-  it('derives the exact value without serializing the density-derived counterpart', () => {
+  it('shows derived grams to one decimal while retaining exact value and omitting it from saves', () => {
     const measurements: MeasurementDraft[] = [
       {
         id: 'volume',
@@ -120,7 +120,7 @@ describe('trusted density rules', () => {
     const derived = deriveDensityCounterpart(measurements, 'volume', flourDensity);
     const weight = derived.find((measurement) => measurement.type === 'weight');
 
-    expect(weight?.quantity).toBe('17.142857142857142');
+    expect(weight?.quantity).toBe('17.1');
     expect(weight?.derivedFromDensity).toBe(true);
     expect(weight?.derivedQuantity).toEqual({ minimum: 120 / 7, maximum: null });
     expect(serializeMeasurements(derived)).toEqual([
@@ -133,7 +133,35 @@ describe('trusted density rules', () => {
     ]);
   });
 
-  it('formats derived editable ranges without recipe-display rounding', () => {
+  it('rounds floating-point artifacts and gram fractions to one decimal in the editor', () => {
+    const cases = [
+      { weightAmount: 18.000000000000004, expected: '18' },
+      { weightAmount: 56.75, expected: '56.8' },
+      { weightAmount: 0.7500000000000001, expected: '0.8' },
+    ];
+
+    for (const { weightAmount, expected } of cases) {
+      const derived = deriveDensityCounterpart(
+        [
+          {
+            id: 'volume',
+            type: 'volume',
+            quantity: '1',
+            unitCode: 'cup',
+            picklistValueId: '',
+          },
+        ],
+        'volume',
+        { ...flourDensity, weightAmount },
+      );
+      const weight = derived.find((measurement) => measurement.type === 'weight');
+
+      expect(weight?.quantity).toBe(expected);
+      expect(weight?.derivedQuantity).toEqual({ minimum: weightAmount, maximum: null });
+    }
+  });
+
+  it('formats derived gram ranges to one decimal while retaining exact endpoints', () => {
     const derived = deriveDensityCounterpart(
       [
         {
@@ -150,7 +178,7 @@ describe('trusted density rules', () => {
     );
     const weight = derived.find((measurement) => measurement.type === 'weight');
 
-    expect(weight?.quantity).toBe('17.142857142857142-34.285714285714285');
+    expect(weight?.quantity).toBe('17.1-34.3');
     expect(weight?.derivedQuantity).toEqual({ minimum: 120 / 7, maximum: 240 / 7 });
   });
 

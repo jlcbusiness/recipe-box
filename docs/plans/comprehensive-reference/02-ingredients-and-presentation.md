@@ -144,9 +144,11 @@ catalog ingredient. See [Recipe links as ingredients](./03-instructions-and-link
   - **Responsive amount field:** Derived values grow to fit their formatted
     quantity, including ten-digit values, while remaining within the amount
     group and clear of the target-unit picker.
-  - **Editable precision:** Density-derived amounts use the normal input
-    formatter rather than reader display rounding. Gram, ounce, and kilogram
-    fields preserve shortest round-trip decimal text, including range endpoints.
+  - **Editable precision:** Density-derived gram values display at most one
+    decimal place, including each range endpoint, while `derivedQuantity`
+    retains the exact conversion for calculations. Other derived units use
+    the normal input formatter. Authored and manually overridden gram values
+    retain normal input precision.
 - **Saved private recipes:** Saving omits a density-derived counterpart and
   retains the source dimension plus any manual override. When exactly one
   Volume or Weight measurement is saved, the private reader and editor derive
