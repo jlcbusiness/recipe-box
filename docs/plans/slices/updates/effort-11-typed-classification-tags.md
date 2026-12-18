@@ -100,17 +100,19 @@ no tracker changes were made.
   name rather than separate same-name tags for different sets. The three set
   lists remain editable and preserve their current relative ordering. A set
   value stays in its own set during ordinary management.
-- Show selected classifications with other recipe tags. Provide distinct
+- Show selected classifications with other recipe tags. In recipe editors,
+  provide distinct
   dashed-outline buttons labeled Add Food Type, Add Meal Type, and Add Cuisine
   in the tag section. They open an anchored, searchable, scrollable set list.
   Their faded, transparent appearance uses the corresponding set's shared
   colors, including after a color change. Keep labels and control boundaries
   accessible and distinguish the buttons from disabled controls. Adding
   another selection never replaces an existing selection.
-- Keep all four tag entry points (the three set buttons and the generic
-  `add tag` input) inside one unified `TagMultiSelect` component owning one
-  draft selection and catalog state, reused by both recipe and publication
-  editors.
+- Keep the three recipe set buttons and generic `add tag` input inside one
+  unified `TagMultiSelect` component owning one draft selection and catalog
+  state. Reuse it in publication editors in ordinary-tag-only mode: omit the
+  set buttons and do not offer typed-set values in generic search. Preserve
+  any pre-existing typed assignments visibly and allow users to remove them.
 - A recipe or publication can have a given tag only once, regardless of which
   picker or set button is used. Already-selected tags must not produce another
   chip or assignment. Hide selected tags from that record's set-option lists;
@@ -157,8 +159,9 @@ no tracker changes were made.
 - An ordinary tag and a set tag may be merged or used as replacements. The
   surviving tag keeps its existing set or ordinary status. Before confirming,
   explain when that choice changes the set membership seen on other records.
-- In the publication editor, offer the set add buttons as well as the existing
-  tag picker; the picker can find and assign set tags too.
+- In the publication editor, offer only the ordinary-tag picker. Typed-set
+  tags cannot be newly assigned there; preserve existing typed assignments
+  visibly and allow users to remove them.
 - Migrated classification tags appear as normal tag chips on private recipe
   detail and desktop simple List views, and remain excluded from public links
   and print/download output. Keep read-only formatting in history rules for
@@ -530,9 +533,11 @@ demonstrable. These are not separate releases or deployment boundaries.
   returns it to ordinary tags without losing assignments. Stale membership
   changes, individual typed-tag recoloring, and cross-set merges/replacements
   are rejected.
-- **Phase 11C — verified locally:** The shared recipe/publication tag editor
-  supports staged typed-tag assignments, set add buttons, duplicate
-  prevention, private detail/List chips, and public/print exclusion. Its
+- **Phase 11C — verified locally:** The shared recipe editor supports staged
+  typed-tag assignments and set add buttons; publication editors use the
+  ordinary-tag picker without typed-set shortcuts or suggestions. Existing
+  typed assignments remain visible and removable. Both workflows retain
+  duplicate prevention, private detail/List chips, and public/print exclusion. Its
   responsive heading test waits for the measured stacked state at 761px before
   retaining the no-overflow assertion.
 - **Phase 11D — verified locally:** Removed the retired classifications from
@@ -745,7 +750,8 @@ brief. The following are acceptance targets, not claims of completion:
   duplicate prevention across pickers, hiding selected options and restoring
   them after removal, search, keyboard/focus, draft Save/Cancel and failure
   recovery, set-colored add buttons and contrast, and mobile/desktop geometry.
-  Publication editing covers duplicate prevention and set buttons.
+  Publication editing verifies ordinary-tag assignment, omitted set buttons,
+  and typed-set exclusion from generic search.
   Settings tests cover ordered set lifecycle and shared color changes.
 - Find and publication explorer tests cover tag matching, type interactions,
   None alone and combined with sets under all three operators, selected/blank

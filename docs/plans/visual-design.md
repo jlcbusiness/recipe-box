@@ -192,16 +192,20 @@ horizontal overflow on narrow screens.
 
 State, Verdict, and Enthusiasm controls use custom anchored dropdowns with the
 same trigger height as multi-picklists. Menus open below and align to their own
-trigger on desktop and mobile. The Tags group uses one shared tag-selection
+trigger on desktop and mobile. Recipe Tags use one shared tag-selection
 control for ordinary tags and the Food Type, Meal Type, and Cuisine sets.
 Set-specific Add buttons use their set's faded fill and dashed border and open
 an anchored, searchable, scrollable list. The overlay stays within the
 viewport and nearest dialog; it opens on the side with more room and scrolls
 its options when needed. Selected tags are hidden from that record's set
 options until removed, and cannot be assigned a second time through another
-picker. Selecting an existing tag stages the assignment until Save; adding a
-new catalog value is explicit and takes effect immediately. Escape or closing
-the picker discards only the search query, not staged assignments.
+picker. Publication create/edit forms use the same control in ordinary-tag
+only mode: they omit the set-specific Add buttons and do not suggest typed-set
+tags in generic search. Any existing typed assignments remain visible and
+removable in the editor. Selecting an existing tag stages the assignment until
+Save; adding a new catalog value is explicit and takes effect immediately.
+Escape or closing the picker discards only the search query, not staged
+assignments.
 Equipment uses the recipe-specific `MultiPicklist` module and a narrow trigger
 whose width is reserved for the longest option including its checkmark, so
 selecting or clearing an option cannot resize it. Standard triggers and menus

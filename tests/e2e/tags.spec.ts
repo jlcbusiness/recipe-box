@@ -875,10 +875,10 @@ test('recipe editors use typed tag sets and keep tag assignments staged until Sa
   }
 });
 
-test('publication editors can pick typed tags by set or generic search @e2e @a11y', async ({
+test('publication editors only offer ordinary tags @e2e @a11y', async ({
   page,
   request,
-}) => {
+}, testInfo) => {
   const user = await createTestUser(request);
   const config = await getLocalSupabaseConfig();
 
@@ -898,80 +898,86 @@ test('publication editors can pick typed tags by set or generic search @e2e @a11
       'meal_type',
       `Publication meal ${suffix}`,
     );
-    const replacementMeal = await addTagToSet(
+    const cuisine = await addTagToSet(
       request,
       config,
       user,
-      'meal_type',
-      `Replacement meal ${suffix}`,
+      'cuisine',
+      `Publication cuisine ${suffix}`,
     );
+    const ordinary = await addTag(request, config, user, `Publication ordinary ${suffix}`);
+    const secondOrdinary = await addTag(request, config, user, `Publication second ${suffix}`);
+
     await signIn(page, user.email, user.password);
     await page.goto('/publications/new');
     await page.getByRole('radio', { name: 'Book' }).check();
     await page.getByLabel('Name', { exact: true }).fill(`Typed publication ${suffix}`);
     const tags = page.getByRole('group', { name: 'Tags' });
-    const mealButton = tags.getByRole('button', { name: 'Add Meal Type' });
-    await mealButton.click();
-    const mealOptions = page.getByRole('listbox', { name: 'Meal Type options' });
-    await page.getByRole('combobox', { name: 'Search Meal Type' }).fill(meal.name);
-    await mealOptions.getByRole('option', { name: meal.name, exact: true }).click();
-
     const genericTagInput = tags.getByRole('combobox', { name: 'Add or find a tag' });
-    await genericTagInput.fill(food.name);
-    await tags.getByRole('option', { name: food.name, exact: true }).click();
-    await tags.getByRole('button', { name: 'Add Food Type' }).click();
-    const foodOptions = page.getByRole('listbox', { name: 'Food Type options' });
-    await page.getByRole('combobox', { name: 'Search Food Type' }).fill(food.name);
-    await expect(foodOptions.getByRole('option', { name: food.name, exact: true })).toHaveCount(0);
-    await expect(tags.getByRole('button', { name: `Remove ${food.name}` })).toBeVisible();
-    await page.getByRole('combobox', { name: 'Search Food Type' }).press('Escape');
+    for (const tag of [food, meal, cuisine]) {
+      await genericTagInput.fill(tag.name);
+      await expect(tags.getByRole('option', { name: tag.name, exact: true })).toHaveCount(0);
+      await expect(tags.getByRole('status')).toHaveText(
+        'Only ordinary tags can be assigned to publications.',
+      );
+    }
+    for (const label of ['Food Type', 'Meal Type', 'Cuisine']) {
+      await expect(tags.getByRole('button', { name: `Add ${label}` })).toHaveCount(0);
+    }
+
+    await genericTagInput.fill(ordinary.name);
+    await tags.getByRole('option', { name: ordinary.name, exact: true }).click();
     await expect(tags.getByRole('list', { name: 'Tags' }).locator('li[data-tag-type]')).toHaveText([
-      food.name,
-      meal.name,
+      ordinary.name,
     ]);
     const formAccessibility = await new AxeBuilder({ page }).analyze();
     expect(formAccessibility.violations).toEqual([]);
+    await page.screenshot({
+      path: testInfo.outputPath('publication-create-tags.png'),
+      fullPage: true,
+    });
 
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByRole('heading', { name: `Typed publication ${suffix}` })).toBeVisible();
     const detailTags = page.getByRole('list', { name: 'Tags', exact: true });
-    await expect(detailTags.locator('li[data-tag-type]')).toHaveText([food.name, meal.name]);
-    await expect(detailTags.locator('li[data-tag-type="food_type"]')).toHaveCount(1);
-    await expect(detailTags.locator('li[data-tag-type="meal_type"]')).toHaveCount(1);
+    await expect(detailTags.locator('li[data-tag-type]')).toHaveText([ordinary.name]);
 
+    await page.setViewportSize({ width: 390, height: 844 });
     await page.getByRole('button', { name: 'Edit publication' }).click();
     const dialog = page.getByRole('dialog', { name: 'Edit publication' });
+    await expect(dialog).toBeVisible({ timeout: 5000 });
     const editTags = dialog.getByRole('group', { name: 'Tags' });
-    await editTags.getByRole('button', { name: `Remove ${meal.name}` }).click();
-    await editTags.getByRole('button', { name: 'Add Meal Type' }).click();
-    const editMealOptions = page.getByRole('listbox', { name: 'Meal Type options' });
-    const editPicker = editMealOptions.locator('xpath=..');
-    const [editPickerBounds, dialogBounds] = await Promise.all([
-      editPicker.boundingBox(),
-      dialog.evaluate((element) => {
-        const bounds = element.getBoundingClientRect();
-        return {
-          left: bounds.left + element.clientLeft,
-          right: bounds.left + element.clientLeft + element.clientWidth,
-          top: bounds.top + element.clientTop,
-          bottom: bounds.top + element.clientTop + element.clientHeight,
-        };
-      }),
-    ]);
-    expect(editPickerBounds).not.toBeNull();
-    if (editPickerBounds) {
-      expect(editPickerBounds.x).toBeGreaterThanOrEqual(dialogBounds.left);
-      expect(editPickerBounds.x + editPickerBounds.width).toBeLessThanOrEqual(dialogBounds.right);
-      expect(editPickerBounds.y).toBeGreaterThanOrEqual(dialogBounds.top);
-      expect(editPickerBounds.y + editPickerBounds.height).toBeLessThanOrEqual(dialogBounds.bottom);
+    const editTagInput = editTags.getByRole('combobox', { name: 'Add or find a tag' });
+    for (const label of ['Food Type', 'Meal Type', 'Cuisine']) {
+      await expect(editTags.getByRole('button', { name: `Add ${label}` })).toHaveCount(0);
     }
-    await page.getByRole('combobox', { name: 'Search Meal Type' }).fill(replacementMeal.name);
-    await editMealOptions.getByRole('option', { name: replacementMeal.name, exact: true }).click();
+    await editTagInput.fill(cuisine.name);
+    await expect(editTags.getByRole('option', { name: cuisine.name, exact: true })).toHaveCount(0);
+    await expect(editTags.getByRole('status')).toHaveText(
+      'Only ordinary tags can be assigned to publications.',
+    );
+
+    const dialogBounds = await dialog.boundingBox();
+    expect(dialogBounds).not.toBeNull();
+    if (dialogBounds) {
+      expect(dialogBounds.x).toBeGreaterThanOrEqual(0);
+      expect(dialogBounds.x + dialogBounds.width).toBeLessThanOrEqual(390);
+    }
+    await editTagInput.fill(secondOrdinary.name);
+    await editTags.getByRole('option', { name: secondOrdinary.name, exact: true }).click();
+    await page.screenshot({
+      path: testInfo.outputPath('publication-edit-tags-mobile.png'),
+      fullPage: true,
+    });
+    const editAccessibility = await new AxeBuilder({ page }).analyze();
+    expect(editAccessibility.violations).toEqual([]);
+
     await dialog.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(dialog).toBeHidden();
-    await expect(detailTags.locator('li[data-tag-type="meal_type"]')).toHaveCount(1);
-    await expect(detailTags).toContainText(replacementMeal.name);
-    await expect(detailTags).not.toContainText(meal.name);
+    await expect(detailTags.locator('li[data-tag-type]')).toHaveText([
+      ordinary.name,
+      secondOrdinary.name,
+    ]);
   } finally {
     await deleteTestUser(request, user);
   }

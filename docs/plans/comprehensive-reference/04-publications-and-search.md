@@ -11,16 +11,18 @@
 
 A Publication is any formal collection or entity that contains recipes.
 
-All publication types can carry account-owned tags selected during creation or
-editing. The form can create or reuse a tag inline; selected assignments are
-saved with the publication. Publication detail shows assigned tags as text
-chips with the tag's shared translucent pastel color; an empty assignment is
-omitted.
+All publication types can carry account-owned ordinary tags selected during
+creation or editing. Publication forms can create or reuse ordinary tags
+inline; typed-set tags are not offered by the publication editor. Any
+pre-existing typed assignments remain visible and removable when editing, so
+they are not silently discarded. Selected assignments are saved with the
+publication. Publication detail shows assigned tags as text chips with the
+tag's shared translucent pastel color; an empty assignment is omitted.
 
-On private recipe and publication displays, typed tags appear before ordinary
-tags in Cuisine, Food Type, Meal Type order, omitting any unset types. Preserve
-the existing relative order within each type; this is a display rule and does
-not reorder stored assignments or portable exports.
+On private recipe and publication displays, any assigned typed tags appear
+before ordinary tags in Cuisine, Food Type, Meal Type order, omitting any unset
+types. Preserve the existing relative order within each type; this is a display
+rule and does not reorder stored assignments or portable exports.
 
 | Publication Type | Specific Attributes                                                                                                          | Recipe Location Field                                              | Visual Treatment                                                                                                                                                                                                                                                             |
 | ---------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -288,7 +288,12 @@ function PublicationEditDialog({
             />
           </label>
         )}
-        <TagMultiSelect selectedIds={selectedTagIds} tags={tags} tagSetColors={tagSetColors} />
+        <TagMultiSelect
+          allowTagSets={false}
+          selectedIds={selectedTagIds}
+          tags={tags}
+          tagSetColors={tagSetColors}
+        />
         {actionState?.error && (
           <p className="publication-form-error" role="alert">
             {actionState.error}

@@ -268,7 +268,7 @@ export function PublicationCreateForm({
           />
         </label>
       )}
-      <TagMultiSelect tags={tags} tagSetColors={tagSetColors} />
+      <TagMultiSelect allowTagSets={false} tags={tags} tagSetColors={tagSetColors} />
       {(isbnError || coverUploadError || actionState?.error) && (
         <p className="publication-form-error" role="alert">
           {isbnError || coverUploadError || actionState?.error}

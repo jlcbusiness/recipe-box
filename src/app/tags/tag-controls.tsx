@@ -32,10 +32,12 @@ export function TagMultiSelect({
   tags,
   tagSetColors,
   selectedIds = [],
+  allowTagSets = true,
 }: {
   tags: TagOption[];
   tagSetColors: TagSetColorMap;
   selectedIds?: string[];
+  allowTagSets?: boolean;
 }) {
   const controlId = useId();
   const listId = `${controlId}-tag-options`;
@@ -160,7 +162,12 @@ export function TagMultiSelect({
   );
   const normalizedQuery = query.trim().toLocaleLowerCase();
   const exactMatch = availableTags.find((tag) => tag.name.toLocaleLowerCase() === normalizedQuery);
-  const suggestions = availableTags
+  const selectableTags = allowTagSets
+    ? availableTags
+    : availableTags.filter((tag) => tag.tag_type === 'ordinary');
+  const hasUnavailableSetMatch =
+    !allowTagSets && exactMatch !== undefined && exactMatch.tag_type !== 'ordinary';
+  const suggestions = selectableTags
     .filter(
       (tag) =>
         !selected.includes(tag.id) &&
@@ -342,139 +349,141 @@ export function TagMultiSelect({
             </button>
           </li>
         ))}
-        <li className={styles.setPickerGroup}>
-          <div className={styles.setButtons} ref={setButtonsRef}>
-            {tagSetOptions.map((option) => (
-              <button
-                aria-controls={openSetType === option.type ? setOptionsId : undefined}
-                aria-expanded={openSetType === option.type}
-                aria-label={`Add ${option.label}`}
-                className={styles.setButton}
-                data-border-pattern={option.borderPattern}
-                data-tag-type={option.type}
-                disabled={isPending}
-                key={option.type}
-                ref={(element) => {
-                  setTriggerRefs.current[option.type] = element;
-                }}
-                style={getSetButtonStyle(tagSetColors[option.type])}
-                title={`Add ${option.label}`}
-                type="button"
-                onClick={() => toggleSetPicker(option.type)}
-              >
-                <Plus aria-hidden="true" size={14} />
-                <span>add {option.label.toLocaleLowerCase()}</span>
-              </button>
-            ))}
-            {openSetType && (
-              <fieldset
-                className={styles.setPopover}
-                ref={setPopoverRef}
-                style={{
-                  left: setPopoverPosition?.left ?? 0,
-                  top: setPopoverPosition?.top ?? 0,
-                  width: setPopoverPosition?.width,
-                  maxHeight: setPopoverPosition?.maxHeight,
-                  visibility: setPopoverPosition ? 'visible' : 'hidden',
-                }}
-              >
-                <legend className="visually-hidden">
-                  {getTagSetLabel(openSetType)} tag picker
-                </legend>
-                <input
-                  aria-activedescendant={
-                    setPickerOptions.length > 0 ? `${setOptionsId}-${activeSetIndex}` : undefined
-                  }
-                  aria-autocomplete="list"
-                  aria-controls={setOptionsId}
-                  aria-expanded="true"
-                  aria-label={`Search ${getTagSetLabel(openSetType)}`}
-                  autoComplete="off"
-                  className={`${styles.input} ${styles.setSearchInput}`}
+        {allowTagSets && (
+          <li className={styles.setPickerGroup}>
+            <div className={styles.setButtons} ref={setButtonsRef}>
+              {tagSetOptions.map((option) => (
+                <button
+                  aria-controls={openSetType === option.type ? setOptionsId : undefined}
+                  aria-expanded={openSetType === option.type}
+                  aria-label={`Add ${option.label}`}
+                  className={styles.setButton}
+                  data-border-pattern={option.borderPattern}
+                  data-tag-type={option.type}
                   disabled={isPending}
-                  placeholder={`search ${getTagSetLabel(openSetType).toLocaleLowerCase()}`}
-                  ref={setSearchRef}
-                  role="combobox"
-                  value={setPickerQuery}
-                  onChange={(event) => {
-                    setSetQuery(event.currentTarget.value);
-                    setActiveSetIndex(0);
-                    setMessage('');
+                  key={option.type}
+                  ref={(element) => {
+                    setTriggerRefs.current[option.type] = element;
                   }}
-                  onKeyDown={(event) => {
-                    if (event.key === 'ArrowDown' && setPickerOptions.length > 0) {
-                      event.preventDefault();
-                      setActiveSetIndex((current) => (current + 1) % setPickerOptions.length);
-                    } else if (event.key === 'ArrowUp' && setPickerOptions.length > 0) {
-                      event.preventDefault();
-                      setActiveSetIndex(
-                        (current) =>
-                          (current - 1 + setPickerOptions.length) % setPickerOptions.length,
-                      );
-                    } else if (event.key === 'Enter' && setPickerOptions.length > 0) {
-                      event.preventDefault();
-                      chooseSetOption(activeSetIndex);
-                    } else if (event.key === 'Escape') {
-                      closeSetPicker();
-                    }
-                  }}
-                />
-                <div
-                  aria-label={`${getTagSetLabel(openSetType)} options`}
-                  className={styles.setOptions}
-                  id={setOptionsId}
-                  role="listbox"
+                  style={getSetButtonStyle(tagSetColors[option.type])}
+                  title={`Add ${option.label}`}
+                  type="button"
+                  onClick={() => toggleSetPicker(option.type)}
                 >
-                  {setPickerOptions.map((option, index) => (
-                    <button
-                      aria-selected={index === activeSetIndex}
-                      className={`${styles.option} ${index === activeSetIndex ? styles.optionActive : ''}`}
-                      data-border-pattern={
-                        option.kind === 'tag'
-                          ? tagSetOptions.find((set) => set.type === option.tag.tag_type)
-                              ?.borderPattern
-                          : undefined
+                  <Plus aria-hidden="true" size={14} />
+                  <span>add {option.label.toLocaleLowerCase()}</span>
+                </button>
+              ))}
+              {openSetType && (
+                <fieldset
+                  className={styles.setPopover}
+                  ref={setPopoverRef}
+                  style={{
+                    left: setPopoverPosition?.left ?? 0,
+                    top: setPopoverPosition?.top ?? 0,
+                    width: setPopoverPosition?.width,
+                    maxHeight: setPopoverPosition?.maxHeight,
+                    visibility: setPopoverPosition ? 'visible' : 'hidden',
+                  }}
+                >
+                  <legend className="visually-hidden">
+                    {getTagSetLabel(openSetType)} tag picker
+                  </legend>
+                  <input
+                    aria-activedescendant={
+                      setPickerOptions.length > 0 ? `${setOptionsId}-${activeSetIndex}` : undefined
+                    }
+                    aria-autocomplete="list"
+                    aria-controls={setOptionsId}
+                    aria-expanded="true"
+                    aria-label={`Search ${getTagSetLabel(openSetType)}`}
+                    autoComplete="off"
+                    className={`${styles.input} ${styles.setSearchInput}`}
+                    disabled={isPending}
+                    placeholder={`search ${getTagSetLabel(openSetType).toLocaleLowerCase()}`}
+                    ref={setSearchRef}
+                    role="combobox"
+                    value={setPickerQuery}
+                    onChange={(event) => {
+                      setSetQuery(event.currentTarget.value);
+                      setActiveSetIndex(0);
+                      setMessage('');
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key === 'ArrowDown' && setPickerOptions.length > 0) {
+                        event.preventDefault();
+                        setActiveSetIndex((current) => (current + 1) % setPickerOptions.length);
+                      } else if (event.key === 'ArrowUp' && setPickerOptions.length > 0) {
+                        event.preventDefault();
+                        setActiveSetIndex(
+                          (current) =>
+                            (current - 1 + setPickerOptions.length) % setPickerOptions.length,
+                        );
+                      } else if (event.key === 'Enter' && setPickerOptions.length > 0) {
+                        event.preventDefault();
+                        chooseSetOption(activeSetIndex);
+                      } else if (event.key === 'Escape') {
+                        closeSetPicker();
                       }
-                      id={`${setOptionsId}-${index}`}
-                      key={option.kind === 'tag' ? option.tag.id : `create-${option.name}`}
-                      role="option"
-                      type="button"
-                      onPointerDown={(event) => event.preventDefault()}
-                      onClick={() => chooseSetOption(index)}
-                    >
-                      {option.kind === 'tag' ? (
-                        <>
-                          <span
-                            className={styles.optionSwatch}
-                            data-border-pattern={
-                              tagSetOptions.find((set) => set.type === option.tag.tag_type)
+                    }}
+                  />
+                  <div
+                    aria-label={`${getTagSetLabel(openSetType)} options`}
+                    className={styles.setOptions}
+                    id={setOptionsId}
+                    role="listbox"
+                  >
+                    {setPickerOptions.map((option, index) => (
+                      <button
+                        aria-selected={index === activeSetIndex}
+                        className={`${styles.option} ${index === activeSetIndex ? styles.optionActive : ''}`}
+                        data-border-pattern={
+                          option.kind === 'tag'
+                            ? tagSetOptions.find((set) => set.type === option.tag.tag_type)
                                 ?.borderPattern
-                            }
-                            style={getTagColorStyle(option.tag.color_key)}
-                          />
-                          <span>{option.tag.name}</span>
-                          {index === activeSetIndex && <Check aria-hidden="true" size={16} />}
-                        </>
-                      ) : (
-                        <>
-                          <Plus aria-hidden="true" size={16} />
-                          <span>
-                            Add “{option.name}” to {getTagSetLabel(openSetType)}
-                          </span>
-                        </>
-                      )}
-                    </button>
-                  ))}
-                </div>
-                {setPickerMessage && (
-                  <p className={styles.empty} role="status">
-                    {setPickerMessage}
-                  </p>
-                )}
-              </fieldset>
-            )}
-          </div>
-        </li>
+                            : undefined
+                        }
+                        id={`${setOptionsId}-${index}`}
+                        key={option.kind === 'tag' ? option.tag.id : `create-${option.name}`}
+                        role="option"
+                        type="button"
+                        onPointerDown={(event) => event.preventDefault()}
+                        onClick={() => chooseSetOption(index)}
+                      >
+                        {option.kind === 'tag' ? (
+                          <>
+                            <span
+                              className={styles.optionSwatch}
+                              data-border-pattern={
+                                tagSetOptions.find((set) => set.type === option.tag.tag_type)
+                                  ?.borderPattern
+                              }
+                              style={getTagColorStyle(option.tag.color_key)}
+                            />
+                            <span>{option.tag.name}</span>
+                            {index === activeSetIndex && <Check aria-hidden="true" size={16} />}
+                          </>
+                        ) : (
+                          <>
+                            <Plus aria-hidden="true" size={16} />
+                            <span>
+                              Add “{option.name}” to {getTagSetLabel(openSetType)}
+                            </span>
+                          </>
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                  {setPickerMessage && (
+                    <p className={styles.empty} role="status">
+                      {setPickerMessage}
+                    </p>
+                  )}
+                </fieldset>
+              )}
+            </div>
+          </li>
+        )}
         <li className={styles.pickerItem}>
           <div className={styles.picker}>
             <input
@@ -576,7 +585,11 @@ export function TagMultiSelect({
         </p>
       )}
       {isOpen && normalizedQuery && options.length === 0 && (
-        <p className={styles.empty}>No matching tags.</p>
+        <p className={styles.empty} role={hasUnavailableSetMatch ? 'status' : undefined}>
+          {hasUnavailableSetMatch
+            ? 'Only ordinary tags can be assigned to publications.'
+            : 'No matching tags.'}
+        </p>
       )}
     </fieldset>
   );
