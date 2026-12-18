@@ -36,7 +36,9 @@ import type {
   RecipeIngredient,
   RecipeIngredientSet,
   RecipeInstructionStep,
+  RecipeMeasurement,
 } from '../../lib/recipes/data';
+import { deriveDensityCounterpart } from '../../lib/recipes/density-rules';
 import {
   allocatePortions,
   getIngredientDisplayInputForPortion,
@@ -51,6 +53,7 @@ import {
 import {
   formatGroupedInteger,
   formatQuantity,
+  type MeasurementDraft,
   type MeasurementSystemPreference,
   type MeasurementType,
   type MeasurementUnit,
@@ -116,6 +119,73 @@ function isMetricMeasurementUnit(measurementType: MeasurementType, unitCode: str
   const units =
     measurementType === 'volume' ? volumeUnits : measurementType === 'weight' ? weightUnits : [];
   return units.find((unit) => unit.code === unitCode)?.system === 'metric';
+}
+
+function withDensityDerivedCounterpart(ingredient: RecipeIngredient): RecipeIngredient {
+  const volume = ingredient.measurements.find(
+    (measurement) => measurement.measurement_type === 'volume',
+  );
+  const weight = ingredient.measurements.find(
+    (measurement) => measurement.measurement_type === 'weight',
+  );
+  if (Boolean(volume) === Boolean(weight) || !ingredient.density) {
+    return ingredient;
+  }
+
+  const source = volume ?? weight;
+  if (!source || source.amount_min === null || !source.unit_code) {
+    return ingredient;
+  }
+
+  const sourceType = source.measurement_type;
+  if (sourceType !== 'volume' && sourceType !== 'weight') {
+    return ingredient;
+  }
+  const targetType = sourceType === 'volume' ? 'weight' : 'volume';
+  const targetUnitCode =
+    targetType === 'volume' ? ingredient.density.volumeUnitCode : ingredient.density.weightUnitCode;
+  const sourceDraft: MeasurementDraft = {
+    id: source.id,
+    type: sourceType,
+    quantity: String(source.amount_min),
+    unitCode: source.unit_code,
+    picklistValueId: '',
+    legacyRange:
+      source.amount_max === null
+        ? undefined
+        : { minimum: source.amount_min, maximum: source.amount_max },
+  };
+  const targetDraft: MeasurementDraft = {
+    id: `density-derived-${ingredient.id}-${targetType}`,
+    type: targetType,
+    quantity: '',
+    unitCode: targetUnitCode,
+    picklistValueId: '',
+  };
+  const derivedTarget = deriveDensityCounterpart(
+    [sourceDraft, targetDraft],
+    sourceType,
+    ingredient.density,
+  ).find((measurement) => measurement.type === targetType);
+  if (!derivedTarget?.derivedQuantity) {
+    return ingredient;
+  }
+  const derivedMeasurement: RecipeMeasurement = {
+    id: derivedTarget.id,
+    position: Math.max(-1, ...ingredient.measurements.map(({ position }) => position)) + 1,
+    measurement_type: targetType,
+    amount_min: derivedTarget.derivedQuantity.minimum,
+    amount_max: derivedTarget.derivedQuantity.maximum,
+    unit_code: targetUnitCode,
+    picklist_value_id: null,
+    amount_is_a: false,
+    picklist_value: null,
+    density_derived: true,
+  };
+  return {
+    ...ingredient,
+    measurements: [...ingredient.measurements, derivedMeasurement],
+  };
 }
 
 function renderFractionGlyphs(value: string): ReactNode {
@@ -195,7 +265,7 @@ export function RecipeInstructionMention({
   const displaySourceIngredient = preserveStoredUnits
     ? ingredient
     : applyMeasureEquivalent(
-        ingredient,
+        withDensityDerivedCounterpart(ingredient),
         measureEquivalentOverrides[ingredient.id] ??
           getRecipePreferenceMeasureEquivalentOverrides(ingredient, unitSystems),
       );
@@ -1125,7 +1195,10 @@ export function RecipeReader({
   function ingredientForCurrentMeasure(ingredient: RecipeIngredient) {
     return preserveStoredUnits
       ? ingredient
-      : applyMeasureEquivalent(ingredient, getMeasureEquivalentOverrides(ingredient));
+      : applyMeasureEquivalent(
+          withDensityDerivedCounterpart(ingredient),
+          getMeasureEquivalentOverrides(ingredient),
+        );
   }
 
   const visibleSets = ingredientSets.filter((set) =>
@@ -1328,9 +1401,14 @@ export function RecipeReader({
       ) : (
         amountNode
       );
-      return (
-        <Fragment key={`${measurement.measurementType}-${measurement.unitCode}`}>
-          {index > 0 && ' / '}
+      const densityDerived = Boolean(
+        portionedIngredient.measurements?.some(
+          (candidate) =>
+            candidate.measurement_type === measurement.measurementType && candidate.density_derived,
+        ),
+      );
+      const renderedMeasurement = (
+        <>
           {quantity}
           {measurement.unitLabel && !useInitialCountPicker && (
             <>
@@ -1339,6 +1417,18 @@ export function RecipeReader({
                 ? unitPicker(measurement.unitLabel)
                 : measurement.unitLabel}
             </>
+          )}
+        </>
+      );
+      return (
+        <Fragment key={`${measurement.measurementType}-${measurement.unitCode}`}>
+          {index > 0 && ' / '}
+          {densityDerived ? (
+            <span className="recipe-reader-density-derived" data-density-derived="">
+              {renderedMeasurement}
+            </span>
+          ) : (
+            renderedMeasurement
           )}
         </Fragment>
       );

@@ -68,6 +68,7 @@ export type IngredientDisplayInput = {
     unit_code: string | null;
     picklist_value: string | null;
     amount_is_a?: boolean;
+    density_derived?: boolean;
   }[];
 };
 

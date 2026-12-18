@@ -26,6 +26,11 @@ valid Volume or Weight amount can fill the other dimension. The editor clearly
 identifies a derived value, lets the owner override it, and derives it again
 when that override is cleared and the field is left.
 
+> **Follow-up:** This brief records Slice 15's original editor behavior.
+> [Effort 13](../updates/effort-13-trusted-density-refresh.md) extends it:
+> saves omit density-derived counterparts, and private recipe detail and edit
+> views derive a missing dimension from the current density.
+
 ## Scope
 
 Included:
@@ -36,7 +41,8 @@ Included:
 - Volume-to-weight and weight-to-volume derivation for Unit measurements,
   including ranges and unit changes.
 - Explicit distinction between values derived during the current edit session
-  and values manually entered in the recipe.
+  and values manually entered in the recipe; derived counterparts are not
+  persisted.
 - Owner isolation, optimistic catalog revision checks, catalog history, and
   local automated acceptance tests.
 
@@ -44,8 +50,8 @@ Excluded:
 
 - Multiple densities or density profiles for one ingredient.
 - Temperature, pressure, packing, or other context-dependent corrections.
-- Automatic changes to saved recipe quantities when a density is added, edited,
-  or removed.
+- Automatic writes to saved recipe measurements when a density is added,
+  edited, or removed.
 - Density use for Count, Things, or Feel measurements.
 - Density-based conversion on public recipe pages or in print beyond the
   quantities already saved on the recipe.
@@ -91,9 +97,10 @@ Excluded:
   valid. An invalid or incomplete source clears an auto-derived counterpart;
   manually entered values remain untouched.
 - Derived/manual status is transient editor state, not recipe data. Saving
-  commits the numeric amounts through the existing versioned recipe-save path;
-  reopening a recipe treats its saved amounts as manual. Density edits never
-  rewrite recipe versions, measurements, or recipe history.
+  persists the source and any manually entered override, but omits the
+  density-derived counterpart. Reopening derives a missing counterpart from
+  the current density; a saved pair remains a manual override. Density edits
+  never rewrite recipe versions, measurements, or recipe history.
 - Changing the selected ingredient preserves manually entered amounts. It
   discards a counterpart derived from the previous ingredient, then derives
   from the newly selected ingredient's density if possible.
@@ -108,7 +115,11 @@ Excluded:
   understated alternating rows and a scroll limit of about eight entries. Each
   saved row shows its canonical ingredient and a serif expression containing
   Volume, Weight, and calculated density, such as
-  `1 cup / 242 g - 1.023 g/mL`. Clicking the ingredient opens its fields inline.
+  `1 cup / 242 g - 1.023 g/mL`. Clicking either the ingredient or the expression
+  opens its fields inline. The expression is a keyboard-accessible button
+  without a measurement tooltip or color/underline change on pointer hover.
+  Hovering or focusing it highlights only the ingredient name; keyboard focus
+  retains a visible focus ring.
 - Search filters configured rows and offers a contextual add action for the
   top matching catalog ingredient that does not already have a density. The
   italic Add density action below the table opens an inline ingredient search
@@ -121,12 +132,18 @@ Excluded:
   normal focus order, Escape cancels, and clicking away saves a valid draft.
   Remove is a separate confirmed action. Failed validation, revision conflict,
   and save failure retain the draft and announce a recoverable status.
+- When editing an existing row, center the separators and density preview
+  vertically with the amount/unit controls. Keep the preview directly after the
+  final dash and the Save/Cancel actions at the row's far edge.
 - The recipe editor keeps its existing Unit layout. An auto-filled dimension
-  receives a subtle background tint and a compact calculator icon in the amount
-  field. The decorative icon is hidden from assistive technology; an associated
-  `Derived from density` status announces the state. Tint is never the only
-  signal. A manually edited value loses both derived styling and status. Do not
-  add extra columns or database-shaped controls.
+  uses the exact input formatter rather than reader display rounding; gram,
+  ounce, and kilogram fields preserve shortest round-trip decimal text,
+  including range endpoints. It receives a subtle background tint and a
+  compact calculator icon in the amount field. The decorative icon is hidden
+  from assistive technology; an associated `Derived from density` status
+  announces the state. Tint is never the only signal. A manually edited value
+  loses both derived styling and status. Do not add extra columns or
+  database-shaped controls.
 - Match the light paper surface, dark ink, restrained borders, DM Sans controls,
   and existing leaf/navy/gold semantic palette. Keep Settings sections
   unframed. Do not use decorative imagery, gradients, nested cards, or color as
@@ -135,7 +152,8 @@ Excluded:
   Derived amount inputs grow with their contents, including ten-digit values,
   but stay within the amount group and do not overlap the unit selector. Mobile
   stacks density rows and reflows the editor controls, keeps suggestions inside
-  the table viewport, and has no page-level horizontal scroll.
+  the table viewport, truncates long ingredient names without overlapping
+  density/action buttons, and has no page-level horizontal scroll.
   Labeled controls and standalone actions have at least 48px mobile hit areas;
   visible quantity inputs remain compact.
 
@@ -146,20 +164,24 @@ Write focused automated tests before production code:
 - Unit tests cover ratios across every supported Volume and Weight unit,
   reciprocal conversion, ranges, fractional quantities, invalid or incomplete
   values, zero/negative/non-finite results, target-unit changes, and formatting
-  without mutating source drafts.
+  without mutating source drafts. Derived scalar and ranged input formatting
+  preserves precision for both derivation directions.
 - Database/API tests cover one density per ingredient, valid units and positive
   finite amounts, owner isolation, denied direct writes, account/ingredient
   mismatch, optimistic revision conflicts, atomic history, rename preservation,
   merge transfer/precedence, and deletion cleanup.
-- Recipe-save tests verify derived values serialize as ordinary measurements,
-  existing saved pairs remain unchanged, and density updates do not change
-  recipe versions or recipe-history snapshots.
+- The original Slice 15 recipe-save tests verified that derived values were
+  saved as ordinary measurements. Effort 13 supersedes that expectation:
+  current tests verify derived counterparts are omitted, manual pairs persist,
+  and density updates do not change recipe versions or history.
 - Browser tests cover Settings search, add, edit, cancel, save, remove and its
   confirmation, empty state, validation, conflict/error recovery, and recipe
   editor derivation in both directions. Verify source edits and unit changes
   update only session-derived values; manual overrides persist; clearing and
   blurring re-derives; invalid input clears only a derived counterpart; and
-  changing ingredient does not overwrite manual values.
+  changing ingredient does not overwrite manual values. Geometry assertions
+  verify the existing-row separators and density preview align with the
+  controls and keep the preview adjacent to the final dash.
 - Accessibility tests cover labels and status announcements, keyboard
   operation, visible focus, the screen-reader `Derived from density` status, and
   dismissal/return of focus for Settings controls. Run on Chromium and Fold 6.
@@ -189,6 +211,10 @@ Slice 15 is complete. The Settings registry, bidirectional recipe-editor
 derivation, manual override behavior, and transient derived status are
 implemented. The calculator icon is the visible cue; the associated
 screen-reader status announces `Derived from density`.
+
+The current saved-recipe behavior is defined by the Effort 13 follow-up linked
+above; Slice 15's original persistence and reader boundaries are superseded
+only where that brief explicitly extends them.
 
 Verification passed: density browser and accessibility acceptance tests 6/6
 across Chromium and Fold 6; density unit tests 8/8; the recipe E2E file 37

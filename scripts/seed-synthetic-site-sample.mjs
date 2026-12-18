@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import { LOCAL_TEST_PASSWORD } from '../tests/support/local-test-password.mjs';
+import { SYNTHETIC_INGREDIENT_DENSITIES } from './synthetic-ingredient-densities.mjs';
 import { SYNTHETIC_INGREDIENT_NUTRITION } from './synthetic-ingredient-nutrition.mjs';
 import { findLocalOwner } from './synthetic-owner-selection.mjs';
 import {
@@ -1242,6 +1243,68 @@ async function seedIngredientNutrition(api, accountId) {
   return totals;
 }
 
+function sameIngredientDensity(existing, requested) {
+  return (
+    Number(existing.volume_amount) === requested.volumeAmount &&
+    existing.volume_unit_code === requested.volumeUnitCode &&
+    Number(existing.weight_amount) === requested.weightAmount &&
+    existing.weight_unit_code === requested.weightUnitCode
+  );
+}
+
+async function seedIngredientDensities(api, accountId) {
+  const [ingredients, densities, revisions] = await Promise.all([
+    api.table('ingredients', { account_id: `eq.${accountId}`, select: 'id,name' }),
+    api.table('ingredient_densities', {
+      account_id: `eq.${accountId}`,
+      select: 'ingredient_id,volume_amount,volume_unit_code,weight_amount,weight_unit_code',
+    }),
+    api.table('ingredient_catalog_revisions', {
+      account_id: `eq.${accountId}`,
+      select: 'revision',
+    }),
+  ]);
+  const ingredientsByName = new Map(
+    ingredients.map((ingredient) => [ingredient.name.toLocaleLowerCase(), ingredient]),
+  );
+  const missingIngredients = [...SYNTHETIC_INGREDIENT_DENSITIES.keys()].filter(
+    (name) => !ingredientsByName.has(name),
+  );
+  if (missingIngredients.length > 0) {
+    throw new Error(
+      `Synthetic density ingredients are missing from the primary catalog: ${missingIngredients.join(', ')}.`,
+    );
+  }
+
+  let revision = revisions[0]?.revision;
+  const densitiesById = new Map(densities.map((density) => [density.ingredient_id, density]));
+  const totals = { ingredientDensitiesSet: 0, ingredientDensitiesUnchanged: 0 };
+  for (const [name, requested] of SYNTHETIC_INGREDIENT_DENSITIES) {
+    const ingredient = ingredientsByName.get(name);
+    if (!ingredient) continue;
+
+    const existing = densitiesById.get(ingredient.id);
+    if (existing && sameIngredientDensity(existing, requested)) {
+      totals.ingredientDensitiesUnchanged += 1;
+      continue;
+    }
+    if (!Number.isInteger(revision)) {
+      throw new Error('The ingredient catalog revision is unavailable for density seeding.');
+    }
+    revision = await api.rpc('manage_ingredient_density', {
+      p_action: 'set',
+      p_expected_revision: revision,
+      p_ingredient_id: ingredient.id,
+      p_volume_amount: requested.volumeAmount,
+      p_volume_unit_code: requested.volumeUnitCode,
+      p_weight_amount: requested.weightAmount,
+      p_weight_unit_code: requested.weightUnitCode,
+    });
+    totals.ingredientDensitiesSet += 1;
+  }
+  return totals;
+}
+
 async function main() {
   const options = parseArguments(process.argv.slice(2));
   if (options.help) {
@@ -1365,6 +1428,7 @@ async function main() {
   }
 
   const ownerNutrition = await seedIngredientNutrition(api, accountId);
+  const ownerDensities = await seedIngredientDensities(api, accountId);
 
   api.ownerHeaders = headersFor(
     environment.anonKey,
@@ -1438,6 +1502,8 @@ async function main() {
       neighborPhotosReused: neighborTotals.photosReused,
       ingredientNutritionSet: ownerNutrition.nutritionProfilesSet,
       ingredientNutritionUnchanged: ownerNutrition.nutritionProfilesUnchanged,
+      ingredientDensitiesSet: ownerDensities.ingredientDensitiesSet,
+      ingredientDensitiesUnchanged: ownerDensities.ingredientDensitiesUnchanged,
       neighborIngredientNutritionSet: neighborNutrition.nutritionProfilesSet,
       neighborIngredientNutritionUnchanged: neighborNutrition.nutritionProfilesUnchanged,
       emptyAccountRecipes: 0,

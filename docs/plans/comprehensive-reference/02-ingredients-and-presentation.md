@@ -144,6 +144,25 @@ catalog ingredient. See [Recipe links as ingredients](./03-instructions-and-link
   - **Responsive amount field:** Derived values grow to fit their formatted
     quantity, including ten-digit values, while remaining within the amount
     group and clear of the target-unit picker.
+  - **Editable precision:** Density-derived amounts use the normal input
+    formatter rather than reader display rounding. Gram, ounce, and kilogram
+    fields preserve shortest round-trip decimal text, including range endpoints.
+- **Saved private recipes:** Saving omits a density-derived counterpart and
+  retains the source dimension plus any manual override. When exactly one
+  Volume or Weight measurement is saved, the private reader and editor derive
+  its missing counterpart from the current density. A saved pair remains a
+  manual override. The reader shows the derived value without a visible or
+  screen-reader derivation cue; its display-only marker lets standalone output
+  omit the transient value. Density changes affect later private views and
+  edits, but do not write recipe measurements, versions, or history.
+- **Legacy cleanup:** A one-time account-wide migration removes Weight from
+  existing Volume/Weight pairs only when the canonical ingredient has a
+  trusted density, retaining Volume as the source. Pairs without a density and
+  Weight-only rows remain unchanged.
+- Public pages and print do not include the private reader's density-derived
+  counterpart; they continue to use saved recipe measurements. Portable
+  database exports retain their existing allow-listed stored data, including
+  trusted densities, but do not add a reader-derived measurement.
 - When a Count/Things measure equivalent and trusted density are both
   configured, density is authoritative for cross-dimension conversion. One
   explicitly saved equivalent dimension supplies the source and density

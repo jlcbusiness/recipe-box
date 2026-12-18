@@ -451,6 +451,9 @@ function cloneReadableNode(
     .forEach((element) => {
       element.remove();
     });
+  clone.querySelectorAll('[data-density-derived]').forEach((element) => {
+    element.remove();
+  });
   if (!settings.includePrivateDetails) {
     clone.querySelectorAll('[data-private-output-only]').forEach((element) => {
       element.remove();

@@ -107,7 +107,7 @@ describe('trusted density rules', () => {
     ).toThrow();
   });
 
-  it('derives and serializes the exact value while formatting the draft for display', () => {
+  it('derives the exact value without serializing the density-derived counterpart', () => {
     const measurements: MeasurementDraft[] = [
       {
         id: 'volume',
@@ -120,19 +120,67 @@ describe('trusted density rules', () => {
     const derived = deriveDensityCounterpart(measurements, 'volume', flourDensity);
     const weight = derived.find((measurement) => measurement.type === 'weight');
 
-    expect(weight?.quantity).toBe('17.1');
+    expect(weight?.quantity).toBe('17.142857142857142');
     expect(weight?.derivedFromDensity).toBe(true);
     expect(weight?.derivedQuantity).toEqual({ minimum: 120 / 7, maximum: null });
-    expect(serializeMeasurements(derived)).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          measurement_type: 'weight',
-          amount_min: 120 / 7,
-          amount_max: null,
-          unit_code: 'g',
-        }),
-      ]),
+    expect(serializeMeasurements(derived)).toEqual([
+      expect.objectContaining({
+        measurement_type: 'volume',
+        amount_min: 1 / 7,
+        amount_max: null,
+        unit_code: 'cup',
+      }),
+    ]);
+  });
+
+  it('formats derived editable ranges without recipe-display rounding', () => {
+    const derived = deriveDensityCounterpart(
+      [
+        {
+          id: 'volume',
+          type: 'volume',
+          quantity: '1/7-2/7',
+          unitCode: 'cup',
+          picklistValueId: '',
+          legacyRange: { minimum: 1 / 7, maximum: 2 / 7 },
+        },
+      ],
+      'volume',
+      flourDensity,
     );
+    const weight = derived.find((measurement) => measurement.type === 'weight');
+
+    expect(weight?.quantity).toBe('17.142857142857142-34.285714285714285');
+    expect(weight?.derivedQuantity).toEqual({ minimum: 120 / 7, maximum: 240 / 7 });
+  });
+
+  it('omits a derived volume range from saves when weight is its source', () => {
+    const derived = deriveDensityCounterpart(
+      [
+        {
+          id: 'weight',
+          type: 'weight',
+          quantity: '120-240',
+          unitCode: 'g',
+          picklistValueId: '',
+          legacyRange: { minimum: 120, maximum: 240 },
+        },
+      ],
+      'weight',
+      flourDensity,
+    );
+    const volume = derived.find((measurement) => measurement.type === 'volume');
+
+    expect(volume?.quantity).toBe('1-2');
+    expect(volume?.derivedFromDensity).toBe(true);
+    expect(serializeMeasurements(derived)).toEqual([
+      expect.objectContaining({
+        measurement_type: 'weight',
+        amount_min: 120,
+        amount_max: 240,
+        unit_code: 'g',
+      }),
+    ]);
   });
 
   it('updates only derived counterparts when source amount or target unit changes', () => {

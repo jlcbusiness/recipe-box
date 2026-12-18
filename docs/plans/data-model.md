@@ -325,6 +325,16 @@ history, rename, merge, and delete lifecycle.
 Trusted density belongs to the canonical ingredient, not a recipe row. The first
 release permits one trusted density per ingredient.
 
+Recipe saves persist authored Volume/Weight measurements and manual overrides,
+not a density-derived counterpart. A single saved dimension may display its
+missing counterpart in private recipe detail and edit views using the current
+trusted density; a saved pair is an explicit manual override. Density changes
+do not write recipe measurements, versions, or history. The one-time
+`20270130000000_effort13_trusted_density_refresh` migration removes Weight
+from existing paired measurements only when the owning canonical ingredient
+has a trusted density, retaining Volume. Pairs without a density and
+Weight-only rows remain unchanged.
+
 DLC 12 adds one optional nutrition profile and one optional Count-or-Things
 measure equivalent per canonical ingredient. Recipe ingredient overrides keep
 their own basis and stale acknowledgement; recipe-level overrides are

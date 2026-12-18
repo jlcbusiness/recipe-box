@@ -72,7 +72,11 @@ Every fixture ingredient also receives a Settings nutrition profile from
 `scripts/synthetic-ingredient-nutrition.mjs`: plausible, rounded values based
 on typical USDA FoodData Central entries, with all 15 standard nutrients and a
 volume serving size so fixture recipes (stored in cups) calculate a complete
-estimate. The seed only rewrites profiles that differ from those values.
+estimate. The primary fixture owner also receives representative trusted
+densities for the 14 most-used ingredients (the top ten, including all
+ingredients tied at the cutoff) from `scripts/synthetic-ingredient-densities.mjs`.
+These are synthetic test values, not authoritative product data. The seed only
+rewrites profiles or densities that differ from the defined fixture values.
 Afterlight Kitchen also includes repeated ingredients across separate sections,
 divided ingredients with equal and unequal portion ratios, and cubed tofu with
 size metadata. These examples are part of the reloadable fixture, so the normal

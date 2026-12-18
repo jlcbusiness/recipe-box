@@ -277,13 +277,23 @@
 }
 
 .ingredientButton:hover:not(:disabled),
-.ingredientButton:focus-visible {
+.ingredientButton:focus-visible,
+.table
+  tbody
+  tr:has(
+    .measurementValue:hover:not(:disabled),
+    .measurementValue:focus-visible,
+    .mobileDensity:hover:not(:disabled),
+    .mobileDensity:focus-visible
+  )
+  .ingredientButton:not(:disabled) {
   color: var(--leaf);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 
 .ingredientButton:focus-visible,
+.measurementValue:focus-visible,
 .iconButton:focus-visible,
 .bottomAddButton:focus-visible,
 .ingredientChooser input:focus-visible,
@@ -318,6 +328,13 @@
 }
 
 .measurementValue {
+  display: inline-block;
+  appearance: none;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  padding: 0;
+  text-align: left;
   white-space: nowrap;
 }
 
@@ -417,6 +434,17 @@
   font-family: Georgia, "Times New Roman", serif;
   font-size: 24px;
   transform: translateY(7px);
+}
+
+.tableEditing .equationSeparator,
+.tableEditing .densityValue {
+  transform: none;
+}
+
+.tableEditing .editorResult {
+  flex: 1;
+  justify-content: space-between;
+  margin-left: 0;
 }
 
 .measureControl {
@@ -743,8 +771,8 @@
 
   .ingredientButton {
     display: block;
-    width: auto;
-    max-width: min(45vw, 12em);
+    width: 100%;
+    max-width: 100%;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;

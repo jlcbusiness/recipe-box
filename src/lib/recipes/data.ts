@@ -116,6 +116,7 @@ export type RecipeMeasurement = {
   picklist_value_id: string | null;
   amount_is_a?: boolean;
   picklist_value: string | null;
+  density_derived?: boolean;
 };
 
 export type RecipeInstructionStep = {

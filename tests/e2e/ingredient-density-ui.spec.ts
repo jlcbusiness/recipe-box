@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import { createTestUser, deleteTestUser, getLocalSupabaseConfig } from '../support/local-supabase';
@@ -851,6 +852,10 @@ test('Settings stages, searches, edits, and removes trusted ingredient densities
     await expect(breadRow).toContainText('1 cup / 120 g - 0.507 g/mL');
     const fullEquation = breadRow.getByText('1 cup / 120 g - 0.507 g/mL', { exact: true });
     const finalDensity = breadRow.getByText('0.507 g/mL', { exact: true });
+    const equationEditButton = breadRow.getByRole('button', {
+      name: 'Edit trusted density for Trusted Bread Flour',
+      exact: true,
+    });
     if (testInfo.project.name === 'Fold 6') {
       await expect(fullEquation).toBeHidden();
       await expect(finalDensity).toBeVisible();
@@ -886,8 +891,23 @@ test('Settings stages, searches, edits, and removes trusted ingredient densities
         name: 'Edit density for Trusted Bread Flour',
         exact: true,
       });
+      await expect(equationEditButton).toHaveText('0.507 g/mL');
       await expect(ingredientButton).toHaveCSS('text-overflow', 'ellipsis');
       await expect(ingredientButton).toHaveCSS('white-space', 'nowrap');
+      const ingredientDensityGap = await breadRow.evaluate((row) => {
+        const ingredientName = row.querySelector('th button');
+        const equationCell = row.querySelectorAll('td')[0];
+        const densityValue = Array.from(equationCell?.querySelectorAll('button') ?? []).find(
+          (button) => getComputedStyle(button).display !== 'none',
+        );
+        if (!ingredientName || !densityValue) {
+          return Number.NEGATIVE_INFINITY;
+        }
+        return (
+          densityValue.getBoundingClientRect().left - ingredientName.getBoundingClientRect().right
+        );
+      });
+      expect(ingredientDensityGap).toBeGreaterThanOrEqual(0);
       const equationFits = await breadRow
         .locator('td')
         .first()
@@ -896,7 +916,9 @@ test('Settings stages, searches, edits, and removes trusted ingredient densities
       const densityActionGap = await breadRow.evaluate((row) => {
         const equationCell = row.querySelectorAll('td')[0];
         const actionCell = row.querySelectorAll('td')[1];
-        const densityValue = equationCell?.querySelector('button');
+        const densityValue = Array.from(equationCell?.querySelectorAll('button') ?? []).find(
+          (button) => getComputedStyle(button).display !== 'none',
+        );
         const removeButton = actionCell?.querySelector('button');
         if (!densityValue || !removeButton) {
           return Number.POSITIVE_INFINITY;
@@ -914,7 +936,35 @@ test('Settings stages, searches, edits, and removes trusted ingredient densities
     } else {
       await expect(fullEquation).toBeVisible();
       await expect(finalDensity).toBeHidden();
+      await expect(equationEditButton).toHaveText('1 cup / 120 g - 0.507 g/mL');
+      const equationAppearanceBeforeHover = await equationEditButton.evaluate((button) => {
+        const styles = getComputedStyle(button);
+        return {
+          color: styles.color,
+          textDecorationLine: styles.textDecorationLine,
+        };
+      });
+      await equationEditButton.hover();
+      const equationAppearanceOnHover = await equationEditButton.evaluate((button) => {
+        const styles = getComputedStyle(button);
+        return {
+          color: styles.color,
+          textDecorationLine: styles.textDecorationLine,
+        };
+      });
+      expect(equationAppearanceOnHover).toEqual(equationAppearanceBeforeHover);
+      await expect(
+        breadRow.getByRole('button', {
+          name: 'Edit density for Trusted Bread Flour',
+          exact: true,
+        }),
+      ).toHaveCSS('text-decoration-line', 'underline');
     }
+    await expect(equationEditButton).toHaveAttribute(
+      'aria-label',
+      'Edit trusted density for Trusted Bread Flour',
+    );
+    await expect(equationEditButton).not.toHaveAttribute('title');
     const configuredScreenshot = testInfo.outputPath('trusted-density-configured-list.png');
     await page.screenshot({ path: configuredScreenshot, fullPage: true });
     await testInfo.attach('trusted-density-configured-list', {
@@ -922,12 +972,32 @@ test('Settings stages, searches, edits, and removes trusted ingredient densities
       contentType: 'image/png',
     });
 
-    if (testInfo.project.name === 'Fold 6') {
-      await finalDensity.click();
-    } else {
-      await breadRow
-        .getByRole('button', { name: 'Edit density for Trusted Bread Flour', exact: true })
-        .click();
+    await equationEditButton.click();
+    if (testInfo.project.name !== 'Fold 6') {
+      const editorGeometry = await breadRow.evaluate((row) => {
+        const editor = row.querySelector('td > div');
+        const parts = Array.from(editor?.children ?? []);
+        const densityValue = parts[4]?.firstElementChild;
+        if (parts.length !== 5 || !densityValue) {
+          return null;
+        }
+        const centerY = (element: Element) => {
+          const bounds = element.getBoundingClientRect();
+          return bounds.top + bounds.height / 2;
+        };
+        const centers = [parts[0], parts[1], parts[2], parts[3], densityValue].map(centerY);
+        const dashBounds = parts[3].getBoundingClientRect();
+        return {
+          verticalCenterSpread: Math.max(...centers) - Math.min(...centers),
+          densityGap: densityValue.getBoundingClientRect().left - dashBounds.right,
+        };
+      });
+      if (!editorGeometry) {
+        throw new Error('Expected the trusted-density editor controls to render.');
+      }
+      expect(editorGeometry.verticalCenterSpread).toBeLessThanOrEqual(2);
+      expect(editorGeometry.densityGap).toBeGreaterThanOrEqual(0);
+      expect(editorGeometry.densityGap).toBeLessThanOrEqual(12);
     }
     if (testInfo.project.name === 'Fold 6') {
       const originalViewport = page.viewportSize();
@@ -1120,8 +1190,8 @@ test('Settings stages, searches, edits, and removes trusted ingredient densities
         .locator('td')
         .first()
         .evaluate((cell) => {
-          const densityValue = Array.from(cell.querySelectorAll('span')).find(
-            (span) => getComputedStyle(span).display !== 'none',
+          const densityValue = Array.from(cell.querySelectorAll('button')).find(
+            (button) => getComputedStyle(button).display !== 'none',
           );
           const cellBounds = cell.getBoundingClientRect();
           const valueBounds = densityValue?.getBoundingClientRect();
@@ -1160,6 +1230,290 @@ test('Settings stages, searches, edits, and removes trusted ingredient densities
     await expect(section.getByRole('status')).toHaveText('Density removed.');
     await expect(breadRow).toHaveCount(0);
     await expect(wheatRow).toBeVisible();
+  } finally {
+    await deleteTestUser(request, user);
+  }
+});
+
+test('private saved recipes refresh density-derived values without changing recipe history @e2e @density', async ({
+  page,
+  request,
+}, testInfo) => {
+  const user = await createTestUser(request);
+  const config = await getLocalSupabaseConfig();
+  const headers = {
+    apikey: config.anonKey,
+    Authorization: `Bearer ${user.accessToken}`,
+  };
+  const ingredientName = 'Trusted Density Reader';
+
+  try {
+    const addIngredient = await request.post(
+      `${config.apiUrl}/rest/v1/rpc/manage_ingredient_catalog`,
+      {
+        headers,
+        data: { p_action: 'add', p_expected_revision: 1, p_name: ingredientName },
+      },
+    );
+    expect(addIngredient.ok(), await addIngredient.text()).toBeTruthy();
+    const ingredientLookup = await request.get(
+      `${config.apiUrl}/rest/v1/ingredients?select=id&account_id=eq.${user.id}&name=eq.${encodeURIComponent(ingredientName)}`,
+      { headers },
+    );
+    expect(ingredientLookup.ok(), await ingredientLookup.text()).toBeTruthy();
+    const [ingredient] = (await ingredientLookup.json()) as { id: string }[];
+    expect(ingredient?.id).toBeTruthy();
+
+    async function changeDensity(weightAmount: number) {
+      const currentRevisionResponse = await request.get(
+        `${config.apiUrl}/rest/v1/ingredient_catalog_revisions?select=revision&account_id=eq.${user.id}`,
+        { headers },
+      );
+      expect(currentRevisionResponse.ok(), await currentRevisionResponse.text()).toBeTruthy();
+      const [{ revision }] = (await currentRevisionResponse.json()) as { revision: number }[];
+      const response = await request.post(
+        `${config.apiUrl}/rest/v1/rpc/manage_ingredient_density`,
+        {
+          headers,
+          data: {
+            p_action: 'set',
+            p_expected_revision: revision,
+            p_ingredient_id: ingredient.id,
+            p_volume_amount: 1,
+            p_volume_unit_code: 'cup',
+            p_weight_amount: weightAmount,
+            p_weight_unit_code: 'g',
+          },
+        },
+      );
+      expect(response.ok(), await response.text()).toBeTruthy();
+    }
+
+    await changeDensity(240);
+    const ingredientRowId = randomUUID();
+    const ingredientSetId = randomUUID();
+    const saveRecipe = await request.post(
+      `${config.apiUrl}/rest/v1/rpc/save_recipe_with_time_entries`,
+      {
+        headers,
+        data: {
+          p_recipe_id: null,
+          p_expected_version: null,
+          p_name: 'Trusted density reader recipe',
+          p_food_type_id: null,
+          p_state: 'want_to_try',
+          p_verdict_id: null,
+          p_enthusiasm_id: null,
+          p_occasion_details: null,
+          p_reason: null,
+          p_serves: 1,
+          p_notes_markdown: '',
+          p_meal_type_ids: [],
+          p_cuisine_ids: [],
+          p_equipment_ids: [],
+          p_ingredient_rows: [
+            {
+              recipe_ingredient_id: ingredientRowId,
+              ingredient_set_id: ingredientSetId,
+              ingredient_id: ingredient.id,
+              ingredient_name: null,
+              is_main: true,
+              detail: '',
+              preparation: '',
+              portion_one_ratio: null,
+              size_value: null,
+              size_unit: null,
+              measurements: [
+                {
+                  measurement_type: 'volume',
+                  amount_min: 0.125,
+                  amount_max: null,
+                  unit_code: 'cup',
+                  picklist_value_id: null,
+                },
+              ],
+            },
+          ],
+          p_instruction_steps: [],
+          p_publication_id: null,
+          p_publication_page: null,
+          p_recipe_url: null,
+          p_recipe_relationships: { site_listing: null, pairings: [], references: [] },
+          p_tag_ids: [],
+          p_ingredient_sets: [{ id: ingredientSetId, label: 'Main', position: 0 }],
+          p_score: null,
+          p_makes_quantity: null,
+          p_makes_thing: null,
+          p_nutrition_overrides: {},
+          p_time_entries: [],
+        },
+      },
+    );
+    expect(saveRecipe.ok(), await saveRecipe.text()).toBeTruthy();
+    const [recipe] = (await saveRecipe.json()) as { id: string; version: number }[];
+    expect(recipe?.id).toBeTruthy();
+    async function openIngredientEditor() {
+      if ((page.viewportSize()?.width ?? 1280) > 760) return null;
+      const ingredientRow = page.getByRole('row', { name: /Trusted Density Reader/ });
+      await ingredientRow.getByRole('button', { name: /^Edit/ }).click();
+      const dialog = page.getByRole('dialog', { name: 'Ingredient details' });
+      await expect(dialog).toBeVisible();
+      return dialog;
+    }
+    const derivedValues = () =>
+      page.locator('.recipe-reader-density-derived[data-density-derived]:visible');
+    const preferenceResponse = await request.post(
+      `${config.apiUrl}/rest/v1/rpc/update_account_unit_preferences`,
+      {
+        headers,
+        data: { p_volume_system: 'metric', p_weight_system: 'metric' },
+      },
+    );
+    expect(preferenceResponse.ok(), await preferenceResponse.text()).toBeTruthy();
+    await signIn(page, user.email, user.password);
+    await page.goto(`/recipes/${recipe.id}`);
+    await expect(
+      page.getByRole('heading', { name: 'Trusted density reader recipe' }),
+    ).toBeVisible();
+    await expect(page.locator('main.recipes-main')).toContainText('30 g');
+    const derivedValue = derivedValues().first();
+    await expect(derivedValue).toBeVisible();
+    await expect(derivedValue).toContainText('30 g');
+    await expect(page.locator('.recipe-reader-density-derived-cue')).toHaveCount(0);
+    await expect(page.locator('.visually-hidden[data-density-derived]')).toHaveCount(0);
+    const readerAccessibility = await new AxeBuilder({ page })
+      .include('.recipe-reading-layout')
+      .analyze();
+    expect(readerAccessibility.violations).toEqual([]);
+    const viewport = page.viewportSize();
+    if (!viewport) {
+      throw new Error('Expected the browser viewport to have layout bounds.');
+    }
+    const derivedValueBounds = await derivedValue.evaluate((element) => {
+      const { x, right, width } = element.getBoundingClientRect();
+      return { x, right, width };
+    });
+    expect(derivedValueBounds.width).toBeGreaterThan(0);
+    expect(derivedValueBounds.x).toBeGreaterThanOrEqual(0);
+    expect(derivedValueBounds.right).toBeLessThanOrEqual(viewport.width);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    ).toBe(true);
+    const readerScreenshot = testInfo.outputPath('trusted-density-private-reader.png');
+    await page.screenshot({ path: readerScreenshot, fullPage: true });
+    await testInfo.attach('trusted-density-private-reader', {
+      path: readerScreenshot,
+      contentType: 'image/png',
+    });
+
+    const outputButton = page.locator('.recipe-output-menu-action').getByRole('button');
+    const downloadPromise = page.waitForEvent('download');
+    await outputButton.click();
+    await page.getByRole('menuitem', { name: 'Download HTML' }).click();
+    const download = await downloadPromise;
+    const downloadedPath = await download.path();
+    if (!downloadedPath) throw new Error('Expected the recipe HTML download to have a file path.');
+    expect(await readFile(downloadedPath, 'utf8')).not.toContain('30 g');
+
+    const savedMeasurements = async () => {
+      const response = await request.get(
+        `${config.apiUrl}/rest/v1/recipe_ingredient_measurements?select=measurement_type,amount_min,unit_code&recipe_ingredient_id=eq.${ingredientRowId}&order=position`,
+        { headers },
+      );
+      expect(response.ok(), await response.text()).toBeTruthy();
+      return response.json();
+    };
+    expect(await savedMeasurements()).toEqual([
+      { measurement_type: 'volume', amount_min: 0.125, unit_code: 'cup' },
+    ]);
+
+    const recipeVersion = async () => {
+      const response = await request.get(
+        `${config.apiUrl}/rest/v1/recipes?select=version&id=eq.${recipe.id}`,
+        { headers },
+      );
+      expect(response.ok(), await response.text()).toBeTruthy();
+      return response.json();
+    };
+    const recipeHistory = async () => {
+      const response = await request.get(
+        `${config.apiUrl}/rest/v1/recipe_history?select=id&record_id=eq.${recipe.id}&order=id`,
+        { headers },
+      );
+      expect(response.ok(), await response.text()).toBeTruthy();
+      return response.json();
+    };
+    const beforeDensityUpdate = {
+      version: await recipeVersion(),
+      history: await recipeHistory(),
+    };
+    await changeDensity(300);
+    await page.reload();
+    await expect(page.locator('main.recipes-main')).toContainText('37.5 g');
+    expect(await recipeVersion()).toEqual(beforeDensityUpdate.version);
+    expect(await recipeHistory()).toEqual(beforeDensityUpdate.history);
+
+    await page.getByRole('link', { name: 'Edit', exact: true }).click();
+    const densityEditor = await openIngredientEditor();
+    const weightAmount =
+      densityEditor?.getByRole('textbox', { name: 'Weight amount, row 1' }) ??
+      page.getByRole('textbox', { name: 'Weight amount, row 1' });
+    await expect(weightAmount).toHaveValue('37.5');
+    await weightAmount.fill('150');
+    await densityEditor?.getByRole('button', { name: 'Submit' }).click();
+    await page.getByRole('button', { name: 'Save recipe' }).click();
+    await expect(
+      page.getByRole('heading', { name: 'Trusted density reader recipe' }),
+    ).toBeVisible();
+    await expect(page.locator('main.recipes-main')).toContainText('150 g');
+    expect(await savedMeasurements()).toEqual(
+      expect.arrayContaining([
+        { measurement_type: 'volume', amount_min: 0.125, unit_code: 'cup' },
+        { measurement_type: 'weight', amount_min: 150, unit_code: 'g' },
+      ]),
+    );
+
+    const beforeOverrideDensityUpdate = {
+      version: await recipeVersion(),
+      history: await recipeHistory(),
+    };
+    await changeDensity(360);
+    await page.reload();
+    await expect(page.locator('main.recipes-main')).toContainText('150 g');
+    await expect(page.locator('.recipe-reader-density-derived')).toHaveCount(0);
+    expect(await recipeVersion()).toEqual(beforeOverrideDensityUpdate.version);
+    expect(await recipeHistory()).toEqual(beforeOverrideDensityUpdate.history);
+
+    await page.getByRole('link', { name: 'Edit', exact: true }).click();
+    const overrideEditor = await openIngredientEditor();
+    const overrideAmount =
+      overrideEditor?.getByRole('textbox', { name: 'Weight amount, row 1' }) ??
+      page.getByRole('textbox', { name: 'Weight amount, row 1' });
+    await overrideAmount.fill('');
+    await overrideAmount.press('Tab');
+    await expect(overrideAmount).toHaveValue('45');
+    await overrideEditor?.getByRole('button', { name: 'Submit' }).click();
+    await page.getByRole('button', { name: 'Save recipe' }).click();
+    await expect(
+      page.getByRole('heading', { name: 'Trusted density reader recipe' }),
+    ).toBeVisible();
+    await expect(page.locator('main.recipes-main')).toContainText('45 g');
+    await expect(derivedValues().first()).toBeVisible();
+    await expect(page.locator('.recipe-reader-density-derived-cue')).toHaveCount(0);
+    await expect(page.locator('.visually-hidden[data-density-derived]')).toHaveCount(0);
+    expect(await savedMeasurements()).toEqual([
+      { measurement_type: 'volume', amount_min: 0.125, unit_code: 'cup' },
+    ]);
+
+    const beforeFinalDensityUpdate = {
+      version: await recipeVersion(),
+      history: await recipeHistory(),
+    };
+    await changeDensity(480);
+    await page.reload();
+    await expect(page.locator('main.recipes-main')).toContainText('60 g');
+    expect(await recipeVersion()).toEqual(beforeFinalDensityUpdate.version);
+    expect(await recipeHistory()).toEqual(beforeFinalDensityUpdate.history);
   } finally {
     await deleteTestUser(request, user);
   }
@@ -1344,7 +1698,7 @@ test('recipe editor derives the missing unit and preserves manual overrides @e2e
       await volumeAmount.fill('1/7');
       await weightAmount.fill('');
       await weightAmount.press('Tab');
-      await expect(weightAmount).toHaveValue('17.14');
+      await expect(weightAmount).toHaveValue('17.142857142857142');
       await expect(volumeAmount).toHaveValue('1/7');
       await volumeAmount.fill('1/8');
       await expect(weightAmount).toHaveValue('15');
@@ -1361,11 +1715,11 @@ test('recipe editor derives the missing unit and preserves manual overrides @e2e
       await volumeAmount.fill('1/4');
       await expect(weightAmount).toHaveValue('30');
       await chooseUnit('Volume unit, row 1', 'TBSP');
-      await expect(weightAmount).toHaveValue('1.88');
+      await expect(weightAmount).toHaveValue('1.875');
       await chooseUnit('Volume unit, row 1', 'cup');
       await volumeAmount.fill('1/8');
       await chooseUnit('Weight unit, row 1', 'oz');
-      await expect(weightAmount).toHaveValue('½');
+      await expect(weightAmount).toHaveValue('0.5291094292437062');
       await chooseUnit('Weight unit, row 1', 'g');
       await expect(weightAmount).toHaveValue('15');
       await volumeAmount.fill('invalid');
@@ -1478,11 +1832,11 @@ test('recipe editor derives the missing unit and preserves manual overrides @e2e
       await volumeAmount.fill('1/4');
       await expect(weightAmount).toHaveValue('30');
       await chooseUnit('Volume unit, row 1', 'TBSP');
-      await expect(weightAmount).toHaveValue('1.88');
+      await expect(weightAmount).toHaveValue('1.875');
       await chooseUnit('Volume unit, row 1', 'cup');
       await volumeAmount.fill('1/8');
       await chooseUnit('Weight unit, row 1', 'oz');
-      await expect(weightAmount).toHaveValue('½');
+      await expect(weightAmount).toHaveValue('0.5291094292437062');
       await chooseUnit('Weight unit, row 1', 'g');
       await expect(weightAmount).toHaveValue('15');
       await volumeAmount.fill('invalid');
@@ -1554,6 +1908,23 @@ test('recipe editor derives the missing unit and preserves manual overrides @e2e
 
     await page.getByRole('button', { name: 'Save recipe' }).click();
     await expect(page.getByRole('heading', { name: 'Density derivation recipe' })).toBeVisible();
+    await expect(page.locator('main')).toContainText('2 TBSP');
+    const derivedDisplay = page
+      .locator('.recipe-reader-density-derived[data-density-derived]:visible')
+      .first();
+    await expect(derivedDisplay).toBeVisible();
+    await expect(derivedDisplay).toContainText('1.06 oz');
+    await expect(page.locator('.recipe-reader-density-derived-cue')).toHaveCount(0);
+    await expect(page.locator('.visually-hidden[data-density-derived]')).toHaveCount(0);
+    const outputButton = page.locator('.recipe-output-menu-action').getByRole('button');
+    const downloadPromise = page.waitForEvent('download');
+    await outputButton.click();
+    await page.getByRole('menuitem', { name: 'Download HTML' }).click();
+    const download = await downloadPromise;
+    const downloadedPath = await download.path();
+    if (!downloadedPath) throw new Error('Expected the recipe HTML download to have a file path.');
+    const downloadedHtml = await readFile(downloadedPath, 'utf8');
+    expect(downloadedHtml).not.toContain('30 g');
     const recipeId = new URL(page.url()).pathname.split('/').at(-1);
     expect(recipeId).toBeTruthy();
     const savedRowResponse = await request.get(
@@ -1570,20 +1941,97 @@ test('recipe editor derives the missing unit and preserves manual overrides @e2e
       { headers },
     );
     const savedMeasurements = await savedMeasurementsResponse.json();
-    expect(savedMeasurements).toEqual(
+    expect(savedMeasurements).toEqual([
+      expect.objectContaining({
+        measurement_type: 'volume',
+        amount_min: 0.125,
+        amount_max: null,
+        unit_code: 'cup',
+      }),
+    ]);
+
+    const versionResponse = await request.get(
+      `${config.apiUrl}/rest/v1/recipes?select=version&id=eq.${recipeId}`,
+      { headers },
+    );
+    const historyResponse = await request.get(
+      `${config.apiUrl}/rest/v1/recipe_history?select=id&record_id=eq.${recipeId}`,
+      { headers },
+    );
+    const [{ version: versionBeforeDensityChange }] = await versionResponse.json();
+    const historyBeforeDensityChange = await historyResponse.json();
+
+    async function changeRiceDensity(weightAmount: number) {
+      const currentRevisionResponse = await request.get(
+        `${config.apiUrl}/rest/v1/ingredient_catalog_revisions?select=revision&account_id=eq.${user.id}`,
+        { headers },
+      );
+      const [{ revision: currentRevision }] = await currentRevisionResponse.json();
+      const response = await request.post(
+        `${config.apiUrl}/rest/v1/rpc/manage_ingredient_density`,
+        {
+          headers,
+          data: {
+            p_action: 'set',
+            p_expected_revision: currentRevision,
+            p_ingredient_id: secondIngredient.id,
+            p_volume_amount: 1,
+            p_volume_unit_code: 'cup',
+            p_weight_amount: weightAmount,
+            p_weight_unit_code: 'g',
+          },
+        },
+      );
+      expect(response.ok(), await response.text()).toBeTruthy();
+    }
+
+    await changeRiceDensity(300);
+    await page.reload();
+    await expect(derivedDisplay).toContainText('1.32 oz');
+    const versionAfterDensityChange = await request.get(
+      `${config.apiUrl}/rest/v1/recipes?select=version&id=eq.${recipeId}`,
+      { headers },
+    );
+    const historyAfterDensityChange = await request.get(
+      `${config.apiUrl}/rest/v1/recipe_history?select=id&record_id=eq.${recipeId}`,
+      { headers },
+    );
+    expect(await versionAfterDensityChange.json()).toEqual([
+      { version: versionBeforeDensityChange },
+    ]);
+    expect(await historyAfterDensityChange.json()).toEqual(historyBeforeDensityChange);
+
+    await page.getByRole('link', { name: 'Edit', exact: true }).click();
+    const isMobile = (page.viewportSize()?.width ?? 0) <= 760;
+    if (isMobile) {
+      await page.getByRole('button', { name: /Edit .*Trusted Density Rice/ }).click();
+    }
+    const ingredientEditor = isMobile
+      ? page.getByRole('dialog', { name: 'Ingredient details' })
+      : page;
+    const weightAmount = ingredientEditor.getByRole('textbox', {
+      name: 'Weight amount, row 1',
+    });
+    await expect(weightAmount).toHaveValue('37.5');
+    await weightAmount.fill('150');
+    if (isMobile) {
+      await ingredientEditor.getByRole('button', { name: 'Submit' }).click();
+    }
+    await page.getByRole('button', { name: 'Save recipe' }).click();
+    await expect(page.getByRole('heading', { name: 'Density derivation recipe' })).toBeVisible();
+    await expect(page.locator('main')).toContainText('5.29 oz');
+
+    await changeRiceDensity(360);
+    await page.reload();
+    await expect(page.locator('main')).toContainText('5.29 oz');
+    const savedOverrideResponse = await request.get(
+      `${config.apiUrl}/rest/v1/recipe_ingredient_measurements?select=measurement_type,amount_min,unit_code&recipe_ingredient_id=eq.${savedRow.id}`,
+      { headers },
+    );
+    expect(await savedOverrideResponse.json()).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({
-          measurement_type: 'volume',
-          amount_min: 0.125,
-          amount_max: null,
-          unit_code: 'cup',
-        }),
-        expect.objectContaining({
-          measurement_type: 'weight',
-          amount_min: 30,
-          amount_max: null,
-          unit_code: 'g',
-        }),
+        expect.objectContaining({ measurement_type: 'volume', amount_min: 0.125 }),
+        expect.objectContaining({ measurement_type: 'weight', amount_min: 150, unit_code: 'g' }),
       ]),
     );
   } finally {

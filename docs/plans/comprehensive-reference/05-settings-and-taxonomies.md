@@ -201,6 +201,14 @@ section after Ingredients and before Tags, with matching disclosure spacing and 
   standard quantity and unit controls (e.g., `1 cup = 120 g` for all-purpose
   flour; `1 cup = 200 g` for granulated sugar). The displayed density is
   normalized from the reference pair.
+- Clicking either the ingredient name or its Volume/Weight/density expression
+  opens the inline editor. The expression is a keyboard-accessible button with
+  no measurement tooltip and no color/underline change on pointer hover;
+  hovering or focusing it highlights only the ingredient name. Keyboard focus
+  retains a visible focus ring.
+- In the inline editor, the separators and density preview align vertically
+  with the amount/unit controls. Keep the density preview immediately after the
+  final dash and the Save/Cancel actions at the row's far edge.
 - Search can offer the top matching catalog ingredient without a density; the
   add flow can select only existing canonical ingredients and cannot create
   one.

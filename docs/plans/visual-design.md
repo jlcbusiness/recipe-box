@@ -889,9 +889,17 @@ collapsed by default, with matching disclosure spacing and no divider.
 Configured densities appear in a searchable, alphabetized
 table with understated alternating rows and a scroll limit of about eight
 entries. Each row shows the canonical ingredient and a serif equivalency such as
-`1 cup / 242 g - 1.023 g/mL`. Clicking the ingredient opens its Volume and Weight
-controls inline; the normalized density preview updates as either amount or
-unit changes.
+`1 cup / 242 g - 1.023 g/mL`. Clicking either the ingredient or the expression
+opens its Volume and Weight controls inline; the expression is a
+keyboard-accessible button without a measurement tooltip or color/underline
+change on pointer hover. Hovering or focusing it highlights only the ingredient
+name; keyboard focus retains a visible focus ring. The normalized density
+preview updates as either amount or unit changes. On mobile, ingredient names
+truncate within their column rather than overlapping the density or action
+buttons.
+The existing-row editor centers its separators and density preview with the
+amount/unit controls. Keep the preview directly after the final dash and the
+Save/Cancel actions at the row's far edge.
 
 Search filters configured rows and offers `Add density for [ingredient]` for
 the top matching catalog ingredient that does not yet have a density. The italic
@@ -1333,6 +1341,12 @@ Ingredient-first uses a semantic table with Ingredient, Volume, Weight, and
 Preparation columns, and its natural table width is the row-width basis for
 the same sizing rule. Count, informal, and unmeasured values appear in Volume
 when no dimensional measurement is present; Volume and Weight remain separate.
+In private recipe detail, derive the missing Volume or Weight value from the
+current trusted density when only one dimension is saved. Show the derived
+value without a visible or screen-reader derivation cue. Preserve its
+display-only marker so standalone output can omit the transient value; a saved
+pair remains an explicit override. Public and printed output continue to use
+saved measurements only.
 Show a non-empty Alternative / note on its own line below Specifics, or
 directly below the ingredient name when Specifics is empty.
 Render Ingredient-first ingredient names in small caps on desktop and mobile.

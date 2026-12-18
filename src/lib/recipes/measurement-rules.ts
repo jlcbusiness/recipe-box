@@ -454,7 +454,9 @@ export function validateMeasurementSet(measurements: MeasurementInput[]): string
 
 export function serializeMeasurements(drafts: MeasurementDraft[]): MeasurementPayload[] {
   const unitDrafts = drafts.filter((draft) => draft.type === 'volume' || draft.type === 'weight');
-  const enteredUnitDrafts = unitDrafts.filter((draft) => draft.quantity.trim());
+  const enteredUnitDrafts = unitDrafts.filter(
+    (draft) => draft.quantity.trim() && !draft.derivedFromDensity,
+  );
   if (unitDrafts.length > 0 && enteredUnitDrafts.length === 0) {
     throw new Error('Enter a volume or weight amount.');
   }

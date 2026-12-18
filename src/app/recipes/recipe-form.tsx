@@ -24,6 +24,7 @@ import type {
   TagOption,
   TagSetColorMap,
 } from '../../lib/recipes/data';
+import { reconcileDensityIngredientChange } from '../../lib/recipes/density-rules';
 import {
   getPortionDisplayAmounts,
   getPortionRatio,
@@ -330,25 +331,28 @@ export function RecipeForm({
         portionOneRatio: row.portion_one_ratio,
         sizeValue: row.size_value == null ? '' : String(row.size_value),
         sizeUnit: row.size_unit ?? '',
-        measurements: row.measurements.map((measurement) => ({
-          id: measurement.id,
-          type: measurement.measurement_type,
-          quantity: measurement.amount_is_a
-            ? 'a'
-            : measurement.amount_min === null
-              ? ''
-              : formatQuantityInput(
-                  `${measurement.amount_min}${measurement.amount_max === null ? '' : `-${measurement.amount_max}`}`,
-                  undefined,
-                  measurement.unit_code ?? undefined,
-                ),
-          unitCode: measurement.unit_code ?? '',
-          picklistValueId: measurement.picklist_value_id ?? '',
-          legacyRange:
-            measurement.amount_min !== null && measurement.amount_max !== null
-              ? { minimum: measurement.amount_min, maximum: measurement.amount_max }
-              : undefined,
-        })),
+        measurements: reconcileDensityIngredientChange(
+          row.measurements.map((measurement) => ({
+            id: measurement.id,
+            type: measurement.measurement_type,
+            quantity: measurement.amount_is_a
+              ? 'a'
+              : measurement.amount_min === null
+                ? ''
+                : formatQuantityInput(
+                    `${measurement.amount_min}${measurement.amount_max === null ? '' : `-${measurement.amount_max}`}`,
+                    undefined,
+                    measurement.unit_code ?? undefined,
+                  ),
+            unitCode: measurement.unit_code ?? '',
+            picklistValueId: measurement.picklist_value_id ?? '',
+            legacyRange:
+              measurement.amount_min !== null && measurement.amount_max !== null
+                ? { minimum: measurement.amount_min, maximum: measurement.amount_max }
+                : undefined,
+          })),
+          row.density,
+        ),
         nutritionServingSizeOverride: row.nutrition_serving_size_override,
         nutritionOverrides: row.nutrition_overrides,
       })) ?? [],

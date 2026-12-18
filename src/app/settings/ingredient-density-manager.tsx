@@ -621,11 +621,17 @@ export function IngredientDensityManager({
                           ) : (
                             <>
                               <td className={styles.equationCell}>
-                                <span className={styles.measurementValue}>
-                                  {`${formatMeasurement(density.volume_amount, density.volume_unit_code, 'volume')} / ${formatMeasurement(density.weight_amount, density.weight_unit_code, 'weight')} - ${formatDensity(density)}`}
-                                </span>
                                 <button
-                                  aria-label={`Edit density for ${density.ingredient_name} using ${formatDensity(density)}`}
+                                  aria-label={`Edit trusted density for ${density.ingredient_name}`}
+                                  className={styles.measurementValue}
+                                  disabled={isPending || Boolean(draft)}
+                                  type="button"
+                                  onClick={(event) => beginEdit(density, event.currentTarget)}
+                                >
+                                  {`${formatMeasurement(density.volume_amount, density.volume_unit_code, 'volume')} / ${formatMeasurement(density.weight_amount, density.weight_unit_code, 'weight')} - ${formatDensity(density)}`}
+                                </button>
+                                <button
+                                  aria-label={`Edit trusted density for ${density.ingredient_name}`}
                                   className={styles.mobileDensity}
                                   disabled={isPending || Boolean(draft)}
                                   type="button"

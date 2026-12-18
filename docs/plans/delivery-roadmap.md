@@ -3,7 +3,7 @@
 > **Reference Note:** For the complete catalog of all requirements, edge cases,
 > UI behaviors, and design discussions, see [comprehensive reference](comprehensive-reference.md).
 
-The current product baseline is **v1.31.5**. Unscheduled improvements and
+The current product baseline is **v1.32.2**. Unscheduled improvements and
 verification follow-ups remain in the [deferred-work inventory](discussion/later.md);
 they are not blockers to this release.
 
@@ -40,6 +40,14 @@ is implemented and locally verified in app version 1.31.5, including phases
 approved post-cutover polish and staged Any/All tag Result mode. The full
 accessibility run remains incomplete, and production migration compatibility
 remains unverified; no hosted or linked database has been changed.
+
+Admin Updates Effort 13, [Trusted-density refresh](slices/updates/effort-13-trusted-density-refresh.md),
+is implemented and locally verified in app version 1.32.2. Private recipe
+detail and edit views derive a missing measurement from the current trusted
+density, saves omit derived counterparts, and saved pairs remain manual
+overrides. The reader shows the derived value without a derivation indicator.
+Its account-wide legacy cleanup is limited to paired measurements with a
+current trusted density; no hosted database has been changed.
 
 Slice 25's local invitation/bootstrap implementation and README runbook are
 drafted and locally tested. The fresh-repository workflow and one-time
@@ -204,6 +212,14 @@ question. Its output is a decision-log entry, not shipped code.
   configured volume/weight equivalents. A saved trusted density derives the
   missing measure dimension; without one, both measures may be explicit.
   The approved brief also aligns nutrition calculations with this precedence.
+- **Admin Updates Effort 13 (implemented locally; app version 1.32.2):**
+  [Trusted-density refresh](slices/updates/effort-13-trusted-density-refresh.md)
+  persists only authored or manually overridden measurements and derives a
+  missing counterpart from the current density in private recipe detail and
+  edit views. Existing eligible pairs are cleaned up once by migration;
+  public and print output remain based on saved measurements, and portable
+  database exports keep their existing allow-listed data without derived
+  measurements.
 
 ### Phase 12: Recipe copying
 

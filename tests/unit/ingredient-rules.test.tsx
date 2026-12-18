@@ -820,6 +820,64 @@ describe('ingredient row rules', () => {
     ]);
   });
 
+  it('omits density-derived counterparts from saves but keeps manual overrides', () => {
+    const volume = {
+      id: 'measurement-volume',
+      type: 'volume' as const,
+      quantity: '1/8',
+      unitCode: 'cup',
+      picklistValueId: '',
+    };
+    const derivedWeight = {
+      id: 'measurement-weight',
+      type: 'weight' as const,
+      quantity: '15',
+      unitCode: 'g',
+      picklistValueId: '',
+      derivedFromDensity: true,
+      derivedQuantity: { minimum: 15, maximum: null },
+    };
+
+    const derivedSave = serializeIngredientRows([
+      { ...rows[0], measurements: [volume, derivedWeight] },
+    ]);
+    expect(derivedSave[0]?.measurements).toHaveLength(1);
+    expect(derivedSave[0]?.measurements[0]).toMatchObject({
+      measurement_type: 'volume',
+      amount_min: 0.125,
+      unit_code: 'cup',
+    });
+
+    const overrideSave = serializeIngredientRows([
+      {
+        ...rows[0],
+        measurements: [
+          volume,
+          {
+            ...derivedWeight,
+            quantity: '150',
+            derivedFromDensity: undefined,
+            derivedQuantity: undefined,
+          },
+        ],
+      },
+    ]);
+    expect(overrideSave[0]?.measurements).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          measurement_type: 'volume',
+          amount_min: 0.125,
+          unit_code: 'cup',
+        }),
+        expect.objectContaining({
+          measurement_type: 'weight',
+          amount_min: 150,
+          unit_code: 'g',
+        }),
+      ]),
+    );
+  });
+
   it('derives the stored division ratio from the staged first portion and canonical total', () => {
     const serialized = serializeIngredientRows([
       {
