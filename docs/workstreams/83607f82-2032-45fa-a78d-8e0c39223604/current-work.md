@@ -60,24 +60,39 @@
   tests and 12 density E2E tests pass, as do TypeScript, targeted Biome, and
   whitespace checks. The patch version is 1.32.3. Full Markdown lint still
   reports 32 existing diagnostics; deployment of 1.32.3 remains unverified.
+- 2026-12-17: The new Divide regression still wrapped at 1094px after a
+  spacing-only adjustment; measured cell content was 111.7px. Narrow desktop
+  tables now give Divide more space by modestly reducing Preparation and
+  Alternative / note. Chromium and Fold 6 pass at 1094px, 1210px, and 1410px;
+  screenshots confirm the common remainders stay on one line inside Divide.
+  Updated the contracts and bumped the local patch version to 1.32.4.
+- 2026-12-17: The shared Vercel route's footer reported v1.32.3, while local
+  package metadata is v1.32.4. If the screenshot is from that preview, it is
+  showing a build from before the local layout change. No deployment or recipe
+  write was made.
+- 2026-12-17: Added the screenshot's exact `0.03 cup` remainder to the E2E
+  regression. It wrapped at 1094px and 1210px; 0.5mm desktop gaps and an
+  additional Divide-width allocation through 1299px now keep it on one line.
+  Chromium and Fold 6 pass at 1094px, 1210px, and 1410px, with screenshots
+  reviewed. Updated the visual contracts; the local version remains 1.32.4.
 
 ## Save Point
 
-- **Goal/status:** Complete locally in version 1.32.3: the trusted-density
-  refresh and requested reader/Settings refinements are implemented and
-  verified; derived gram text uses at most one decimal while internal
-  conversions remain exact.
+- **Goal/status:** Complete locally in version 1.32.4: trusted-density refresh,
+  requested reader/Settings refinements, derived-gram precision, and
+  responsive Divide layout are implemented and verified.
 - **Repository/branch:** `jlcbusiness/recipe-box`, `main`.
 - **Current step:** Complete; no further implementation action remains.
-- **Last verified result:** The 13 focused density unit tests and all 12
-  density E2E tests pass on Chromium and Fold 6. TypeScript, targeted Biome,
-  and `git diff --check` pass. Full Markdown lint reports 32 existing
-  diagnostics; no changed product document is flagged. Package and lockfile
-  metadata both verify as 1.32.3.
-- **Next action:** Report the local fix. The shared-page snapshot showed
-  version 1.32.2; deployment of 1.32.3 and any later hosted state are
-  unverified. No remote recipe changes were made.
+- **Last verified result:** The focused Divide E2E test passes on Chromium and
+  Fold 6 at 1094px, 1210px, and 1410px, including the screenshot's `0.03 cup`
+  remainder. Screenshots confirm one-line layout within Divide. TypeScript,
+  targeted Biome, and `git diff --check` pass. Package and lockfile metadata
+  verify as 1.32.4. Full Markdown lint still reports 32 existing diagnostics;
+  no changed product document is flagged. The shared Vercel route reports
+  v1.32.3.
+- **Next action:** Check the layout on a build containing v1.32.4. No
+  deployment or hosted recipe change was made.
 - **Checklist:** [checklist](./checklist.md)
 - **Execution trace:** [trace](./trace.md), session
-  `83607f82-2032-45fa-a78d-8e0c39223604`, last action: one-decimal derived
-  gram correction and verification.
+  `83607f82-2032-45fa-a78d-8e0c39223604`, last action: responsive Divide
+  layout correction and preview-version check.

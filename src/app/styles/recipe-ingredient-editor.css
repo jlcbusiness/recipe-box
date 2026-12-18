@@ -685,7 +685,7 @@
 }
 
 .recipe-ingredient-alternate-note-col {
-  width: 12%;
+  width: 10%;
 }
 
 .recipe-ingredient-preparation-col {
@@ -693,7 +693,7 @@
 }
 
 .recipe-ingredient-divide-col {
-  width: 12%;
+  width: 14%;
 }
 
 @media (min-width: 1200px) {
@@ -704,7 +704,19 @@
 
   .recipe-ingredient-table:not(:has(.recipe-measurement-input-wrap.is-density-derived-long))
     .recipe-ingredient-alternate-note-col {
-    width: calc(100% - 14% - 12% - 15% - 12% - 68px - 196px - (32px + 2mm) - 32px);
+    width: calc(100% - 14% - 12% - 15% - 14% - 68px - 196px - (32px + 2mm) - 32px);
+  }
+}
+
+@media (min-width: 1200px) and (max-width: 1299px) {
+  .recipe-ingredient-table:not(:has(.recipe-measurement-input-wrap.is-density-derived-long))
+    .recipe-ingredient-alternate-note-col {
+    width: calc(100% - 14% - 12% - 15% - 15% - 68px - 196px - (32px + 2mm) - 32px);
+  }
+
+  .recipe-ingredient-table:not(:has(.recipe-measurement-input-wrap.is-density-derived-long))
+    .recipe-ingredient-divide-col {
+    width: 15%;
   }
 }
 
@@ -1003,6 +1015,21 @@
 }
 
 @media (min-width: 761px) and (max-width: 1199px) {
+  .recipe-ingredient-table:not(:has(.recipe-measurement-input-wrap.is-density-derived-long))
+    .recipe-ingredient-alternate-note-col {
+    width: 9%;
+  }
+
+  .recipe-ingredient-table:not(:has(.recipe-measurement-input-wrap.is-density-derived-long))
+    .recipe-ingredient-preparation-col {
+    width: 14%;
+  }
+
+  .recipe-ingredient-table:not(:has(.recipe-measurement-input-wrap.is-density-derived-long))
+    .recipe-ingredient-divide-col {
+    width: 16%;
+  }
+
   .recipe-ingredient-desktop .recipe-preparation-editor {
     flex-wrap: wrap;
   }
@@ -1058,7 +1085,7 @@
 }
 
 .recipe-form .recipe-ingredient-desktop fieldset.recipe-portion-editor {
-  gap: 1mm;
+  gap: 0.5mm;
 }
 
 .recipe-portion-amount {

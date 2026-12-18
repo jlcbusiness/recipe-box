@@ -85,7 +85,10 @@ catalog ingredient. See [Recipe links as ingredients](./03-instructions-and-link
      wider, keep them inline when they fit.
      At wide desktop widths, allocate unused width to Alternative / note so the
      gaps on either side of Preparation stay balanced. Keep Divide controls
-     left-aligned and within their column. One
+     left-aligned and within their column. At desktop widths from 761px through
+     1299px, give Divide enough additional width for common unit-bearing and
+     decimal remainder pairs by modestly reducing adjacent columns.
+     One
      left-aligned Amount header spans Type and the Amount cell without
      subheaders. Quantity inputs start at two characters wide, grow with their
      contents, and center their text; Things and Feel picklists use short
@@ -112,9 +115,10 @@ catalog ingredient. See [Recipe links as ingredients](./03-instructions-and-link
    centimeters remain decimal-only. Both accept expressions under the shared
    [numeric arithmetic contract](../slices/fixes/2026-11-18-numeric-arithmetic.md).
 8. **Divide:** An optional two-portion allocation independent of Preparation. The Divide field uses the existing first-
-   portion input and read-only remainder; it stores one ratio and its complement. In the desktop editor, keep the full
-   input, unit, separator, and remainder left-aligned within the Divide cell with compact spacing; the remainder must not
-   intrude into Alternative / note. Division values are not preparation suggestions.
+   portion    input and read-only remainder; it stores one ratio and its complement. In the desktop editor, keep the full
+   input, unit, separator, and remainder left-aligned within the Divide cell with 0.5mm gaps. Size the column so
+   common remainders, such as `¾ tsp`, `1 TBSP`, and `0.03 cup`, stay on one line when they fit; remainder text must
+   not intrude into Alternative / note. Division values are not preparation suggestions.
 
 ### 3.2 Dual Measurement (Volume + Weight)
 

@@ -139,3 +139,36 @@ Session: `687317e3-43f7-4676-9db5-02b915c9ccfb`
 - `npm version patch --no-git-tag-version --ignore-scripts` returned v1.32.3.
   A metadata check confirmed package.json, package-lock.json, and the lockfile
   root all report 1.32.3.
+
+## Session `83607f82-2032-45fa-a78d-8e0c39223604` — 2026-12-17: Divide ratio wrapping
+
+- The focused Divide E2E check first failed at 1094px. A spacing-only change
+  still wrapped the remainder; measured cell content was 111.7px.
+- At 761-1199px, ordinary ingredient tables now allocate more width to Divide
+  by modestly reducing Preparation and Alternative / note. The compact gap
+  returned to 1mm.
+- Chromium and Fold 6 pass at 1094px, 1210px, and 1410px. Captured screenshots
+  show the common remainders on one line, inside Divide.
+- Updated the visual guide, comprehensive reference, and DLC 38 brief.
+  `npm version patch --no-git-tag-version --ignore-scripts` returned v1.32.4.
+- `npm run typecheck`, targeted Biome, and `git diff --check` passed.
+  Full Markdown lint reports 32 existing diagnostics; changed product docs
+  were not flagged.
+
+## Session `83607f82-2032-45fa-a78d-8e0c39223604` — 2026-12-17: Preview version check
+
+- Opened the shared Vercel route read-only. Its sign-in page footer reported
+  v1.32.3; local package metadata is v1.32.4.
+- No deployment or hosted recipe write was attempted. If the screenshot is
+  from this preview, a server restart will not update it.
+
+## Session `83607f82-2032-45fa-a78d-8e0c39223604` — 2026-12-17: Decimal remainder regression
+
+- Added the screenshot's `0.03 cup` remainder to the focused Divide E2E test.
+  It first wrapped at 1094px and 1210px.
+- Desktop Divide controls now use 0.5mm gaps; at 1200-1299px, Divide receives
+  one additional percentage point from Alternative / note.
+- Chromium and Fold 6 pass at 1094px, 1210px, and 1410px. Screenshots show
+  `¾ tsp`, `1 TBSP`, and `0.03 cup` on one line inside Divide.
+- Updated visual-design, comprehensive-reference, and DLC 38 contracts.
+  Markdown lint remains at 32 existing diagnostics; `git diff --check` passes.

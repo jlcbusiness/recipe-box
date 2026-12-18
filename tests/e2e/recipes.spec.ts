@@ -5246,28 +5246,41 @@ test('desktop Divide portion controls stay left-aligned within their column @e2e
     const carrot = page.getByRole('combobox', { name: 'Ingredient, row 1' });
     await carrot.fill('Carrot');
     await carrot.press('Enter');
-    await carrot.press('Enter');
     await page.getByRole('combobox', { name: 'Ingredient type, row 1' }).click();
     await page.getByRole('option', { name: 'Unit', exact: true }).click();
-    await page.getByRole('textbox', { name: 'Volume amount, row 1' }).fill('1 1/2');
+    await page.getByRole('textbox', { name: 'Volume amount, row 1' }).fill('1 3/4');
     await page.getByRole('combobox', { name: 'Volume unit, row 1' }).click();
-    await page.getByRole('option', { name: 'cup', exact: true }).click();
+    await page.getByRole('option', { name: 'tsp', exact: true }).click();
     await grid.getByRole('cell', { name: 'Divide, row 1' }).click();
-    await page.getByRole('textbox', { name: 'First portion, row 1' }).fill('1/32');
+    await page.getByRole('textbox', { name: 'First portion, row 1' }).fill('1');
 
     await grid.getByRole('cell', { name: 'Add ingredient row' }).click();
     const milk = page.getByRole('combobox', { name: 'Ingredient, row 2' });
     await milk.fill('Milk');
     await milk.press('Enter');
-    await milk.press('Enter');
     await page.getByRole('combobox', { name: 'Ingredient type, row 2' }).click();
     await page.getByRole('option', { name: 'Unit', exact: true }).click();
-    await page.getByRole('textbox', { name: 'Volume amount, row 2' }).fill('1');
+    await page.getByRole('textbox', { name: 'Volume amount, row 2' }).fill('4');
     await page.getByRole('combobox', { name: 'Volume unit, row 2' }).click();
+    await page.getByRole('option', { name: 'TBSP', exact: true }).click();
+    await page.getByRole('textbox', { name: 'First portion, row 2' }).fill('3');
+
+    await grid.getByRole('cell', { name: 'Add ingredient row' }).click();
+    const thyme = page.getByRole('combobox', { name: 'Ingredient, row 3' });
+    await thyme.fill('Thyme');
+    await thyme.press('Enter');
+    await page.getByRole('combobox', { name: 'Ingredient type, row 3' }).click();
+    await page.getByRole('option', { name: 'Unit', exact: true }).click();
+    await page.getByRole('textbox', { name: 'Volume amount, row 3' }).fill('1/16');
+    await page.getByRole('combobox', { name: 'Volume unit, row 3' }).click();
     await page.getByRole('option', { name: 'cup', exact: true }).click();
+    await page.getByRole('textbox', { name: 'First portion, row 3' }).fill('1/32');
+    await expect(grid.getByRole('status', { name: 'Second portion, row 3' })).toHaveText(
+      '0.03 cup',
+    );
 
     await grid.getByRole('cell', { name: 'Preparation, row 1' }).click();
-    for (const viewportWidth of [1210, 1410]) {
+    for (const viewportWidth of [1094, 1210, 1410]) {
       await page.setViewportSize({ width: viewportWidth, height: 900 });
       const firstRow = grid.locator('tbody tr[data-row-id]').first();
       const [lastAmountControlBounds, preparationBounds, tableBounds] = await Promise.all([
@@ -5281,7 +5294,7 @@ test('desktop Divide portion controls stay left-aligned within their column @e2e
       if (!lastAmountControlBounds || !preparationBounds || !tableBounds) {
         throw new Error('Expected the desktop ingredient columns to have visible layout boxes.');
       }
-      expect(tableBounds.width).toBeGreaterThan(1000);
+      expect(tableBounds.width).toBeGreaterThan(800);
       const leftGap =
         preparationBounds.x - (lastAmountControlBounds.x + lastAmountControlBounds.width);
       const divideCell = grid.getByRole('cell', { name: 'Divide, row 1' });
@@ -5297,14 +5310,19 @@ test('desktop Divide portion controls stay left-aligned within their column @e2e
         `Expected balanced gaps at ${viewportWidth}px; received ${leftGap}px and ${rightGap}px.`,
       ).toBeLessThanOrEqual(2);
 
-      for (const rowNumber of [1, 2]) {
+      for (const rowNumber of [1, 2, 3]) {
         const rowDivideCell = grid.getByRole('cell', { name: `Divide, row ${rowNumber}` });
         const rowPortionEditor = rowDivideCell.locator(
           '.recipe-divide-editor .recipe-portion-editor',
         );
+        const remainder = rowDivideCell.locator('.recipe-portion-remainder');
         await expect(rowPortionEditor).toBeVisible();
-        const [rowPortionBounds, cellContentBounds] = await Promise.all([
+        const expectedRemainder =
+          rowNumber === 1 ? '¾ tsp' : rowNumber === 2 ? '1 TBSP' : '0.03 cup';
+        await expect(remainder).toHaveText(expectedRemainder);
+        const [rowPortionBounds, remainderBounds, cellContentBounds] = await Promise.all([
           rowPortionEditor.boundingBox(),
+          remainder.boundingBox(),
           rowDivideCell.evaluate((cell) => {
             const bounds = cell.getBoundingClientRect();
             const style = getComputedStyle(cell);
@@ -5315,18 +5333,33 @@ test('desktop Divide portion controls stay left-aligned within their column @e2e
           }),
         ]);
         expect(rowPortionBounds).not.toBeNull();
-        if (!rowPortionBounds) {
-          throw new Error('Expected the Divide portion controls to have a visible layout box.');
+        expect(remainderBounds).not.toBeNull();
+        if (!rowPortionBounds || !remainderBounds) {
+          throw new Error(
+            'Expected the Divide portion controls and remainder to have layout boxes.',
+          );
         }
+        expect(
+          remainderBounds.height,
+          `Expected the remainder to fit on one line at ${viewportWidth}px; ` +
+            `cell content width is ${cellContentBounds.right - cellContentBounds.left}px, ` +
+            `portion editor width is ${rowPortionBounds.width}px, and ` +
+            `remainder width is ${remainderBounds.width}px.`,
+        ).toBeLessThanOrEqual(18);
         expect(rowPortionBounds.x).toBeGreaterThanOrEqual(cellContentBounds.left - 1);
         expect(Math.abs(rowPortionBounds.x - cellContentBounds.left)).toBeLessThanOrEqual(1);
         expect(rowPortionBounds.x + rowPortionBounds.width).toBeLessThanOrEqual(
           cellContentBounds.right + 1,
         );
+        expect(remainderBounds.x + remainderBounds.width).toBeLessThanOrEqual(
+          cellContentBounds.right + 1,
+        );
       }
 
-      if (viewportWidth === 1410) {
-        await page.screenshot({ path: testInfo.outputPath('desktop-divide-editor-column.png') });
+      if ([1094, 1210, 1410].includes(viewportWidth)) {
+        await page.screenshot({
+          path: testInfo.outputPath(`desktop-divide-editor-column-${viewportWidth}.png`),
+        });
       }
     }
   } finally {

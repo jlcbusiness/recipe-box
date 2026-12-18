@@ -101,9 +101,12 @@ Preparation value.
   wide on desktop so the added field and existing amount controls have room;
   at widths from 761px through 1199px, place Size controls below Preparation
   so the input remains usable, with 3mm between them. At 1200px and wider, keep
-  Size inline when it fits. Mobile retains the current row-pane flow and touch
-  targets. The first-portion input is always available, and only a nonblank
-  amount records a division.
+  Size inline when it fits. Reserve enough Divide-column width for common
+  unit-bearing or decimal remainder values, such as `¾ tsp`, `1 TBSP`, and
+  `0.03 cup`, to stay on one
+  line when they fit, without intruding into Alternative / note. Mobile retains
+  the current row-pane flow and touch targets. The first-portion input is
+  always available, and only a nonblank amount records a division.
 - Ingredient-first uses a semantic **Divide** column on desktop. Keep the
   “divided” column header accessible but visually hidden, and put “divided”
   above each row’s portion pair. When no row is divided, omit the column and
@@ -162,8 +165,11 @@ Preparation value.
   first-portion input has no checkbox and does not divide the row, and clearing
   it clears the staged ratio without changing Preparation. Size remains tied to
   Preparation; divide controls retain current scalar validation, dual-measure
-  selection, keyboard behavior, focus, and mobile pane fit. At narrow and wide
-  desktop widths, Preparation and Size remain usable with 3mm separation.
+  selection, keyboard behavior, focus, and mobile pane fit. Desktop geometry
+  checks keep common unit-bearing remainders such as `¾ tsp` and `1 TBSP` on
+  one line inside Divide, without overlapping Alternative / note, including
+  decimal remainder `0.03 cup`, at 1094px, 1210px, and 1410px. At narrow and
+  wide desktop widths, Preparation and Size remain usable with 3mm separation.
   Verify Cancel
   discards the staged division and that the desktop recipe form can use 1200px
   at a wide viewport. `tests/e2e/recipes.spec.ts` verifies ingredient references

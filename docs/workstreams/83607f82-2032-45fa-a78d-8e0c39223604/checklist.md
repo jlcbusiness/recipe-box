@@ -27,6 +27,9 @@
   amounts to at most one decimal while retaining exact internal conversions.
 - [x] Verify one-decimal scalar/range display, exact conversions, serialization,
   desktop/mobile journeys, patch version, and completion records.
+- [x] Keep common and decimal Divide remainders, including `0.03 cup`, on one
+  line at narrow and wide desktop widths; verify containment, update contracts,
+  and bump the patch version.
 
 The current full `npm run lint:md` run reports 32 existing violations in
 unrelated guidance and older workstream records. The targeted refresh journey
